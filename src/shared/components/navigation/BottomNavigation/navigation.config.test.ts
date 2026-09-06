@@ -11,6 +11,7 @@ describe("bottom navigation", () => {
       "altro",
     ]);
     expect(bottomNavigationItems[3]?.href).toBe("/altro");
+    expect(bottomNavigationItems[3]?.label).toBe("LP");
   });
 
   it("marks altro active on the hub and its subpages", () => {

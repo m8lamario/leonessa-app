@@ -25,18 +25,28 @@ export function SettingsPage() {
           <p className={styles.settingsIntro}>Pagine ufficiali Leonessa e uscita dall&apos;account.</p>
           <div className={styles.settingGroup}>
             <div className={styles.settingRow}>
-              <Link className={styles.textButton} href={"/altro/info" as Route}>
-                Informazioni
-              </Link>
-            </div>
-            <div className={styles.settingRow}>
               <Link className={styles.textButton} href={"/altro/regolamento" as Route}>
                 Regolamento
               </Link>
             </div>
             <div className={styles.settingRow}>
+              <Link className={styles.textButton} href={"/altro/faq" as Route}>
+                FAQ
+              </Link>
+            </div>
+            <div className={styles.settingRow}>
               <Link className={styles.textButton} href={"/altro/assistenza" as Route}>
                 Assistenza
+              </Link>
+            </div>
+            <div className={styles.settingRow}>
+              <Link className={styles.textButton} href={"/altro/contatti" as Route}>
+                Contatti
+              </Link>
+            </div>
+            <div className={styles.settingRow}>
+              <Link className={styles.textButton} href={"/altro/info" as Route}>
+                Informazioni
               </Link>
             </div>
           </div>

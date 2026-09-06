@@ -15,7 +15,7 @@ export function HubSubheader({ title, kicker, lead }: HubSubheaderProps) {
     <header className={styles.hero}>
       <Link className={styles.backLink} href={"/altro" as Route}>
         <ChevronLeft aria-hidden="true" size={18} strokeWidth={2.2} />
-        Altro
+        LP
       </Link>
       {kicker ? <p className={styles.kicker}>{kicker}</p> : null}
       <h1>{title}</h1>

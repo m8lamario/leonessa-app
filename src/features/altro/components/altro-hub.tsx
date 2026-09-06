@@ -4,14 +4,9 @@ import Link from "next/link";
 import { m } from "framer-motion";
 import {
   ChevronRight,
-  CircleHelp,
   Compass,
-  FileText,
   Gift,
   Handshake,
-  Info,
-  LifeBuoy,
-  Mail,
   QrCode,
   Target,
   UserPlus,
@@ -81,76 +76,15 @@ const benefitLinks = [
   },
 ];
 
-const supportLinks = [
-  {
-    href: "/altro/regolamento" as Route,
-    title: "Regolamento",
-    description: "Come funziona la Cup",
-    icon: FileText,
-  },
-  {
-    href: "/altro/faq" as Route,
-    title: "FAQ",
-    description: "Domande frequenti",
-    icon: CircleHelp,
-  },
-  {
-    href: "/altro/assistenza" as Route,
-    title: "Assistenza",
-    description: "Aiuto e segnalazioni",
-    icon: LifeBuoy,
-  },
-  {
-    href: "/altro/contatti" as Route,
-    title: "Contatti",
-    description: "Parla con Leonessa",
-    icon: Mail,
-  },
-  {
-    href: "/altro/info" as Route,
-    title: "Informazioni",
-    description: "Chi siamo",
-    icon: Info,
-  },
-];
-
 export function AltroHub({ data }: AltroHubProps) {
   return (
     <PageContainer className={styles.page}>
       <div className={styles.content}>
         <m.section
-          aria-labelledby="discover-title"
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ ...reveal, delay: 0.04 }}
-        >
-          <div className={styles.sectionHeading}>
-            <div>
-              <p className={styles.kicker}>Persone e Cup</p>
-              <h2 id="discover-title">Esplora la Leonessa</h2>
-            </div>
-          </div>
-          <div className={styles.grid}>
-            {featured.map((item) => {
-              const Icon = item.icon;
-              return (
-                <Link className={`${styles.destination} ${styles.featuredDestination}`} href={item.href} key={item.href}>
-                  <span className={styles.destinationIcon}>
-                    <Icon aria-hidden="true" size={18} strokeWidth={2} />
-                  </span>
-                  <h3>{item.title}</h3>
-                  <p>{item.description}</p>
-                </Link>
-              );
-            })}
-          </div>
-        </m.section>
-
-        <m.section
           aria-labelledby="play-title"
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ ...reveal, delay: 0.08 }}
+          transition={{ ...reveal, delay: 0.04 }}
         >
           <div className={styles.sectionHeading}>
             <div>
@@ -183,7 +117,12 @@ export function AltroHub({ data }: AltroHubProps) {
           </div>
         </m.section>
 
-        <section aria-labelledby="benefits-title">
+        <m.section
+          aria-labelledby="benefits-title"
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ ...reveal, delay: 0.08 }}
+        >
           <div className={styles.sectionHeading}>
             <div>
               <p className={styles.kicker}>Vantaggi</p>
@@ -207,33 +146,35 @@ export function AltroHub({ data }: AltroHubProps) {
               );
             })}
           </div>
-        </section>
+        </m.section>
 
-        <section aria-labelledby="support-title">
+        <m.section
+          aria-labelledby="discover-title"
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ ...reveal, delay: 0.12 }}
+        >
           <div className={styles.sectionHeading}>
             <div>
-              <p className={styles.kicker}>Supporto</p>
-              <h2 id="support-title">Informazioni</h2>
+              <p className={styles.kicker}>Persone e Cup</p>
+              <h2 id="discover-title">Esplora la Leonessa</h2>
             </div>
           </div>
-          <div className={styles.supportList}>
-            {supportLinks.map((item) => {
+          <div className={styles.grid}>
+            {featured.map((item) => {
               const Icon = item.icon;
               return (
-                <Link className={styles.supportItem} href={item.href} key={item.href}>
-                  <span className={styles.supportIcon}>
-                    <Icon aria-hidden="true" size={18} />
+                <Link className={`${styles.destination} ${styles.featuredDestination}`} href={item.href} key={item.href}>
+                  <span className={styles.destinationIcon}>
+                    <Icon aria-hidden="true" size={18} strokeWidth={2} />
                   </span>
-                  <span className={styles.supportCopy}>
-                    <strong>{item.title}</strong>
-                    <p>{item.description}</p>
-                  </span>
-                  <ChevronRight aria-hidden="true" className={styles.chevron} size={18} />
+                  <h3>{item.title}</h3>
+                  <p>{item.description}</p>
                 </Link>
               );
             })}
           </div>
-        </section>
+        </m.section>
       </div>
     </PageContainer>
   );

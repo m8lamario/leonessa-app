@@ -1,4 +1,4 @@
-import { ChartNoAxesColumn, House, LayoutGrid, Volleyball, type LucideIcon } from "lucide-react";
+import { ChartNoAxesColumn, Coins, House, Volleyball, type LucideIcon } from "lucide-react";
 import type { Route } from "next";
 
 export type BottomNavigationItemConfig = {
@@ -36,9 +36,9 @@ export const bottomNavigationItems: BottomNavigationItemConfig[] = [
   },
   {
     id: "altro",
-    label: "Altro",
+    label: "LP",
     href: "/altro" as Route,
-    icon: LayoutGrid,
+    icon: Coins,
     activePath: "/altro",
     matchPrefix: true,
   },

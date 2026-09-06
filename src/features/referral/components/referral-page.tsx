@@ -98,7 +98,7 @@ export function ReferralPage({ data }: { data: ReferralDashboardData }) {
     <PageContainer className={styles.page}>
       <Link className={styles.backLink} href="/altro">
         <ArrowLeft aria-hidden="true" size={18} />
-        Altro
+        LP
       </Link>
 
       <header className={styles.hero}>
