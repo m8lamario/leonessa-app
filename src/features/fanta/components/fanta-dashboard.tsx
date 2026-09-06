@@ -53,17 +53,18 @@ export function FantaDashboard({ dashboard, lineup }: FantaDashboardProps) {
           <p className={styles.kicker}>Fanta Leonessa · Stagione 2026</p>
           <h1>{dashboard.team.name}</h1>
         </div>
+        <div className={styles.headerStat}>
+          <span>Punti mercato</span>
+          <strong>{dashboard.team.budgetLp.toLocaleString("it-IT")} LP</strong>
+        </div>
       </header>
 
       <section className={styles.heroCard} aria-label="Riepilogo squadra">
-        <div className={styles.heroCopy}>
-          <span className={styles.heroLabel}>Posizione attuale</span>
-          <strong className={styles.position}>#{dashboard.position}</strong>
-          <p>
-            <ArrowUpRight aria-hidden="true" size={16} /> La corsa è appena iniziata
-          </p>
-        </div>
         <dl className={styles.heroStats}>
+          <div>
+            <dt>Posizione</dt>
+            <dd>#{dashboard.position}</dd>
+          </div>
           <div>
             <dt>Punti totali</dt>
             <dd>{dashboard.team.totalPoints.toLocaleString("it-IT")}</dd>
@@ -73,6 +74,9 @@ export function FantaDashboard({ dashboard, lineup }: FantaDashboardProps) {
             <dd>+{dashboard.lastMatchPoints}</dd>
           </div>
         </dl>
+        <p className={styles.heroCaption}>
+          <ArrowUpRight aria-hidden="true" size={16} /> La corsa è appena iniziata
+        </p>
       </section>
 
       {lineup && <LineupExperience lineup={lineup} />}

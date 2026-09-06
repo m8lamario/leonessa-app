@@ -338,10 +338,6 @@ export function LineupExperience({ lineup }: { lineup: LineupExperienceData }) {
           <p className={styles.kicker}>Fanta Leonessa · Giornata {lineup.lineup.round}</p>
           <h2 id="lineup-title">La tua formazione</h2>
         </div>
-        <div className={styles.budget}>
-          <span>Budget</span>
-          <strong>{team.budgetLp} LP</strong>
-        </div>
       </header>
 
       <div className={isOpen ? styles.statusOpen : styles.statusClosed}>
