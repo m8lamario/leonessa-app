@@ -10,6 +10,7 @@ import { getFeaturedPrediction } from "@/features/predictions/server";
 import { formatUserInitials, formatUserName } from "@/features/profile/lib/identity";
 import { listFollowedUserIds } from "@/features/profile/server/follow-service";
 import { getLevelProgress } from "@/features/rewards/levels";
+import { getActiveLevelThresholds } from "@/features/rewards/server/economy-levels";
 
 import { pickTodayActions } from "../lib/dashboard-actions";
 import { iconForCommunityActivity, pickDashboardActivities } from "../lib/dashboard-activity";
@@ -102,14 +103,14 @@ function mapMission(
     id: string;
     progress: number;
     status: keyof typeof missionStatusLabels;
-    mission: { title: string; description: string; rewardPoints: number };
+    mission: { title: string; description: string; rewardPoints: number; rewardLp: number };
   },
 ): DashboardMission {
   return {
     id: userMission.id,
     title: userMission.mission.title,
     description: userMission.mission.description,
-    reward: userMission.mission.rewardPoints,
+    reward: userMission.mission.rewardLp || userMission.mission.rewardPoints,
     progress: userMission.progress,
     target: null,
     status: missionStatusLabels[userMission.status],
@@ -210,7 +211,7 @@ async function getFantaCta(userId: string): Promise<DashboardFantaCta> {
 
 async function getDashboardActivity(
   viewerId: string,
-  viewerLp: number,
+  viewerXp: number,
 ): Promise<{ activity: DashboardActivity[]; followingAnyone: boolean }> {
   const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
   const followedIds = await listFollowedUserIds(viewerId);
@@ -400,7 +401,7 @@ async function getDashboardActivity(
           select: {
             name: true,
             surname: true,
-            lpBalance: { select: { balance: true } },
+            xpBalance: { select: { xp: true } },
           },
         },
       },
@@ -484,13 +485,13 @@ async function getDashboardActivity(
 
   const overtakes: DashboardActivity[] = overtakeRows.flatMap((row) => {
     if (!row.lastOvertakeAt) return [];
-    const friendLp = row.following.lpBalance?.balance ?? 0;
+    const friendXp = row.following.xpBalance?.xp ?? 0;
     return [
       {
         id: `overtake-${row.id}`,
         kind: "overtake" as const,
-        title: `${formatUserName(row.following)} ha superato i tuoi LP`,
-        detail: `${friendLp.toLocaleString("it-IT")} LP · tu ${viewerLp.toLocaleString("it-IT")}`,
+        title: `${formatUserName(row.following)} ha superato i tuoi XP`,
+        detail: `${friendXp.toLocaleString("it-IT")} XP · tu ${viewerXp.toLocaleString("it-IT")}`,
         occurredAt: row.lastOvertakeAt.toISOString(),
         icon: "trending-up",
         actorUserId: row.followingId,
@@ -514,14 +515,14 @@ export async function getDashboardData(
   schoolId: string | null,
   identity: { name?: string | null; surname?: string | null; schoolName: string },
 ): Promise<DashboardData> {
-  const [competition, balance] = await Promise.all([
+  const [competition, xpBalance] = await Promise.all([
     prisma.competition.findUnique({
       where: { slug: LEONESSA_CUP_SLUG },
       select: { id: true },
     }),
-    prisma.userLPBalance.findUnique({
+    prisma.userXPBalance.findUnique({
       where: { userId },
-      select: { balance: true, createdAt: true },
+      select: { xp: true, createdAt: true },
     }),
   ]);
 
@@ -529,9 +530,9 @@ export async function getDashboardData(
   const missionCompetitionFilter = competitionId
     ? { OR: [{ competitionId }, { competitionId: null }] }
     : { competitionId: null };
-  const totalLp = balance?.balance ?? 0;
+  const totalXp = xpBalance?.xp ?? 0;
 
-  const [userMissions, rankingRows, newsRows, eventRows, currentTeam, fanta, higherLp, socialFeed] =
+  const [userMissions, rankingRows, newsRows, eventRows, currentTeam, fanta, higherXp, socialFeed] =
     await Promise.all([
       prisma.userMission.findMany({
         where: {
@@ -546,7 +547,7 @@ export async function getDashboardData(
           id: true,
           progress: true,
           status: true,
-          mission: { select: { title: true, description: true, rewardPoints: true } },
+          mission: { select: { title: true, description: true, rewardPoints: true, rewardLp: true } },
         },
         orderBy: { createdAt: "asc" },
         take: 3,
@@ -604,17 +605,17 @@ export async function getDashboardData(
           })
         : null,
       getFantaCta(userId),
-      prisma.userLPBalance.count({
-        where: { balance: { gt: totalLp }, user: { deletedAt: null } },
+      prisma.userXPBalance.count({
+        where: { xp: { gt: totalXp }, user: { deletedAt: null } },
       }),
-      getDashboardActivity(userId, totalLp),
+      getDashboardActivity(userId, totalXp),
     ]);
 
   const currentSchoolRanking = rankingRows.find((entry) => entry.schoolId === schoolId);
   const currentSchoolPosition = currentSchoolRanking
     ? rankingRows.findIndex((entry) => entry.schoolId === currentSchoolRanking.schoolId) + 1
     : null;
-  const rankingPosition = higherLp + 1;
+  const rankingPosition = higherXp + 1;
   const missions = userMissions.map(mapMission);
   const events = eventRows.map(mapEvent);
 
@@ -691,7 +692,7 @@ export async function getDashboardData(
       name: formatUserName(identity),
       initials: formatUserInitials(identity),
       schoolName: identity.schoolName,
-      level: getLevelProgress(totalLp).level,
+      level: getLevelProgress(totalXp, await getActiveLevelThresholds()).level,
       rankingPosition,
       schoolPosition: currentSchoolPosition,
       schoolPoints: currentSchoolRanking?.totalPoints ?? 0,

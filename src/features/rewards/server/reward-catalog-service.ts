@@ -5,6 +5,7 @@ import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import { spendLPInTransaction, getLPBalance } from "@/features/rewards/server/reward-engine";
+import { isRewardOutsideWindow } from "@/features/rewards/lib/reward-window";
 import { AppError } from "@/utils/errors";
 
 export type CreateRewardInput = {
@@ -18,6 +19,8 @@ export type CreateRewardInput = {
   conditions?: string | null;
   maxPerUser?: number | null;
   displayOrder?: number;
+  startsAt?: Date | null;
+  endsAt?: Date | null;
 };
 
 export type UpdateRewardInput = Partial<CreateRewardInput> & {
@@ -89,10 +92,11 @@ export async function getUserRewardCatalog(userId: string) {
     rewards: rewards.map((reward) => {
       const redeemedCount = userRedemptionCount.get(reward.id) ?? 0;
       const isOutOfStock = reward.stock !== null && reward.stock <= 0;
+      const outsideWindow = isRewardOutsideWindow(reward);
       const reachedMaxPerUser =
         reward.maxPerUser !== null && redeemedCount >= reward.maxPerUser;
       const canAfford = userBalance >= reward.costLp;
-      const canRedeem = reward.active && !isOutOfStock && !reachedMaxPerUser && canAfford;
+      const canRedeem = reward.active && !isOutOfStock && !reachedMaxPerUser && canAfford && !outsideWindow;
 
       return {
         ...reward,
@@ -184,6 +188,8 @@ export async function createReward(actorId: string | null, input: CreateRewardIn
       conditions: input.conditions ?? null,
       maxPerUser: input.maxPerUser ?? null,
       displayOrder: input.displayOrder ?? 0,
+      startsAt: input.startsAt ?? null,
+      endsAt: input.endsAt ?? null,
     },
   });
 
@@ -237,6 +243,8 @@ export async function updateReward(actorId: string | null, input: UpdateRewardIn
       conditions: input.conditions !== undefined ? input.conditions : undefined,
       maxPerUser: input.maxPerUser !== undefined ? input.maxPerUser : undefined,
       displayOrder: input.displayOrder !== undefined ? input.displayOrder : undefined,
+      startsAt: input.startsAt !== undefined ? input.startsAt : undefined,
+      endsAt: input.endsAt !== undefined ? input.endsAt : undefined,
     },
   });
 
@@ -334,6 +342,17 @@ export async function redeemReward(input: RedeemRewardInput) {
 
       if (!reward.active) {
         throw new AppError("BAD_REQUEST", "Questo premio non è al momento disponibile.", 400);
+      }
+
+      const now = new Date();
+      if (isRewardOutsideWindow(reward, now)) {
+        throw new AppError(
+          "BAD_REQUEST",
+          reward.startsAt && now < reward.startsAt
+            ? "Questo premio non è ancora disponibile."
+            : "Questo premio è scaduto.",
+          400,
+        );
       }
 
       if (reward.stock !== null && reward.stock <= 0) {

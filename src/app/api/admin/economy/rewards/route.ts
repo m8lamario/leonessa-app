@@ -35,6 +35,8 @@ export async function POST(request: Request) {
       conditions: body.conditions,
       maxPerUser: body.maxPerUser !== undefined && body.maxPerUser !== "" ? Number(body.maxPerUser) : null,
       displayOrder: body.displayOrder !== undefined ? Number(body.displayOrder) : 0,
+      startsAt: body.startsAt ? new Date(body.startsAt) : null,
+      endsAt: body.endsAt ? new Date(body.endsAt) : null,
     });
 
     return NextResponse.json({ reward });

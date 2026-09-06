@@ -26,7 +26,7 @@ export function buildLpOvertakeCopy(input: {
   const viewerLp = formatLpAmount(input.viewerLp);
   return {
     title: `${input.overtakerName} ti ha superato!`,
-    body: `${input.overtakerName} ha ${overtakerLp} LP, tu ne hai ${viewerLp}.`,
+    body: `${input.overtakerName} ha ${overtakerLp} XP, tu ne hai ${viewerLp}.`,
   };
 }
 

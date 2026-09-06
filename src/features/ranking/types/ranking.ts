@@ -10,7 +10,7 @@ export type UserRankingEntry = {
   initials: string;
   image: string | null;
   level: number;
-  lp: number;
+  xp: number;
   isCurrentUser?: boolean;
 };
 

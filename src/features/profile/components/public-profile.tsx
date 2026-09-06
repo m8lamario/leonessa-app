@@ -6,6 +6,7 @@ import type { Route } from "next";
 import { useState } from "react";
 import { Award, ChartNoAxesColumn, Medal, Swords, Trophy } from "lucide-react";
 
+import { formatEconomyAmount } from "@/features/rewards/format";
 import { PageContainer } from "@/shared/components";
 import type { CompareRow } from "../lib/identity";
 import { buildShowcaseStats } from "../lib/showcase";
@@ -64,7 +65,7 @@ export function PublicProfileView({
   const [followerCount, setFollowerCount] = useState(follow.followerCount);
   const stats = buildShowcaseStats(profile);
   const competitionStats = stats.filter((stat) =>
-    ["Ranking LP", "Fanta", "Pronostici"].includes(stat.label),
+    ["Ranking", "Fanta", "Pronostici"].includes(stat.label),
   );
   const featuredBadge = profile.badges[0] ?? null;
 
@@ -121,22 +122,22 @@ export function PublicProfileView({
             <span style={{ width: `${profile.levelProgressPercent}%` }} />
           </div>
           <p className={styles.progressLabel}>
-            {profile.nextLevelLP
-              ? `${profile.currentLP.toLocaleString("it-IT")} / ${profile.nextLevelLP.toLocaleString("it-IT")} LP`
+            {profile.nextLevelXP
+              ? `${formatEconomyAmount(profile.currentXP)} / ${formatEconomyAmount(profile.nextLevelXP)} XP`
               : "Livello massimo"}
           </p>
           <dl className={styles.progressStats}>
             <div>
+              <dt>XP</dt>
+              <dd>{formatEconomyAmount(profile.totalXp)}</dd>
+            </div>
+            <div>
               <dt>LP</dt>
-              <dd>{profile.totalLp.toLocaleString("it-IT")}</dd>
+              <dd>{formatEconomyAmount(profile.totalLp)}</dd>
             </div>
             <div>
-              <dt>Missioni</dt>
-              <dd>{profile.missionsCompleted}</dd>
-            </div>
-            <div>
-              <dt>Badge</dt>
-              <dd>{profile.badgeCount}</dd>
+              <dt>Fanta</dt>
+              <dd>{profile.fantaPosition ? `#${profile.fantaPosition}` : "—"}</dd>
             </div>
           </dl>
         </div>

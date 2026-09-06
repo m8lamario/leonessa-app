@@ -47,6 +47,8 @@ export async function PATCH(
       conditions: body.conditions,
       maxPerUser: body.maxPerUser === null || body.maxPerUser === "" ? null : body.maxPerUser !== undefined ? Number(body.maxPerUser) : undefined,
       displayOrder: body.displayOrder !== undefined ? Number(body.displayOrder) : undefined,
+      startsAt: body.startsAt === undefined ? undefined : body.startsAt ? new Date(body.startsAt) : null,
+      endsAt: body.endsAt === undefined ? undefined : body.endsAt ? new Date(body.endsAt) : null,
     });
 
     return NextResponse.json({ reward: updated });

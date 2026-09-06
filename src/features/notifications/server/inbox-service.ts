@@ -11,7 +11,7 @@ export async function getInboxUnreadCount(userId: string) {
   });
 }
 
-export async function listInboxNotifications(userId: string) {
+export async function listInboxNotifications(userId: string, limit = INBOX_LIMIT) {
   const rows = await prisma.notification.findMany({
     where: { userId },
     select: {
@@ -24,7 +24,7 @@ export async function listInboxNotifications(userId: string) {
       createdAt: true,
     },
     orderBy: [{ readAt: "asc" }, { createdAt: "desc" }],
-    take: INBOX_LIMIT,
+    take: Math.min(Math.max(limit, 1), 100),
   });
 
   return rows.map(mapInboxNotification);

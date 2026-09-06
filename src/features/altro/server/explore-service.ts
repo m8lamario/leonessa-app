@@ -117,12 +117,12 @@ export async function getExploreData(
       },
       orderBy: { startAt: "asc" },
     }),
-    prisma.userLPBalance.findMany({
+    prisma.userXPBalance.findMany({
       where: { user: { deletedAt: null } },
-      orderBy: [{ balance: "desc" }, { createdAt: "asc" }],
+      orderBy: [{ xp: "desc" }, { createdAt: "asc" }],
       take: 10,
       select: {
-        balance: true,
+        xp: true,
         user: {
           select: {
             id: true,
@@ -213,7 +213,7 @@ export async function getExploreData(
     rank: index + 1,
     name: fullName(entry.user.name, entry.user.surname, "Utente"),
     school: entry.user.school?.shortName ?? entry.user.school?.name ?? "—",
-    lp: entry.balance,
+    xp: entry.xp,
     isCurrentUser: entry.user.id === userId,
   }));
 

@@ -331,7 +331,7 @@ function TeamContent({
                   <span className={styles.supporterRank}>{index + 1}</span>
                   <Avatar label={supporter.name} size="sm" />
                   <strong>{supporter.name}</strong>
-                  <span>{supporter.lp.toLocaleString("it-IT")} LP</span>
+                  <span>{supporter.xp.toLocaleString("it-IT")} XP</span>
                 </li>
               ))}
             </ol>

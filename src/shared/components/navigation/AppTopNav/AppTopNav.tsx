@@ -1,32 +1,35 @@
 import { Coins } from "lucide-react";
-import Link from "next/link";
 import type { Route } from "next";
 
 import { Logo } from "@/shared/components/common/Logo/Logo";
+import { formatEconomyAmount } from "@/features/rewards/format";
 
 import { AccountMenu } from "./AccountMenu";
-import { NotificationBell } from "./NotificationBell";
 import styles from "./AppTopNav.module.css";
 
 export type AppTopNavProps = {
   userId: string;
   userInitials: string;
   lpBalance: number;
+  xp: number;
   unreadCount: number;
 };
 
-function formatLp(value: number) {
-  return value.toLocaleString("it-IT");
-}
-
-export function AppTopNav({ userId, userInitials, lpBalance, unreadCount }: AppTopNavProps) {
-  const formattedLp = formatLp(lpBalance);
+export function AppTopNav({ userId, userInitials, lpBalance, xp, unreadCount }: AppTopNavProps) {
+  const formattedLp = formatEconomyAmount(lpBalance);
+  const formattedXp = formatEconomyAmount(xp);
+  const compactXp = formatEconomyAmount(xp, true);
 
   return (
     <header className={styles.nav}>
       <Logo />
       <div className={styles.actions}>
-        <Link
+        <span className={styles.xpBalance} aria-label={`${formattedXp} XP`} role="status">
+          <span className={styles.xpFull}>{formattedXp}</span>
+          <span className={styles.xpCompact}>{compactXp}</span>
+          <span className={styles.xpUnit}>XP</span>
+        </span>
+        <a
           aria-label={`Saldo ${formattedLp} LP`}
           className={styles.lpBalance}
           href={"/altro/premi" as Route}
@@ -34,9 +37,8 @@ export function AppTopNav({ userId, userInitials, lpBalance, unreadCount }: AppT
           <Coins aria-hidden="true" size={16} strokeWidth={2} />
           <span className={styles.lpAmount}>{formattedLp}</span>
           <span className={styles.lpUnit}>LP</span>
-        </Link>
-        <NotificationBell initialUnreadCount={unreadCount} />
-        <AccountMenu userId={userId} userInitials={userInitials} />
+        </a>
+        <AccountMenu unreadCount={unreadCount} userId={userId} userInitials={userInitials} />
       </div>
     </header>
   );

@@ -81,7 +81,7 @@ export type ExploreUserRank = {
   rank: number;
   name: string;
   school: string;
-  lp: number;
+  xp: number;
   isCurrentUser: boolean;
 };
 

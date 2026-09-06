@@ -2,8 +2,12 @@ import { Prisma, type PointSourceType, type PointType } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import { getLevelProgress, type LevelProgress } from "@/features/rewards/levels";
-import { syncLpOvertakesInTransaction } from "@/features/profile/server/lp-overtake-service";
+import { syncXpOvertakesInTransaction } from "@/features/profile/server/lp-overtake-service";
 import { AppError } from "@/utils/errors";
+
+import { getRewardConfig } from "./economy-config-service";
+import { getActiveLevelThresholds } from "./economy-levels";
+import { recordRewardEventInTransaction } from "./reward-events";
 
 type TransactionClient = Prisma.TransactionClient;
 
@@ -17,6 +21,9 @@ export type AwardPointsInput = {
   schoolId?: string;
   reason: string;
   idempotencyKey: string;
+  emitEvent?: boolean;
+  eventTitle?: string;
+  sourceKey?: string;
 };
 
 export type AwardPointsResult = {
@@ -31,12 +38,14 @@ export type AwardPointsResult = {
     createdAt: Date;
   };
   lpBalance: number | null;
+  xp: number | null;
   sspBalance: number | null;
   level: LevelProgress | null;
 };
 
 export type UserLPProfile = {
   balance: number;
+  xp: number;
   level: LevelProgress;
 };
 
@@ -128,6 +137,14 @@ async function createLPBalance(transaction: TransactionClient, userId: string) {
   });
 }
 
+async function createXPBalance(transaction: TransactionClient, userId: string) {
+  return transaction.userXPBalance.upsert({
+    where: { userId },
+    create: { userId },
+    update: {},
+  });
+}
+
 async function createSSPBalance(transaction: TransactionClient, schoolId: string) {
   return transaction.schoolSupportBalance.upsert({
     where: { schoolId },
@@ -136,12 +153,70 @@ async function createSSPBalance(transaction: TransactionClient, schoolId: string
   });
 }
 
+export async function getXpInTransaction(transaction: TransactionClient, userId: string) {
+  const row = await transaction.userXPBalance.findUnique({
+    where: { userId },
+    select: { xp: true },
+  });
+  if (row) return row.xp;
+  const lp = await transaction.userLPBalance.findUnique({
+    where: { userId },
+    select: { lifetimeEarned: true },
+  });
+  return lp?.lifetimeEarned ?? 0;
+}
+
+async function snapshotLevel(xp: number) {
+  const thresholds = await getActiveLevelThresholds();
+  return getLevelProgress(xp, thresholds);
+}
+
+async function maybeEmitAwardEvent(
+  transaction: TransactionClient,
+  input: AwardPointsInput,
+  applied: boolean,
+  deltas: { xpDelta: number; lpDelta: number; previousXp: number; nextXp: number },
+) {
+  if (input.emitEvent === false || !applied) return;
+  if (deltas.xpDelta === 0 && deltas.lpDelta === 0) return;
+
+  const previousLevel = (await snapshotLevel(deltas.previousXp)).level;
+  const nextLevel = (await snapshotLevel(deltas.nextXp)).level;
+  const title = input.eventTitle?.trim() || input.reason;
+
+  await recordRewardEventInTransaction(transaction, {
+    userId: input.userId,
+    kind: "XP_LP",
+    xpDelta: deltas.xpDelta,
+    lpDelta: deltas.lpDelta,
+    levelFrom: previousLevel,
+    levelTo: nextLevel,
+    title,
+    sourceKey: input.sourceKey ?? null,
+    idempotencyKey: `${input.idempotencyKey}:event`,
+  });
+
+  if (nextLevel > previousLevel) {
+    await recordRewardEventInTransaction(transaction, {
+      userId: input.userId,
+      kind: "LEVEL_UP",
+      xpDelta: 0,
+      lpDelta: 0,
+      levelFrom: previousLevel,
+      levelTo: nextLevel,
+      title: `Livello ${previousLevel} → ${nextLevel}`,
+      sourceKey: input.sourceKey ?? null,
+      idempotencyKey: `${input.idempotencyKey}:level`,
+    });
+  }
+}
+
 async function awardPointsInTransaction(transaction: TransactionClient, input: AwardPointsInput) {
   const existing = await getExistingAward(transaction, input.idempotencyKey);
 
   if (existing) {
     assertSameAward(existing, input);
-    return { existing, applied: false };
+    return { existing, applied: false as const };
   }
 
   const pointTransaction = await transaction.pointTransaction.create({
@@ -169,9 +244,37 @@ async function awardPointsInTransaction(transaction: TransactionClient, input: A
     },
   });
 
+  if (input.type === "XP") {
+    const previousXp = await getXpInTransaction(transaction, input.userId);
+    const balance = await createXPBalance(transaction, input.userId);
+    const updatedBalance = await transaction.userXPBalance.update({
+      where: { id: balance.id },
+      data: { xp: { increment: input.amount } },
+    });
+    await syncXpOvertakesInTransaction(transaction, {
+      changedUserId: input.userId,
+      previousBalance: previousXp,
+      nextBalance: updatedBalance.xp,
+    });
+    await maybeEmitAwardEvent(transaction, input, true, {
+      xpDelta: input.amount,
+      lpDelta: 0,
+      previousXp,
+      nextXp: updatedBalance.xp,
+    });
+
+    return {
+      pointTransaction,
+      lpBalance: null as number | null,
+      xp: updatedBalance.xp,
+      sspBalance: null as number | null,
+      applied: true as const,
+    };
+  }
+
   if (input.type === "LP") {
+    const previousXp = await getXpInTransaction(transaction, input.userId);
     const balance = await createLPBalance(transaction, input.userId);
-    const previousBalance = balance.balance;
     const updatedBalance = await transaction.userLPBalance.update({
       where: { id: balance.id },
       data: {
@@ -179,16 +282,19 @@ async function awardPointsInTransaction(transaction: TransactionClient, input: A
         lifetimeEarned: { increment: input.amount },
       },
     });
-    await syncLpOvertakesInTransaction(transaction, {
-      changedUserId: input.userId,
-      previousBalance,
-      nextBalance: updatedBalance.balance,
+    await maybeEmitAwardEvent(transaction, input, true, {
+      xpDelta: 0,
+      lpDelta: input.amount,
+      previousXp,
+      nextXp: previousXp,
     });
 
     return {
       pointTransaction,
       lpBalance: updatedBalance.balance,
-      sspBalance: null,
+      xp: previousXp,
+      sspBalance: null as number | null,
+      applied: true as const,
     };
   }
 
@@ -207,8 +313,10 @@ async function awardPointsInTransaction(transaction: TransactionClient, input: A
 
   return {
     pointTransaction,
-    lpBalance: null,
+    lpBalance: null as number | null,
+    xp: null as number | null,
     sspBalance: updatedBalance.points,
+    applied: true as const,
   };
 }
 
@@ -218,11 +326,19 @@ export async function awardLPInTransaction(
 ) {
   const award = { ...input, type: "LP" as const };
   validateAwardInput(award);
-
   return awardPointsInTransaction(transaction, award);
 }
 
-function toAwardResult(result: {
+export async function awardXPInTransaction(
+  transaction: TransactionClient,
+  input: Omit<AwardPointsInput, "type" | "schoolId">,
+) {
+  const award = { ...input, type: "XP" as const };
+  validateAwardInput(award);
+  return awardPointsInTransaction(transaction, award);
+}
+
+async function toAwardResult(result: {
   applied: boolean;
   pointTransaction: {
     id: string;
@@ -234,14 +350,17 @@ function toAwardResult(result: {
     createdAt: Date;
   };
   lpBalance: number | null;
+  xp: number | null;
   sspBalance: number | null;
-}): AwardPointsResult {
+}): Promise<AwardPointsResult> {
+  const xp = result.xp;
   return {
     applied: result.applied,
     transaction: result.pointTransaction,
     lpBalance: result.lpBalance,
+    xp,
     sspBalance: result.sspBalance,
-    level: result.lpBalance === null ? null : getLevelProgress(result.lpBalance),
+    level: xp === null ? null : await snapshotLevel(xp),
   };
 }
 
@@ -253,11 +372,12 @@ export async function awardPoints(input: AwardPointsInput): Promise<AwardPointsR
       async (transaction) => {
         const awarded = await awardPointsInTransaction(transaction, input);
 
-        if (!awarded.existing) {
+        if (!("existing" in awarded) || !awarded.existing) {
           return toAwardResult({
             applied: true,
             pointTransaction: awarded.pointTransaction,
             lpBalance: awarded.lpBalance,
+            xp: awarded.xp,
             sspBalance: awarded.sspBalance,
           });
         }
@@ -268,6 +388,10 @@ export async function awardPoints(input: AwardPointsInput): Promise<AwardPointsR
                 where: { userId: awarded.existing.userId },
                 select: { balance: true },
               })
+            : null;
+        const existingXP =
+          awarded.existing.type === "XP" || awarded.existing.type === "LP"
+            ? await getXpInTransaction(transaction, awarded.existing.userId)
             : null;
         const existingSSPBalance =
           awarded.existing.type === "SSP" && awarded.existing.schoolId
@@ -281,6 +405,7 @@ export async function awardPoints(input: AwardPointsInput): Promise<AwardPointsR
           applied: false,
           pointTransaction: awarded.existing,
           lpBalance: existingLPBalance?.balance ?? null,
+          xp: existingXP,
           sspBalance: existingSSPBalance?.points ?? null,
         });
       },
@@ -320,6 +445,10 @@ export async function awardPoints(input: AwardPointsInput): Promise<AwardPointsR
                 select: { balance: true },
               })
             : null;
+        const xp =
+          existing.type === "XP" || existing.type === "LP"
+            ? await getXP(existing.userId)
+            : null;
         const sspBalance =
           existing.type === "SSP" && existing.schoolId
             ? await prisma.schoolSupportBalance.findUnique({
@@ -332,6 +461,7 @@ export async function awardPoints(input: AwardPointsInput): Promise<AwardPointsR
           applied: false,
           pointTransaction: existing,
           lpBalance: lpBalance?.balance ?? null,
+          xp,
           sspBalance: sspBalance?.points ?? null,
         });
       }
@@ -347,6 +477,12 @@ export function awardLP(
   return awardPoints({ ...input, type: "LP" });
 }
 
+export function awardXP(
+  input: Omit<AwardPointsInput, "type" | "schoolId">,
+): Promise<AwardPointsResult> {
+  return awardPoints({ ...input, type: "XP" });
+}
+
 export function awardSSP(
   input: Omit<AwardPointsInput, "type"> & { schoolId: string },
 ): Promise<AwardPointsResult> {
@@ -360,6 +496,9 @@ export type SpendLPInput = {
   sourceId?: string;
   reason: string;
   idempotencyKey: string;
+  emitEvent?: boolean;
+  eventTitle?: string;
+  sourceKey?: string;
 };
 
 export type SpendLPResult = {
@@ -374,6 +513,7 @@ export type SpendLPResult = {
     createdAt: Date;
   };
   lpBalance: number;
+  xp: number;
   level: LevelProgress;
 };
 
@@ -410,6 +550,7 @@ export async function spendLPInTransaction(
     createdAt: Date;
   };
   lpBalance: number;
+  xp: number;
 }> {
   validateSpendInput(input);
 
@@ -429,6 +570,8 @@ export async function spendLPInTransaction(
       createdAt: true,
     },
   });
+
+  const currentXp = await getXpInTransaction(transaction, input.userId);
 
   if (existing) {
     if (
@@ -455,6 +598,7 @@ export async function spendLPInTransaction(
       applied: false,
       pointTransaction: existing,
       lpBalance: currentBalanceRecord?.balance ?? 0,
+      xp: currentXp,
     };
   }
 
@@ -498,16 +642,24 @@ export async function spendLPInTransaction(
     },
     select: { balance: true },
   });
-  await syncLpOvertakesInTransaction(transaction, {
-    changedUserId: input.userId,
-    previousBalance: currentBalance.balance,
-    nextBalance: updatedBalance.balance,
-  });
+
+  if (input.emitEvent !== false) {
+    await recordRewardEventInTransaction(transaction, {
+      userId: input.userId,
+      kind: "XP_LP",
+      xpDelta: 0,
+      lpDelta: -input.amount,
+      title: input.eventTitle?.trim() || input.reason,
+      sourceKey: input.sourceKey ?? null,
+      idempotencyKey: `${input.idempotencyKey}:event`,
+    });
+  }
 
   return {
     applied: true,
     pointTransaction,
     lpBalance: updatedBalance.balance,
+    xp: currentXp,
   };
 }
 
@@ -521,7 +673,8 @@ export async function spendLP(input: SpendLPInput): Promise<SpendLPResult> {
         applied: spent.applied,
         transaction: spent.pointTransaction,
         lpBalance: spent.lpBalance,
-        level: getLevelProgress(spent.lpBalance),
+        xp: spent.xp,
+        level: await snapshotLevel(spent.xp),
       };
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
@@ -541,20 +694,39 @@ export async function getLPBalance(userId: string): Promise<number> {
   return balance?.balance ?? 0;
 }
 
+export async function getXP(userId: string): Promise<number> {
+  if (!userId.trim()) {
+    throw new TypeError("È necessario specificare un utente.");
+  }
+  const xpRow = await prisma.userXPBalance.findUnique({
+    where: { userId },
+    select: { xp: true },
+  });
+  if (xpRow) return xpRow.xp;
+  const lp = await prisma.userLPBalance.findUnique({
+    where: { userId },
+    select: { lifetimeEarned: true },
+  });
+  return lp?.lifetimeEarned ?? 0;
+}
+
 export async function getUserLPProfile(userId: string): Promise<UserLPProfile> {
   if (!userId.trim()) {
     throw new TypeError("È necessario specificare un utente.");
   }
 
-  const balance = await prisma.userLPBalance.findUnique({
-    where: { userId },
-    select: { balance: true },
-  });
-  const currentLP = balance?.balance ?? 0;
+  const [lpRow, xp] = await Promise.all([
+    prisma.userLPBalance.findUnique({
+      where: { userId },
+      select: { balance: true },
+    }),
+    getXP(userId),
+  ]);
 
   return {
-    balance: currentLP,
-    level: getLevelProgress(currentLP),
+    balance: lpRow?.balance ?? 0,
+    xp,
+    level: await snapshotLevel(xp),
   };
 }
 
@@ -569,4 +741,187 @@ export async function getSchoolSupportPoints(schoolId: string): Promise<number> 
   });
 
   return balance?.points ?? 0;
+}
+
+export function sourceTypeForKey(key: string, explicit?: PointSourceType): PointSourceType {
+  if (explicit) return explicit;
+  if (key.startsWith("referral.")) return "REFERRAL";
+  if (key.startsWith("prediction.")) return "MATCH_PREDICTION";
+  if (key.startsWith("badge")) return "BADGE";
+  if (key.startsWith("events.")) return "EVENT";
+  if (key.startsWith("streak.")) return "STREAK";
+  if (key === "dailyLogin") return "DAILY_LOGIN";
+  if (key === "email.verification" || key.startsWith("mission.")) return "MISSION";
+  if (key.startsWith("fanta.")) return "MISSION";
+  if (key.startsWith("achievement.")) return "ACHIEVEMENT";
+  return "MANUAL";
+}
+
+export type AwardFromSourceInput = {
+  userId: string;
+  sourceKey: string;
+  sourceId?: string;
+  idempotencyKey: string;
+  reason?: string;
+  sourceType?: PointSourceType;
+  now?: Date;
+};
+
+export type AwardFromSourceResult = {
+  applied: boolean;
+  skippedReason?: "disabled" | "zero" | "window" | "limit" | "cooldown";
+  xpAwarded: number;
+  lpAwarded: number;
+  lpBalance: number;
+  xp: number;
+  level: LevelProgress;
+};
+
+async function assertSourceWindow(config: {
+  enabled: boolean;
+  startsAt: Date | null;
+  endsAt: Date | null;
+  rewardXp: number;
+  rewardLp: number;
+}, now: Date): Promise<"disabled" | "zero" | "window" | null> {
+  if (!config.enabled) return "disabled";
+  if (config.rewardXp <= 0 && config.rewardLp <= 0) return "zero";
+  if (config.startsAt && now < config.startsAt) return "window";
+  if (config.endsAt && now > config.endsAt) return "window";
+  return null;
+}
+
+export async function awardFromSourceInTransaction(
+  transaction: TransactionClient,
+  input: AwardFromSourceInput,
+): Promise<AwardFromSourceResult> {
+  const now = input.now ?? new Date();
+  const config = await getRewardConfig(input.sourceKey);
+  const skip = await assertSourceWindow(config, now);
+  const snapshotXp = await getXpInTransaction(transaction, input.userId);
+  const lpRow = await transaction.userLPBalance.findUnique({
+    where: { userId: input.userId },
+    select: { balance: true },
+  });
+  const empty = async (reason: NonNullable<AwardFromSourceResult["skippedReason"]>) => ({
+    applied: false,
+    skippedReason: reason,
+    xpAwarded: 0,
+    lpAwarded: 0,
+    lpBalance: lpRow?.balance ?? 0,
+    xp: snapshotXp,
+    level: await snapshotLevel(snapshotXp),
+  });
+
+  if (skip) return empty(skip);
+
+  if (config.maxPerUser && config.maxPerUser > 0) {
+    const used = await transaction.rewardEvent.count({
+      where: { userId: input.userId, sourceKey: input.sourceKey, kind: "XP_LP" },
+    });
+    if (used >= config.maxPerUser) return empty("limit");
+  }
+
+  if (config.cooldownSeconds && config.cooldownSeconds > 0) {
+    const last = await transaction.rewardEvent.findFirst({
+      where: { userId: input.userId, sourceKey: input.sourceKey, kind: "XP_LP" },
+      orderBy: { createdAt: "desc" },
+      select: { createdAt: true },
+    });
+    if (last && now.getTime() - last.createdAt.getTime() < config.cooldownSeconds * 1000) {
+      return empty("cooldown");
+    }
+  }
+
+  const sourceType = sourceTypeForKey(input.sourceKey, input.sourceType);
+  const reason = input.reason?.trim() || config.title;
+  let xpAwarded = 0;
+  let lpAwarded = 0;
+  let nextXp = snapshotXp;
+  let lpBalance = lpRow?.balance ?? 0;
+  let anyApplied = false;
+
+  if (config.rewardXp > 0) {
+    const awarded = await awardXPInTransaction(transaction, {
+      userId: input.userId,
+      amount: config.rewardXp,
+      sourceType,
+      sourceId: input.sourceId,
+      reason,
+      idempotencyKey: `${input.idempotencyKey}:xp`,
+      emitEvent: false,
+      sourceKey: input.sourceKey,
+    });
+    if (!("existing" in awarded) || !awarded.existing) {
+      anyApplied = awarded.applied || anyApplied;
+      xpAwarded = config.rewardXp;
+      nextXp = awarded.xp ?? nextXp + config.rewardXp;
+    } else {
+      nextXp = awarded.xp ?? nextXp;
+    }
+  }
+
+  if (config.rewardLp > 0) {
+    const awarded = await awardLPInTransaction(transaction, {
+      userId: input.userId,
+      amount: config.rewardLp,
+      sourceType,
+      sourceId: input.sourceId,
+      reason,
+      idempotencyKey: input.idempotencyKey,
+      emitEvent: false,
+      sourceKey: input.sourceKey,
+    });
+    if (!("existing" in awarded) || !awarded.existing) {
+      anyApplied = awarded.applied || anyApplied;
+      lpAwarded = config.rewardLp;
+      lpBalance = awarded.lpBalance ?? lpBalance;
+    } else {
+      lpBalance = awarded.lpBalance ?? lpBalance;
+      anyApplied = anyApplied;
+    }
+  }
+
+  if (anyApplied && (xpAwarded > 0 || lpAwarded > 0)) {
+    const previousLevel = (await snapshotLevel(snapshotXp)).level;
+    const nextLevel = (await snapshotLevel(nextXp)).level;
+    await recordRewardEventInTransaction(transaction, {
+      userId: input.userId,
+      kind: "XP_LP",
+      xpDelta: xpAwarded,
+      lpDelta: lpAwarded,
+      levelFrom: previousLevel,
+      levelTo: nextLevel,
+      title: reason,
+      sourceKey: input.sourceKey,
+      idempotencyKey: `${input.idempotencyKey}:event`,
+    });
+    if (nextLevel > previousLevel) {
+      await recordRewardEventInTransaction(transaction, {
+        userId: input.userId,
+        kind: "LEVEL_UP",
+        levelFrom: previousLevel,
+        levelTo: nextLevel,
+        title: `Livello ${previousLevel} → ${nextLevel}`,
+        sourceKey: input.sourceKey,
+        idempotencyKey: `${input.idempotencyKey}:level`,
+      });
+    }
+  }
+
+  return {
+    applied: anyApplied,
+    xpAwarded,
+    lpAwarded,
+    lpBalance,
+    xp: nextXp,
+    level: await snapshotLevel(nextXp),
+  };
+}
+
+export async function awardFromSource(input: AwardFromSourceInput): Promise<AwardFromSourceResult> {
+  return prisma.$transaction(
+    async (tx) => awardFromSourceInTransaction(tx, input),
+    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+  );
 }

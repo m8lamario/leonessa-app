@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { EmailVerificationDeliveryKind, Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
 
-import { awardLPInTransaction } from "@/features/rewards/server";
+import { awardFromSourceInTransaction, getRewardConfig } from "@/features/rewards/server";
 import { completeReferralForEvent } from "@/features/referral/server/referral-service";
 import { prisma } from "@/lib/prisma";
 import { AppError } from "@/utils/errors";
@@ -255,18 +255,26 @@ export async function verifyEmail(token: string) {
       return "already-verified" as const;
     }
 
+    const emailReward = await getRewardConfig("email.verification");
+    const rewardLp = emailReward.enabled ? emailReward.rewardLp : 0;
+    const rewardXp = emailReward.enabled ? emailReward.rewardXp : 0;
+
     const mission = await transaction.mission.upsert({
       where: { slug: "verify-email" },
       create: {
         slug: "verify-email",
         title: "Verifica il tuo account",
         description: "Verifica la tua email per completare il profilo Leonessa.",
-        rewardPoints: 25,
+        rewardPoints: rewardLp,
+        rewardLp,
+        rewardXp,
       },
       update: {
         title: "Verifica il tuo account",
         description: "Verifica la tua email per completare il profilo Leonessa.",
-        rewardPoints: 25,
+        rewardPoints: rewardLp,
+        rewardLp,
+        rewardXp,
         active: true,
         deletedAt: null,
       },
@@ -299,9 +307,9 @@ export async function verifyEmail(token: string) {
         claimedAt: new Date(),
       },
     });
-    await awardLPInTransaction(transaction, {
+    await awardFromSourceInTransaction(transaction, {
       userId: user.id,
-      amount: 25,
+      sourceKey: "email.verification",
       sourceType: "MISSION",
       sourceId: mission.id,
       reason: "EMAIL_VERIFIED",

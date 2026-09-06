@@ -3,6 +3,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { ACHIEVEMENTS } from "@/features/fanta/achievements";
 import { getLevelProgress } from "@/features/rewards/levels";
+import { getActiveLevelThresholds } from "@/features/rewards/server/economy-levels";
 import { getUserPredictionStats } from "@/features/predictions/server";
 import { AppError } from "@/utils/errors";
 
@@ -22,22 +23,22 @@ function formatDate(date: Date) {
   return dateFormatter.format(date).replace(".", "");
 }
 
-async function getLpRank(userId: string, balance: number) {
-  const record = await prisma.userLPBalance.findUnique({
+async function getXpRank(userId: string, xp: number) {
+  const record = await prisma.userXPBalance.findUnique({
     where: { userId },
     select: { createdAt: true },
   });
-  const higher = await prisma.userLPBalance.count({
+  const higher = await prisma.userXPBalance.count({
     where: {
-      balance: { gt: balance },
+      xp: { gt: xp },
       user: { deletedAt: null },
     },
   });
   const sameCreatedEarlier = record
-    ? await prisma.userLPBalance.count({
+    ? await prisma.userXPBalance.count({
         where: {
           userId: { not: userId },
-          balance,
+          xp,
           user: { deletedAt: null },
           createdAt: { lt: record.createdAt },
         },
@@ -77,13 +78,16 @@ export async function getUserShowcase(userId: string): Promise<UserShowcase | nu
       schoolId: true,
       school: { select: { name: true } },
       lpBalance: { select: { balance: true } },
+      xpBalance: { select: { xp: true } },
     },
   });
 
   if (!user) return null;
 
   const totalLp = user.lpBalance?.balance ?? 0;
-  const progress = getLevelProgress(totalLp);
+  const totalXp = user.xpBalance?.xp ?? 0;
+  const thresholds = await getActiveLevelThresholds();
+  const progress = getLevelProgress(totalXp, thresholds);
   const competition = await prisma.competition.findUnique({
     where: { slug: LEONESSA_CUP_SLUG },
     select: { id: true },
@@ -103,7 +107,7 @@ export async function getUserShowcase(userId: string): Promise<UserShowcase | nu
     unlockedAchievements,
     completedMissions,
   ] = await Promise.all([
-    getLpRank(user.id, totalLp),
+    getXpRank(user.id, totalXp),
     getFantaStanding(user.id),
     prisma.userBadge.findMany({
       where: { userId: user.id, badge: { deletedAt: null, active: true } },
@@ -211,8 +215,11 @@ export async function getUserShowcase(userId: string): Promise<UserShowcase | nu
     schoolRank: schoolIndex >= 0 ? schoolIndex + 1 : null,
     level: progress.level,
     levelProgressPercent: progress.progressPercent,
-    currentLP: progress.currentLP,
-    nextLevelLP: progress.nextLevelLP,
+    currentXP: progress.currentXP,
+    nextLevelXP: progress.nextLevelXP,
+    currentLP: progress.currentXP,
+    nextLevelLP: progress.nextLevelXP,
+    totalXp,
     totalLp,
     rankingPosition,
     fantaPoints: fanta.points,

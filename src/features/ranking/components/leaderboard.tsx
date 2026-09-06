@@ -7,6 +7,7 @@ import { Medal } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { EmptyState } from "@/shared/components";
+import { formatEconomyAmount } from "@/features/rewards/format";
 import { formatPoints } from "@/features/leagues/lib/format";
 
 import type { SchoolRankingEntry } from "../types/ranking";
@@ -100,6 +101,7 @@ export type LeaderboardPerson = {
   initials: string;
   image: string | null;
   level?: number;
+  xp?: number;
   lp?: number;
   score?: number;
   isCurrentUser?: boolean;
@@ -108,22 +110,27 @@ export type LeaderboardPerson = {
 export function UserLeaderboard({
   entries,
   currentUser,
-  pointsKey = "lp",
-  pointsSuffix = "LP",
+  pointsKey = "xp",
+  pointsSuffix = "XP",
 }: {
   entries: LeaderboardPerson[];
-  currentUser: { rank: number; level?: number; lp?: number; score?: number } | null;
-  pointsKey?: "lp" | "score";
+  currentUser: { rank: number; level?: number; xp?: number; lp?: number; score?: number } | null;
+  pointsKey?: "xp" | "lp" | "score";
   pointsSuffix?: string;
 }) {
   if (entries.length === 0) {
-    return <EmptyState message="I Leonessa Point compariranno dopo le prime attività." title="Nessuna classifica" />;
+    return <EmptyState message="Gli XP compariranno dopo le prime attività." title="Nessuna classifica" />;
   }
 
   const podium = entries.slice(0, 3);
   const rest = entries.slice(3);
-  const pointsOf = (entry: LeaderboardPerson) =>
-    pointsKey === "score" ? (entry.score ?? 0) : (entry.lp ?? 0);
+  const pointsOf = (entry: { xp?: number; lp?: number; score?: number }) => {
+    if (pointsKey === "score") return entry.score ?? 0;
+    if (pointsKey === "lp") return entry.lp ?? 0;
+    return entry.xp ?? entry.lp ?? 0;
+  };
+  const formatValue = (value: number) =>
+    pointsKey === "score" ? formatPoints(value) : formatEconomyAmount(value);
 
   return (
     <>
@@ -144,7 +151,7 @@ export function UserLeaderboard({
                 </small>
               </span>
               <strong className={styles.points}>
-                {formatPoints(pointsOf(entry))} {pointsSuffix}
+                {formatValue(pointsOf(entry))} {pointsSuffix}
               </strong>
             </Link>
           </li>
@@ -162,7 +169,7 @@ export function UserLeaderboard({
                 </small>
               </span>
               <strong className={styles.points}>
-                {formatPoints(pointsOf(entry))} {pointsSuffix}
+                {formatValue(pointsOf(entry))} {pointsSuffix}
               </strong>
             </Link>
           </li>
@@ -172,8 +179,8 @@ export function UserLeaderboard({
         <StickyRank
           detail={
             pointsKey === "score"
-              ? `${formatPoints(currentUser.score ?? 0)} ${pointsSuffix}`
-              : `Livello ${currentUser.level ?? 1} · ${formatPoints(currentUser.lp ?? 0)} LP`
+              ? `${formatValue(currentUser.score ?? 0)} ${pointsSuffix}`
+              : `Livello ${currentUser.level ?? 1} · ${formatValue(pointsOf(currentUser))} ${pointsSuffix}`
           }
           label="La tua posizione"
           rank={currentUser.rank}

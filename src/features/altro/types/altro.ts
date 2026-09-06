@@ -28,9 +28,12 @@ export type HubBadge = {
 
 export type HubPass = {
   lp: number;
+  xp: number;
   lifetimeEarned: number;
   level: number;
   progressPercent: number;
+  progressXP: number;
+  nextLevelXP: number | null;
   progressLP: number;
   nextLevelLP: number | null;
   isMaxLevel: boolean;

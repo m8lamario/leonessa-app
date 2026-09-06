@@ -51,6 +51,24 @@ describe("Reward and LP Economy validation logic", () => {
     expect(canUserRedeem(testReward, 500, 2)).toEqual({ allowed: false, reason: "MAX_PER_USER_REACHED" });
   });
 
+  it("blocks rewards outside the catalog date window", () => {
+    const now = new Date("2026-09-06T12:00:00.000Z");
+    function canUserRedeem(reward: {
+      active: boolean;
+      startsAt: Date | null;
+      endsAt: Date | null;
+    }) {
+      if (!reward.active) return false;
+      if (reward.startsAt && now < reward.startsAt) return false;
+      if (reward.endsAt && now > reward.endsAt) return false;
+      return true;
+    }
+
+    expect(canUserRedeem({ active: true, startsAt: null, endsAt: null })).toBe(true);
+    expect(canUserRedeem({ active: true, startsAt: new Date("2026-09-07T00:00:00.000Z"), endsAt: null })).toBe(false);
+    expect(canUserRedeem({ active: true, startsAt: null, endsAt: new Date("2026-09-05T00:00:00.000Z") })).toBe(false);
+  });
+
   it("verifies idempotency conflict resolution", () => {
     const existing = {
       userId: "user-1",

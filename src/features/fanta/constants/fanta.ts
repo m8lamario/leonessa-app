@@ -44,8 +44,6 @@ export const BENCH_LIMITS = {
 /** Alias: starter formation limits (historical name). */
 export const FORMATION_LIMITS = STARTER_LIMITS;
 
-export const FANTA_CREATION_REWARD = 50;
-
 import type { FantasyRole } from "../types";
 
 const DEFAULT_STARTING_VALUES: Record<FantasyRole, number> = {

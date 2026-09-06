@@ -3,7 +3,7 @@ import "server-only";
 import { Prisma, type ReferralStatus } from "@prisma/client";
 
 import { env } from "@/env";
-import { awardLPInTransaction } from "@/features/rewards/server";
+import { awardFromSourceInTransaction } from "@/features/rewards/server";
 import { prisma } from "@/lib/prisma";
 import { AppError } from "@/utils/errors";
 
@@ -18,8 +18,9 @@ import {
   type ReferralCompletionEvent,
 } from "../lib/referral-domain";
 import {
+  getReferralEconomyRewards,
   getReferralProgramConfig,
-  isReferralProgramConfigured,
+  isReferralCompletionConfigured,
   type ReferralProgramConfig,
 } from "./referral-config";
 
@@ -121,6 +122,7 @@ export async function ensureReferralCode(userId: string) {
 export async function getReferralDashboard(userId: string): Promise<ReferralDashboardData> {
   const referralCode = await ensureReferralCode(userId);
   const config = getReferralProgramConfig();
+  const economy = await getReferralEconomyRewards();
   const invitations = await prisma.referral.findMany({
     where: { referrerId: userId },
     select: {
@@ -139,6 +141,7 @@ export async function getReferralDashboard(userId: string): Promise<ReferralDash
           where: {
             userId,
             sourceType: "REFERRAL",
+            type: "LP",
             sourceId: { in: invitations.map(({ id }) => id) },
           },
           select: { sourceId: true, amount: true },
@@ -156,10 +159,10 @@ export async function getReferralDashboard(userId: string): Promise<ReferralDash
     code: referralCode.code,
     link: buildReferralLink(env.NEXT_PUBLIC_APP_URL, referralCode.code),
     program: {
-      configured: isReferralProgramConfigured(config),
+      configured: economy.configured,
       completionEvent: config.completionEvent,
-      referrerRewardLp: config.referrerRewardLp,
-      inviteeRewardLp: config.inviteeRewardLp,
+      referrerRewardLp: economy.referrerRewardLp,
+      inviteeRewardLp: economy.inviteeRewardLp,
     },
     invitations: invitations.map((invitation) => ({
       id: invitation.id,
@@ -351,7 +354,7 @@ export async function completeReferralForEvent(
   if (config.completionEvent !== event) {
     return { outcome: "EVENT_NOT_CONFIGURED" as const };
   }
-  if (!isReferralProgramConfigured(config)) {
+  if (!isReferralCompletionConfigured(config)) {
     return { outcome: "REWARDS_NOT_CONFIGURED" as const };
   }
 
@@ -376,17 +379,17 @@ export async function completeReferralForEvent(
           }
 
           const rewardKeys = getReferralRewardKeys(referral.id);
-          await awardLPInTransaction(transaction, {
+          await awardFromSourceInTransaction(transaction, {
             userId: referral.referrerId,
-            amount: config.referrerRewardLp!,
+            sourceKey: "referral.inviter",
             sourceType: "REFERRAL",
             sourceId: referral.id,
             reason: "REFERRAL_COMPLETED_REFERRER",
             idempotencyKey: rewardKeys.referrer,
           });
-          await awardLPInTransaction(transaction, {
+          await awardFromSourceInTransaction(transaction, {
             userId: referral.referredUserId,
-            amount: config.inviteeRewardLp!,
+            sourceKey: "referral.invitee",
             sourceType: "REFERRAL",
             sourceId: referral.id,
             reason: "REFERRAL_COMPLETED_INVITEE",

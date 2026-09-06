@@ -44,7 +44,7 @@ describe("LP overtake", () => {
       viewerLp: 2400,
     });
     expect(copy.title).toBe("Marco ti ha superato!");
-    expect(copy.body).toBe("Marco ha 2.450 LP, tu ne hai 2.400.");
+    expect(copy.body).toBe("Marco ha 2.450 XP, tu ne hai 2.400.");
     expect(
       buildLpOvertakeIdempotencyKey({
         viewerId: "viewer",

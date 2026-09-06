@@ -517,9 +517,9 @@ function RankingsPanel({ data }: { data: ExploreData }) {
         </div>
       )}
 
-      <h3 className={styles.sectionTitle}>Top LP</h3>
+      <h3 className={styles.sectionTitle}>Top XP</h3>
       {data.userLeaders.length === 0 ? (
-        <EmptyState title="Nessun ranking utenti" message="I Leonessa Point compariranno dopo le prime attività." />
+        <EmptyState title="Nessun ranking utenti" message="Gli XP compariranno dopo le prime attività." />
       ) : (
         <div className={styles.lpList}>
           {data.userLeaders.map((entry) => (
@@ -533,7 +533,7 @@ function RankingsPanel({ data }: { data: ExploreData }) {
                 <strong>{entry.name}</strong>
                 <span>{entry.school}</span>
               </span>
-              <strong className={styles.points}>{formatNumber(entry.lp)} LP</strong>
+              <strong className={styles.points}>{formatNumber(entry.xp)} XP</strong>
             </Link>
           ))}
         </div>

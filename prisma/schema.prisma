@@ -41,6 +41,7 @@ model User {
   school                 School?                     @relation(fields: [schoolId], references: [id])
   badges                 UserBadge[]
   lpBalance              UserLPBalance?
+  xpBalance              UserXPBalance?
   missions               UserMission[]
   assignedRoles          UserRole[]                  @relation("UserRoleAssigner")
   roles                  UserRole[]
@@ -53,7 +54,10 @@ model User {
   referralReceived       Referral?                   @relation("ReferralInvitee")
   referralDevices        ReferralDevice[]
   rewardRedemptions      RewardRedemption[]
+  rewardEvents           RewardEvent[]
   economyConfigChanges   EconomyConfigHistory[]      @relation("EconomyConfigModifier")
+  economyAdjustments     EconomyAdjustment[]         @relation("EconomyAdjustmentActor")
+  receivedAdjustments    EconomyAdjustment[]         @relation("EconomyAdjustmentTarget")
   matchPredictions       MatchPrediction[]
   follows                UserFollow[]                @relation("UserFollows")
   followers              UserFollow[]                @relation("UserFollowedBy")
@@ -609,6 +613,8 @@ model Mission {
   title         String
   description   String
   rewardPoints  Int
+  rewardXp      Int           @default(0)
+  rewardLp      Int           @default(0)
   rewardType    PointType     @default(LP)
   active        Boolean       @default(true)
   startsAt      DateTime?
@@ -653,8 +659,9 @@ model Badge {
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
   deletedAt     DateTime?
-  competition   Competition? @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  competition   Competition?   @relation(fields: [competitionId], references: [id], onDelete: Cascade)
   users         UserBadge[]
+  economyLevels EconomyLevel[]
 
   @@index([competitionId, active])
   @@index([deletedAt])
@@ -705,6 +712,17 @@ model UserLPBalance {
   user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([balance])
+}
+
+model UserXPBalance {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  xp        Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([xp])
 }
 
 model SchoolSupportBalance {
@@ -907,6 +925,8 @@ model Reward {
   conditions      String?
   maxPerUser      Int?
   displayOrder    Int                @default(0)
+  startsAt        DateTime?
+  endsAt          DateTime?
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
   deletedAt       DateTime?
@@ -937,17 +957,22 @@ model RewardRedemption {
 }
 
 model EconomyRewardConfig {
-  id              String                 @id @default(uuid())
-  key             String                 @unique
-  title           String
-  description     String?
-  category        String                 @default("general")
-  rewardLp        Int
-  enabled         Boolean                @default(true)
-  conditions      Json?
-  createdAt       DateTime               @default(now())
-  updatedAt       DateTime               @updatedAt
-  history         EconomyConfigHistory[]
+  id               String                 @id @default(uuid())
+  key              String                 @unique
+  title            String
+  description      String?
+  category         String                 @default("general")
+  rewardXp         Int                    @default(0)
+  rewardLp         Int
+  enabled          Boolean                @default(true)
+  maxPerUser       Int?
+  cooldownSeconds  Int?
+  startsAt         DateTime?
+  endsAt           DateTime?
+  conditions       Json?
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+  history          EconomyConfigHistory[]
 
   @@index([enabled])
 }
@@ -958,6 +983,8 @@ model EconomyConfigHistory {
   actorId    String?
   oldValue   Int
   newValue   Int
+  oldXp      Int      @default(0)
+  newXp      Int      @default(0)
   oldEnabled Boolean
   newEnabled Boolean
   reason     String?
@@ -966,6 +993,74 @@ model EconomyConfigHistory {
   actor      User?                @relation("EconomyConfigModifier", fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([configId, createdAt])
+  @@index([actorId, createdAt])
+}
+
+model EconomyLevel {
+  id         String   @id @default(uuid())
+  level      Int      @unique
+  xpRequired Int
+  name       String
+  badgeId    String?
+  active     Boolean  @default(true)
+  sortOrder  Int
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  badge      Badge?   @relation(fields: [badgeId], references: [id], onDelete: SetNull)
+
+  @@index([active, sortOrder])
+  @@index([badgeId])
+}
+
+model EconomyFantaRewardRule {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  title       String
+  description String?
+  scope       String   @default("MATCHDAY")
+  placement   Int?
+  topN        Int?
+  rewardXp    Int      @default(0)
+  rewardLp    Int      @default(0)
+  enabled     Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([enabled, scope])
+}
+
+model RewardEvent {
+  id             String          @id @default(uuid())
+  userId         String
+  kind           RewardEventKind
+  xpDelta        Int             @default(0)
+  lpDelta        Int             @default(0)
+  levelFrom      Int?
+  levelTo        Int?
+  title          String
+  sourceKey      String?
+  readAt         DateTime?
+  idempotencyKey String          @unique
+  createdAt      DateTime        @default(now())
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+  @@index([sourceKey, userId, createdAt])
+}
+
+model EconomyAdjustment {
+  id                 String   @id @default(uuid())
+  userId             String
+  actorId            String
+  xpDelta            Int      @default(0)
+  lpDelta            Int      @default(0)
+  reason             String
+  pointTransactionId String?
+  createdAt          DateTime @default(now())
+  user               User     @relation("EconomyAdjustmentTarget", fields: [userId], references: [id], onDelete: Restrict)
+  actor              User     @relation("EconomyAdjustmentActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
   @@index([actorId, createdAt])
 }
 
@@ -1152,6 +1247,7 @@ enum PointType {
   LP
   SP
   SSP
+  XP
 }
 
 enum PointSourceType {
@@ -1166,6 +1262,16 @@ enum PointSourceType {
   REFERRAL
   REWARD_REDEMPTION
   MATCH_PREDICTION
+  ADMIN_ADJUSTMENT
+  BADGE
+  ACHIEVEMENT
+  FANTA_REWARD
+}
+
+enum RewardEventKind {
+  XP_LP
+  LEVEL_UP
+  BADGE
 }
 
 enum MatchPredictionChoice {
@@ -1214,4 +1320,6 @@ enum AuditAction {
   AWARD_POINTS
   REWARD_REDEMPTION
   ECONOMY_CONFIG_UPDATE
+  ECONOMY_LEVEL_UPDATE
+  ECONOMY_ADMIN_ADJUSTMENT
 }

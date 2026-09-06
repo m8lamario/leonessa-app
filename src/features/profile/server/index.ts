@@ -5,4 +5,4 @@ export type { UserShowcase } from "../types/profile";
 export { searchPublicUsers } from "./user-search-service";
 export type { UserSearchResult } from "./user-search-service";
 export { followUser, getFollowState, listFollowedUserIds, unfollowUser } from "./follow-service";
-export { syncLpOvertakesInTransaction } from "./lp-overtake-service";
+export { syncXpOvertakesInTransaction, syncXpOvertakesInTransaction as syncLpOvertakesInTransaction } from "./lp-overtake-service";

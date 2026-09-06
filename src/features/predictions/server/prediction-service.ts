@@ -5,9 +5,11 @@ import { Prisma, type MatchPredictionChoice, type MatchStatus } from "@prisma/cl
 import { prisma } from "@/lib/prisma";
 import {
   awardLPInTransaction,
+  awardXPInTransaction,
   getRewardConfig,
   spendLPInTransaction,
 } from "@/features/rewards/server";
+import { recordRewardEventInTransaction } from "@/features/rewards/server/reward-events";
 import { AppError } from "@/utils/errors";
 
 import {
@@ -47,6 +49,8 @@ export async function getPredictionRewardAmounts() {
   return {
     correctLp: correct.enabled ? correct.rewardLp : 0,
     incorrectLp: incorrect.enabled ? incorrect.rewardLp : 0,
+    correctXp: correct.enabled ? correct.rewardXp : 0,
+    incorrectXp: incorrect.enabled ? incorrect.rewardXp : 0,
     correctEnabled: correct.enabled,
     incorrectEnabled: incorrect.enabled,
   };
@@ -186,27 +190,47 @@ async function settleOnePrediction(
 
   let rewardAmount = 0;
   let pointTransactionId: string | null = null;
+  let xpAwarded = 0;
+  let lpDelta = 0;
 
-  if (outcome.status === "SETTLED_CORRECT" && input.rewards.correctEnabled && input.rewards.correctLp > 0) {
-    const awarded = await awardLPInTransaction(transaction, {
-      userId: input.prediction.userId,
-      amount: input.rewards.correctLp,
-      sourceType: "MATCH_PREDICTION",
-      sourceId: input.prediction.id,
-      reason: "Pronostico corretto",
-      idempotencyKey: buildPredictionIdempotencyKey(input.prediction.id, "correct"),
-    });
-    const transactionRow =
-      "existing" in awarded && awarded.existing
-        ? awarded.existing
-        : "pointTransaction" in awarded
-          ? awarded.pointTransaction
-          : null;
-    if (!transactionRow) {
-      throw new AppError("INTERNAL_ERROR", "Impossibile registrare la ricompensa del pronostico.", 500);
+  if (outcome.status === "SETTLED_CORRECT" && input.rewards.correctEnabled) {
+    if (input.rewards.correctLp > 0) {
+      const awarded = await awardLPInTransaction(transaction, {
+        userId: input.prediction.userId,
+        amount: input.rewards.correctLp,
+        sourceType: "MATCH_PREDICTION",
+        sourceId: input.prediction.id,
+        reason: "Pronostico corretto",
+        idempotencyKey: buildPredictionIdempotencyKey(input.prediction.id, "correct"),
+        emitEvent: false,
+        sourceKey: "prediction.correct",
+      });
+      const transactionRow =
+        "existing" in awarded && awarded.existing
+          ? awarded.existing
+          : "pointTransaction" in awarded
+            ? awarded.pointTransaction
+            : null;
+      if (!transactionRow) {
+        throw new AppError("INTERNAL_ERROR", "Impossibile registrare la ricompensa del pronostico.", 500);
+      }
+      rewardAmount = transactionRow.amount;
+      pointTransactionId = transactionRow.id;
+      lpDelta = input.rewards.correctLp;
     }
-    rewardAmount = transactionRow.amount;
-    pointTransactionId = transactionRow.id;
+    if (input.rewards.correctXp > 0) {
+      await awardXPInTransaction(transaction, {
+        userId: input.prediction.userId,
+        amount: input.rewards.correctXp,
+        sourceType: "MATCH_PREDICTION",
+        sourceId: input.prediction.id,
+        reason: "Pronostico corretto",
+        idempotencyKey: `${buildPredictionIdempotencyKey(input.prediction.id, "correct")}:xp`,
+        emitEvent: false,
+        sourceKey: "prediction.correct",
+      });
+      xpAwarded = input.rewards.correctXp;
+    }
   }
 
   if (outcome.status === "SETTLED_WRONG" && input.rewards.incorrectEnabled && input.rewards.incorrectLp > 0) {
@@ -227,12 +251,31 @@ async function settleOnePrediction(
         sourceId: input.prediction.id,
         reason: "Pronostico errato",
         idempotencyKey: buildPredictionIdempotencyKey(input.prediction.id, "incorrect"),
+        emitEvent: false,
+        sourceKey: "prediction.incorrect",
       });
       rewardAmount = spent.pointTransaction.amount;
       pointTransactionId = spent.pointTransaction.id;
+      lpDelta = -penalty;
     } else {
       rewardAmount = 0;
     }
+  }
+
+  if (xpAwarded !== 0 || lpDelta !== 0) {
+    const eventKey =
+      outcome.status === "SETTLED_CORRECT"
+        ? `${buildPredictionIdempotencyKey(input.prediction.id, "correct")}:event`
+        : `${buildPredictionIdempotencyKey(input.prediction.id, "incorrect")}:event`;
+    await recordRewardEventInTransaction(transaction, {
+      userId: input.prediction.userId,
+      kind: "XP_LP",
+      xpDelta: xpAwarded,
+      lpDelta,
+      title: outcome.status === "SETTLED_CORRECT" ? "Pronostico corretto" : "Pronostico errato",
+      sourceKey: outcome.status === "SETTLED_CORRECT" ? "prediction.correct" : "prediction.incorrect",
+      idempotencyKey: eventKey,
+    });
   }
 
   await transaction.matchPrediction.update({

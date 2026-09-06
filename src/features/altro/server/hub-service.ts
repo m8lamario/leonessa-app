@@ -1,6 +1,7 @@
 import "server-only";
 
 import { getLevelProgress } from "@/features/rewards/levels";
+import { getActiveLevelThresholds } from "@/features/rewards/server/economy-levels";
 import { prisma } from "@/lib/prisma";
 
 import { partitionBadges, partitionMissions } from "../lib/hub-collections";
@@ -20,14 +21,17 @@ function formatDate(date: Date) {
 }
 
 export async function getHubData(userId: string, schoolId: string | null): Promise<HubData> {
-  const [competition, balance] = await Promise.all([
+  const [competition, balances] = await Promise.all([
     prisma.competition.findUnique({
       where: { slug: LEONESSA_CUP_SLUG },
       select: { id: true },
     }),
-    prisma.userLPBalance.findUnique({
-      where: { userId },
-      select: { balance: true, lifetimeEarned: true },
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        lpBalance: { select: { balance: true, lifetimeEarned: true } },
+        xpBalance: { select: { xp: true } },
+      },
     }),
   ]);
 
@@ -51,7 +55,7 @@ export async function getHubData(userId: string, schoolId: string | null): Promi
         progress: true,
         status: true,
         completedAt: true,
-        mission: { select: { title: true, description: true, rewardPoints: true } },
+        mission: { select: { title: true, description: true, rewardPoints: true, rewardLp: true, rewardXp: true } },
       },
       orderBy: { createdAt: "asc" },
     }),
@@ -86,7 +90,7 @@ export async function getHubData(userId: string, schoolId: string | null): Promi
     id: userMission.id,
     title: userMission.mission.title,
     description: userMission.mission.description,
-    reward: userMission.mission.rewardPoints,
+    reward: userMission.mission.rewardLp || userMission.mission.rewardPoints,
     progress: userMission.progress,
     status: userMission.status,
     statusLabel: MISSION_STATUS_LABELS[userMission.status],
@@ -105,17 +109,21 @@ export async function getHubData(userId: string, schoolId: string | null): Promi
 
   const { active, completed } = partitionMissions(mappedMissions);
   const { earned, locked } = partitionBadges(mappedBadges);
-  const totalLp = balance?.balance ?? 0;
-  const progress = getLevelProgress(totalLp);
+  const totalLp = balances?.lpBalance?.balance ?? 0;
+  const totalXp = balances?.xpBalance?.xp ?? 0;
+  const progress = getLevelProgress(totalXp, await getActiveLevelThresholds());
 
   return {
     pass: {
       lp: totalLp,
-      lifetimeEarned: balance?.lifetimeEarned ?? 0,
+      xp: totalXp,
+      lifetimeEarned: balances?.lpBalance?.lifetimeEarned ?? 0,
       level: progress.level,
       progressPercent: progress.progressPercent,
-      progressLP: progress.progressLP,
-      nextLevelLP: progress.nextLevelLP,
+      progressXP: progress.progressXP,
+      nextLevelXP: progress.nextLevelXP,
+      progressLP: progress.progressXP,
+      nextLevelLP: progress.nextLevelXP,
       isMaxLevel: progress.isMaxLevel,
       badgeCount: earned.length,
       featuredBadges: earned.slice(0, 4).map((badge) => ({ id: badge.id, name: badge.name })),

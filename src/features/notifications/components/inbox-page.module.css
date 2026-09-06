@@ -1,0 +1,135 @@
+.page {
+  gap: var(--page-section-gap);
+  min-width: 0;
+}
+
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: var(--card-pad-lg);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: linear-gradient(145deg, rgb(19 30 82 / 88%), rgb(7 16 52 / 92%));
+  box-shadow: var(--shadow-stadium);
+}
+
+.kicker,
+.lead,
+.error {
+  color: var(--color-text-secondary);
+}
+
+.kicker {
+  margin: 0;
+  font-size: var(--type-kicker-size);
+  font-weight: var(--type-kicker-weight);
+  letter-spacing: var(--type-kicker-tracking);
+  text-transform: uppercase;
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.hero h1 {
+  margin: var(--kicker-to-title) 0 0;
+}
+
+.lead {
+  margin: 8px 0 0;
+  font-size: 0.88rem;
+}
+
+.markAll {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary-light);
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.error {
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item,
+.itemUnread {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: rgb(19 30 82 / 58%);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.itemUnread {
+  background: rgb(48 92 255 / 12%);
+}
+
+.itemIcon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 10px;
+  background: rgb(48 92 255 / 16%);
+  color: #c5d2ff;
+}
+
+.itemCopy {
+  min-width: 0;
+  flex: 1;
+}
+
+.itemCopy strong,
+.itemCopy span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.itemCopy strong {
+  font-size: 0.88rem;
+  line-height: 1.25;
+}
+
+.itemCopy span {
+  margin-top: 3px;
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.item time,
+.itemUnread time {
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+  font-size: 0.68rem;
+  font-weight: 800;
+}

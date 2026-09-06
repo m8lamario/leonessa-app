@@ -9,7 +9,7 @@ export type TeamSupporter = {
   id: string;
   name: string;
   image: string | null;
-  lp: number;
+  xp: number;
 };
 
 export type TeamMatch = {

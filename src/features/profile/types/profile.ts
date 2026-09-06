@@ -30,6 +30,7 @@ export type ProfileIdentity = {
   schoolName: string | null;
   schoolRank: number | null;
   level: number;
+  totalXp: number;
   totalLp: number;
   featuredBadge: string | null;
   badges: ProfileBadge[];
@@ -83,8 +84,11 @@ export type UserShowcase = {
   schoolRank: number | null;
   level: number;
   levelProgressPercent: number;
+  currentXP: number;
+  nextLevelXP: number | null;
   currentLP: number;
   nextLevelLP: number | null;
+  totalXp: number;
   totalLp: number;
   rankingPosition: number;
   fantaPoints: number | null;

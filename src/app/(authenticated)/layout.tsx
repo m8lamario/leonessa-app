@@ -1,6 +1,7 @@
 import { requireUserForPage } from "@/features/auth/server/guards";
 import { getInboxUnreadCount } from "@/features/notifications/server/inbox-service";
 import { ReferralDeviceBootstrap } from "@/features/referral/components/referral-device-bootstrap";
+import { RewardEventsProvider } from "@/features/rewards/components/reward-events-provider";
 import { getUserLPProfile } from "@/features/rewards/server";
 import { AppTopNav, BottomNavigation, ScreenLayout } from "@/shared/components";
 
@@ -27,11 +28,13 @@ export default async function AuthenticatedLayout({
   return (
     <ScreenLayout>
       <ReferralDeviceBootstrap />
+      <RewardEventsProvider />
       <AppTopNav
         lpBalance={lpProfile.balance}
         unreadCount={unreadCount}
         userId={user.id}
         userInitials={buildUserInitials(user.name, user.surname)}
+        xp={lpProfile.xp}
       />
       <div className={styles.content}>{children}</div>
       <BottomNavigation />

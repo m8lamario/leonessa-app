@@ -2,7 +2,8 @@ import "server-only";
 
 import { Prisma } from "@prisma/client";
 
-import { getLevelForLP } from "@/features/rewards/levels";
+import { getLevelForXP } from "@/features/rewards/levels";
+import { getActiveLevelThresholds } from "@/features/rewards/server/economy-levels";
 import { formatUserInitials, formatUserName } from "@/features/profile/lib/identity";
 import { prisma } from "@/lib/prisma";
 import { AppError } from "@/utils/errors";
@@ -48,17 +49,20 @@ function isUniqueConstraintError(error: unknown) {
 }
 
 async function getUserLevelAndSchool(userId: string) {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: {
-      schoolId: true,
-      lpBalance: { select: { balance: true } },
-    },
-  });
+  const [user, thresholds] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        schoolId: true,
+        xpBalance: { select: { xp: true } },
+      },
+    }),
+    getActiveLevelThresholds(),
+  ]);
 
   return {
     schoolId: user?.schoolId ?? null,
-    userLevel: getLevelForLP(user?.lpBalance?.balance ?? 0),
+    userLevel: getLevelForXP(user?.xpBalance?.xp ?? 0, thresholds),
   };
 }
 

@@ -1,87 +1,120 @@
-export const LEVEL_THRESHOLDS = [
-  { level: 1, requiredLP: 0 },
-  { level: 2, requiredLP: 250 },
-  { level: 3, requiredLP: 500 },
-  { level: 4, requiredLP: 1000 },
-  { level: 5, requiredLP: 1750 },
-  { level: 6, requiredLP: 2750 },
-  { level: 7, requiredLP: 4000 },
-  { level: 8, requiredLP: 5500 },
-  { level: 9, requiredLP: 7500 },
-  { level: 10, requiredLP: 10000 },
-] as const;
+export type LevelThreshold = {
+  level: number;
+  xpRequired: number;
+  name: string;
+};
 
-export type Level = (typeof LEVEL_THRESHOLDS)[number]["level"];
+export const FALLBACK_LEVEL_THRESHOLDS: LevelThreshold[] = [
+  { level: 1, xpRequired: 0, name: "Livello 1" },
+  { level: 2, xpRequired: 250, name: "Livello 2" },
+  { level: 3, xpRequired: 500, name: "Livello 3" },
+  { level: 4, xpRequired: 1000, name: "Livello 4" },
+  { level: 5, xpRequired: 1750, name: "Livello 5" },
+  { level: 6, xpRequired: 2750, name: "Livello 6" },
+  { level: 7, xpRequired: 4000, name: "Livello 7" },
+  { level: 8, xpRequired: 5500, name: "Livello 8" },
+  { level: 9, xpRequired: 7500, name: "Livello 9" },
+  { level: 10, xpRequired: 10000, name: "Livello 10" },
+];
+
+/** @deprecated Use FALLBACK_LEVEL_THRESHOLDS. Kept as seed defaults. */
+export const LEVEL_THRESHOLDS = FALLBACK_LEVEL_THRESHOLDS;
+
+export type Level = number;
 
 export type LevelProgress = {
-  level: Level;
+  level: number;
+  name: string;
+  currentXP: number;
+  currentLevelXP: number;
+  nextLevelXP: number | null;
+  progressXP: number;
+  progressPercent: number;
+  isMaxLevel: boolean;
   currentLP: number;
   currentLevelLP: number;
   nextLevelLP: number | null;
   progressLP: number;
-  progressPercent: number;
-  isMaxLevel: boolean;
 };
 
-function assertNonNegativeLP(lp: number) {
-  if (!Number.isInteger(lp) || lp < 0) {
-    throw new RangeError("Gli LP devono essere un intero maggiore o uguale a zero.");
+function assertNonNegativeXP(xp: number) {
+  if (!Number.isInteger(xp) || xp < 0) {
+    throw new RangeError("Gli XP devono essere un intero maggiore o uguale a zero.");
   }
 }
 
-export function getLevelForLP(lp: number): Level {
-  assertNonNegativeLP(lp);
+function sortedThresholds(thresholds: readonly LevelThreshold[]) {
+  return [...thresholds].sort((left, right) => left.xpRequired - right.xpRequired || left.level - right.level);
+}
 
-  let currentLevel: Level = LEVEL_THRESHOLDS[0].level;
+export function getLevelForXP(
+  xp: number,
+  thresholds: readonly LevelThreshold[] = FALLBACK_LEVEL_THRESHOLDS,
+): number {
+  assertNonNegativeXP(xp);
+  const rows = sortedThresholds(thresholds);
+  if (rows.length === 0) return 1;
 
-  for (const threshold of LEVEL_THRESHOLDS) {
-    if (lp < threshold.requiredLP) {
-      break;
-    }
-
+  let currentLevel = rows[0].level;
+  for (const threshold of rows) {
+    if (xp < threshold.xpRequired) break;
     currentLevel = threshold.level;
   }
-
   return currentLevel;
 }
 
-export function getLevelProgress(lp: number): LevelProgress {
-  assertNonNegativeLP(lp);
+/** @deprecated Levels are based on XP. Prefer getLevelForXP. */
+export function getLevelForLP(
+  xp: number,
+  thresholds: readonly LevelThreshold[] = FALLBACK_LEVEL_THRESHOLDS,
+): number {
+  return getLevelForXP(xp, thresholds);
+}
 
-  const level = getLevelForLP(lp);
-  const currentThreshold = LEVEL_THRESHOLDS.find(
-    ({ level: thresholdLevel }) => thresholdLevel === level,
-  );
-  const nextThreshold = LEVEL_THRESHOLDS.find(
-    ({ level: thresholdLevel }) => thresholdLevel === level + 1,
-  );
+export function getLevelProgress(
+  xp: number,
+  thresholds: readonly LevelThreshold[] = FALLBACK_LEVEL_THRESHOLDS,
+): LevelProgress {
+  assertNonNegativeXP(xp);
 
-  if (!currentThreshold) {
-    throw new Error("Configurazione livelli non valida.");
-  }
+  const rows = sortedThresholds(thresholds);
+  const fallback = rows[0] ?? FALLBACK_LEVEL_THRESHOLDS[0];
+  const level = rows.length === 0 ? 1 : getLevelForXP(xp, rows);
+  const currentThreshold = rows.find((row) => row.level === level) ?? fallback;
+  const nextThreshold = rows.find((row) => row.level === level + 1) ?? rows.find((row) => row.xpRequired > currentThreshold.xpRequired) ?? null;
 
   if (!nextThreshold) {
     return {
       level,
-      currentLP: lp,
-      currentLevelLP: currentThreshold.requiredLP,
-      nextLevelLP: null,
-      progressLP: lp - currentThreshold.requiredLP,
+      name: currentThreshold.name,
+      currentXP: xp,
+      currentLevelXP: currentThreshold.xpRequired,
+      nextLevelXP: null,
+      progressXP: Math.max(0, xp - currentThreshold.xpRequired),
       progressPercent: 100,
       isMaxLevel: true,
+      currentLP: xp,
+      currentLevelLP: currentThreshold.xpRequired,
+      nextLevelLP: null,
+      progressLP: Math.max(0, xp - currentThreshold.xpRequired),
     };
   }
 
-  const levelSpan = nextThreshold.requiredLP - currentThreshold.requiredLP;
-  const progressLP = lp - currentThreshold.requiredLP;
+  const levelSpan = Math.max(1, nextThreshold.xpRequired - currentThreshold.xpRequired);
+  const progressXP = xp - currentThreshold.xpRequired;
 
   return {
     level,
-    currentLP: lp,
-    currentLevelLP: currentThreshold.requiredLP,
-    nextLevelLP: nextThreshold.requiredLP,
-    progressLP,
-    progressPercent: Math.min(100, Math.floor((progressLP / levelSpan) * 100)),
+    name: currentThreshold.name,
+    currentXP: xp,
+    currentLevelXP: currentThreshold.xpRequired,
+    nextLevelXP: nextThreshold.xpRequired,
+    progressXP,
+    progressPercent: Math.min(100, Math.floor((progressXP / levelSpan) * 100)),
     isMaxLevel: false,
+    currentLP: xp,
+    currentLevelLP: currentThreshold.xpRequired,
+    nextLevelLP: nextThreshold.xpRequired,
+    progressLP: progressXP,
   };
 }

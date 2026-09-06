@@ -68,7 +68,7 @@ async function applyOvertakeChange(
   });
 }
 
-export async function syncLpOvertakesInTransaction(
+export async function syncXpOvertakesInTransaction(
   transaction: TransactionClient,
   input: { changedUserId: string; previousBalance: number; nextBalance: number },
 ) {
@@ -90,7 +90,7 @@ export async function syncLpOvertakesInTransaction(
         isAhead: true,
         overtakeCount: true,
         followerId: true,
-        follower: { select: { lpBalance: { select: { balance: true } } } },
+        follower: { select: { xpBalance: { select: { xp: true } } } },
       },
     }),
     transaction.userFollow.findMany({
@@ -104,7 +104,7 @@ export async function syncLpOvertakesInTransaction(
           select: {
             name: true,
             surname: true,
-            lpBalance: { select: { balance: true } },
+            xpBalance: { select: { xp: true } },
           },
         },
       },
@@ -117,7 +117,7 @@ export async function syncLpOvertakesInTransaction(
       viewerId: row.followerId,
       overtakerId: input.changedUserId,
       overtakerName: changedName,
-      followerLp: row.follower.lpBalance?.balance ?? 0,
+      followerLp: row.follower.xpBalance?.xp ?? 0,
       followingLp: input.nextBalance,
       wasAhead: row.isAhead,
       overtakeCount: row.overtakeCount,
@@ -131,7 +131,7 @@ export async function syncLpOvertakesInTransaction(
       overtakerId: row.followingId,
       overtakerName: formatUserName(row.following),
       followerLp: input.nextBalance,
-      followingLp: row.following.lpBalance?.balance ?? 0,
+      followingLp: row.following.xpBalance?.xp ?? 0,
       wasAhead: row.isAhead,
       overtakeCount: row.overtakeCount,
     });

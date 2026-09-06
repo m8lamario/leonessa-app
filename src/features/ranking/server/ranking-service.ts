@@ -3,7 +3,8 @@ import "server-only";
 import { LEONESSA_CUP_SLUG } from "@/features/cup/server";
 import { getPublishedLeagues } from "@/features/leagues/server";
 import { formatUserInitials, formatUserName } from "@/features/profile/lib/identity";
-import { getLevelForLP } from "@/features/rewards/levels";
+import { getLevelForXP } from "@/features/rewards/levels";
+import { getActiveLevelThresholds } from "@/features/rewards/server/economy-levels";
 import { prisma } from "@/lib/prisma";
 
 import type { RankingData, SchoolRankingEntry, UserRankingEntry } from "../types/ranking";
@@ -19,8 +20,9 @@ function toUserEntry(
     school: { shortName: string; name: string } | null;
   },
   rank: number,
-  lp: number,
+  xp: number,
   currentUserId: string,
+  level: number,
 ): UserRankingEntry {
   return {
     id: user.id,
@@ -29,14 +31,14 @@ function toUserEntry(
     school: user.school?.shortName ?? user.school?.name ?? "—",
     initials: formatUserInitials(user),
     image: user.image,
-    level: getLevelForLP(lp),
-    lp,
+    level,
+    xp,
     isCurrentUser: user.id === currentUserId,
   };
 }
 
 export async function getRankingData(userId: string): Promise<RankingData> {
-  const [user, topUsersWithBalance, leagues, competition] = await Promise.all([
+  const [user, topUsersWithXp, leagues, competition, thresholds] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
       select: {
@@ -46,12 +48,12 @@ export async function getRankingData(userId: string): Promise<RankingData> {
         image: true,
         schoolId: true,
         school: { select: { id: true, name: true, shortName: true, logoUrl: true } },
-        lpBalance: { select: { balance: true } },
+        xpBalance: { select: { xp: true } },
       },
     }),
-    prisma.userLPBalance.findMany({
+    prisma.userXPBalance.findMany({
       where: { user: { deletedAt: null } },
-      orderBy: [{ balance: "desc" }, { createdAt: "asc" }],
+      orderBy: [{ xp: "desc" }, { createdAt: "asc" }],
       take: USER_RANKING_LIMIT,
       include: {
         user: {
@@ -70,31 +72,32 @@ export async function getRankingData(userId: string): Promise<RankingData> {
       where: { slug: LEONESSA_CUP_SLUG },
       select: { id: true },
     }),
+    getActiveLevelThresholds(),
   ]);
 
-  const userLp = user?.lpBalance?.balance ?? 0;
-  const higherLpCount = await prisma.userLPBalance.count({
+  const userXp = user?.xpBalance?.xp ?? 0;
+  const higherXpCount = await prisma.userXPBalance.count({
     where: {
-      balance: { gt: userLp },
+      xp: { gt: userXp },
       user: { deletedAt: null },
     },
   });
 
-  const userRanking: UserRankingEntry[] = topUsersWithBalance.map((item, index) =>
-    toUserEntry(item.user, index + 1, item.balance, userId),
+  const userRanking: UserRankingEntry[] = topUsersWithXp.map((item, index) =>
+    toUserEntry(item.user, index + 1, item.xp, userId, getLevelForXP(item.xp, thresholds)),
   );
 
   const currentUser: UserRankingEntry = user
-    ? toUserEntry(user, higherLpCount + 1, userLp, userId)
+    ? toUserEntry(user, higherXpCount + 1, userXp, userId, getLevelForXP(userXp, thresholds))
     : {
         id: userId,
-        rank: higherLpCount + 1,
+        rank: higherXpCount + 1,
         name: "Tifoso",
         school: "—",
         initials: "T",
         image: null,
-        level: getLevelForLP(userLp),
-        lp: userLp,
+        level: getLevelForXP(userXp, thresholds),
+        xp: userXp,
         isCurrentUser: true,
       };
 

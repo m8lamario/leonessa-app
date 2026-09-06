@@ -32,6 +32,7 @@
 }
 
 .lpBalance,
+.xpBalance,
 .avatar {
   display: grid;
   height: 40px;
@@ -44,6 +45,14 @@
   text-decoration: none;
 }
 
+.xpBalance {
+  grid-auto-flow: column;
+  gap: 5px;
+  min-width: 40px;
+  padding: 0 10px;
+  color: var(--color-text-secondary);
+}
+
 .lpBalance {
   grid-auto-flow: column;
   gap: 6px;
@@ -52,6 +61,8 @@
   color: var(--color-primary-light);
 }
 
+.xpFull,
+.xpCompact,
 .lpAmount {
   font-family: var(--font-family-display);
   font-size: 0.95rem;
@@ -61,6 +72,11 @@
   line-height: 1;
 }
 
+.xpCompact {
+  display: none;
+}
+
+.xpUnit,
 .lpUnit {
   color: var(--color-text-secondary);
   font-size: 0.62rem;
@@ -76,12 +92,27 @@
   letter-spacing: 0.04em;
 }
 
-@media (max-width: 360px) {
+@media (max-width: 599px) {
+  .actions {
+    gap: 8px;
+  }
+
+  .xpFull {
+    display: none;
+  }
+
+  .xpCompact {
+    display: inline;
+  }
+
+  .xpBalance,
   .lpBalance {
     padding: 0 10px;
     gap: 5px;
   }
+}
 
+@media (max-width: 360px) {
   .lpUnit {
     display: none;
   }

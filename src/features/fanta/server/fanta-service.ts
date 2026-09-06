@@ -2,10 +2,10 @@ import "server-only";
 
 import { Prisma } from "@prisma/client";
 
-import { awardLPInTransaction } from "@/features/rewards/server/reward-engine";
+import { awardFromSourceInTransaction } from "@/features/rewards/server";
 import { prisma } from "@/lib/prisma";
 import { AppError } from "@/utils/errors";
-import { FANTA_CREATION_REWARD, INITIAL_BUDGET, MIN_BENCH_SIZE, MAX_BENCH_SIZE, STARTER_SIZE, STARTER_LIMITS, BENCH_LIMITS } from "../constants/fanta";
+import { INITIAL_BUDGET, MIN_BENCH_SIZE, MAX_BENCH_SIZE, STARTER_SIZE, STARTER_LIMITS, BENCH_LIMITS } from "../constants/fanta";
 import { grantAchievement, recordActivity } from "./social-service";
 import type { FantasyRole } from "../types";
 
@@ -341,9 +341,9 @@ export async function createFantasyTeam(userId: string, input: CreateFantasyTeam
         include: { players: true },
       });
 
-      await awardLPInTransaction(transaction, {
+      await awardFromSourceInTransaction(transaction, {
         userId,
-        amount: FANTA_CREATION_REWARD,
+        sourceKey: "fanta.teamCreation",
         sourceType: "MISSION",
         sourceId: team.id,
         reason: "Creazione squadra Fanta Leonessa",

@@ -1,19 +1,25 @@
 import { compareNumericRows, type CompareRow } from "./identity";
+import { formatEconomyAmount } from "@/features/rewards/format";
 import type { UserShowcase } from "../types/profile";
 
 export function buildShowcaseStats(showcase: UserShowcase) {
   return [
     {
-      label: "Ranking LP",
+      label: "Ranking",
       value: `#${showcase.rankingPosition}`,
-      detail: `${showcase.totalLp.toLocaleString("it-IT")} LP`,
+      detail: `${formatEconomyAmount(showcase.totalXp)} XP`,
     },
     {
       label: "Livello",
       value: String(showcase.level),
-      detail: showcase.nextLevelLP
-        ? `${showcase.currentLP.toLocaleString("it-IT")} / ${showcase.nextLevelLP.toLocaleString("it-IT")} LP`
+      detail: showcase.nextLevelXP
+        ? `${formatEconomyAmount(showcase.currentXP)} / ${formatEconomyAmount(showcase.nextLevelXP)} XP`
         : "Livello massimo",
+    },
+    {
+      label: "LP",
+      value: formatEconomyAmount(showcase.totalLp),
+      detail: "saldo spendibile",
     },
     {
       label: "Fanta",
@@ -54,8 +60,9 @@ export function buildShowcaseStats(showcase: UserShowcase) {
 export function buildProfileComparison(yours: UserShowcase, theirs: UserShowcase): CompareRow[] {
   return [
     compareNumericRows("Livello", yours.level, theirs.level),
+    compareNumericRows("XP", yours.totalXp, theirs.totalXp),
     compareNumericRows("LP", yours.totalLp, theirs.totalLp),
-    compareNumericRows("Ranking LP", yours.rankingPosition, theirs.rankingPosition, {
+    compareNumericRows("Ranking", yours.rankingPosition, theirs.rankingPosition, {
       invert: true,
       prefix: "#",
     }),

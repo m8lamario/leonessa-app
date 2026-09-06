@@ -10,12 +10,16 @@ describe("DEFAULT_REWARD_CONFIGS", () => {
     expect(DEFAULT_REWARD_CONFIGS["prediction.incorrect"].rewardLp).toBe(5);
   });
 
-  it("all default configs have enabled true and positive integer rewardLp", () => {
+  it("all default configs have non-negative integer XP/LP and keep zero-reward sources disabled", () => {
     for (const [key, cfg] of Object.entries(DEFAULT_REWARD_CONFIGS)) {
       expect(cfg.key).toBe(key);
-      expect(cfg.enabled).toBe(true);
-      expect(cfg.rewardLp).toBeGreaterThan(0);
+      expect(cfg.rewardLp).toBeGreaterThanOrEqual(0);
+      expect(cfg.rewardXp).toBeGreaterThanOrEqual(0);
       expect(Number.isInteger(cfg.rewardLp)).toBe(true);
+      expect(Number.isInteger(cfg.rewardXp)).toBe(true);
+      if (cfg.rewardLp === 0 && cfg.rewardXp === 0) {
+        expect(cfg.enabled).toBe(false);
+      }
     }
   });
 });
