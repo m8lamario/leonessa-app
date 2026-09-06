@@ -15,7 +15,7 @@
   margin-top: var(--space-md);
   isolation: isolate;
   overflow: hidden;
-  padding: 24px;
+  padding: var(--card-pad-lg);
   box-shadow: var(--shadow-stadium);
 }
 
@@ -58,9 +58,9 @@
 
 .kicker {
   margin: 0;
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
+  font-size: var(--type-kicker-size);
+  font-weight: var(--type-kicker-weight);
+  letter-spacing: var(--type-kicker-tracking);
   text-transform: uppercase;
 }
 
@@ -79,7 +79,7 @@
 
 .identity {
   gap: 16px;
-  margin-top: 28px;
+  margin-top: 16px;
 }
 
 .identityCopy {
@@ -95,8 +95,8 @@
 }
 
 .identity h1 {
-  font-size: clamp(1.7rem, 7vw, 2.4rem);
-  line-height: 0.95;
+  font-size: var(--type-page-title);
+  line-height: var(--type-page-title-lh);
   overflow-wrap: anywhere;
 }
 .meta {
@@ -162,7 +162,7 @@
 }
 .statValue {
   font-family: var(--font-family-display);
-  font-size: 2rem;
+  font-size: var(--type-stat-lg);
   line-height: 0.9;
 }
 
@@ -183,8 +183,8 @@
 
 .content {
   display: grid;
-  gap: 28px;
-  margin-top: 28px;
+  gap: var(--page-section-gap);
+  margin-top: var(--page-section-gap);
 }
 
 .subHero {
@@ -192,17 +192,17 @@
 }
 
 .subHero h1 {
-  margin: 8px 0 0;
-  font-size: clamp(1.8rem, 8vw, 2.6rem);
-  line-height: 0.95;
+  margin: var(--kicker-to-title) 0 0;
+  font-size: var(--type-page-title);
+  line-height: var(--type-page-title-lh);
 }
 
 .heroLead {
   max-width: 430px;
   margin: 8px 0 0;
   color: var(--color-text-secondary);
-  font-size: 0.9rem;
-  line-height: 1.5;
+  font-size: var(--type-body);
+  line-height: var(--type-body-lh);
 }
 
 .backLink {
@@ -226,12 +226,12 @@
 }
 .sectionHeading {
   gap: 16px;
-  margin-bottom: 16px;
+  margin-bottom: var(--section-heading-gap);
 }
 .sectionHeading h2,
 .settings h2 {
-  margin-top: 3px;
-  font-size: clamp(1.4rem, 6vw, 1.9rem);
+  margin-top: var(--kicker-to-title);
+  font-size: var(--type-section-title);
 }
 .count {
   padding: 6px 9px;
@@ -245,16 +245,16 @@
   gap: 10px;
 }
 .card {
-  padding: 18px;
+  padding: var(--card-pad-lg);
 }
 .statCard {
-  min-height: 124px;
+  min-height: 108px;
   display: grid;
   align-content: space-between;
 }
 .statCard strong {
   font-family: var(--font-family-display);
-  font-size: 2.2rem;
+  font-size: var(--type-stat-lg);
   font-weight: 400;
   line-height: 0.9;
 }
@@ -342,14 +342,14 @@
   padding: 20px;
 }
 .opportunity h3 {
-  margin-top: 12px;
-  font-size: 1.2rem;
+  margin-top: 8px;
+  font-size: var(--type-card-title);
 }
 .opportunity p {
   margin: 7px 0 0;
   color: var(--color-text-secondary);
-  font-size: 0.875rem;
-  line-height: 1.5;
+  font-size: var(--type-copy);
+  line-height: var(--type-copy-lh);
 }
 .premiumCard {
   position: relative;
@@ -475,7 +475,7 @@
   gap: 12px;
 }
 .applicationHeader h3 {
-  font-size: 1.15rem;
+  font-size: var(--type-card-title);
 }
 .applicationDate {
   margin: 10px 0 0;
@@ -544,12 +544,12 @@
 
 .settings {
   scroll-margin-top: 88px;
-  padding: 20px;
+  padding: var(--card-pad-lg);
 }
 .settingsIntro {
-  margin: 5px 0 18px;
+  margin: 5px 0 16px;
   color: var(--color-text-secondary);
-  font-size: 0.875rem;
+  font-size: var(--type-copy);
 }
 .settingGroup {
   padding: 16px 0;
@@ -557,7 +557,7 @@
 }
 .settingGroup h3 {
   margin: 0 0 10px;
-  font-size: 1.35rem;
+  font-size: var(--type-card-title);
 }
 .settingRow {
   display: flex;
@@ -617,13 +617,13 @@
 
 @media (min-width: 600px) {
   .hero {
-    padding: 32px;
+    padding: 20px;
   }
   .statsGrid {
     grid-template-columns: repeat(4, 1fr);
   }
   .statCard {
-    min-height: 140px;
+    min-height: 120px;
   }
   .opportunities {
     grid-template-columns: repeat(3, 1fr);
@@ -763,7 +763,7 @@
 
 .showcaseHeading {
   justify-content: space-between;
-  margin-bottom: 10px;
+  margin-bottom: var(--section-heading-gap);
 }
 
 .showcaseAvatar {
@@ -794,8 +794,8 @@
 .showcase h1 {
   margin: 0;
   overflow-wrap: anywhere;
-  font-size: clamp(1.45rem, 6vw, 1.9rem);
-  line-height: 0.94;
+  font-size: var(--type-page-title);
+  line-height: var(--type-page-title-lh);
 }
 
 .showcaseBio,
@@ -826,18 +826,18 @@
 }
 
 .showcaseSection {
-  margin-top: 22px;
+  margin-top: var(--page-section-gap);
 }
 
 .showcaseSection h2 {
-  margin: 2px 0 0;
-  font-size: clamp(1.15rem, 4vw, 1.4rem);
+  margin: var(--kicker-to-title) 0 0;
+  font-size: var(--type-section-title);
 }
 
 .progressPanel,
 .competeCard {
-  padding: 14px;
-  border-radius: 14px;
+  padding: var(--card-pad-sm);
+  border-radius: var(--radius-row);
   background: rgb(19 30 82 / 58%);
 }
 

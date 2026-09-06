@@ -23,7 +23,7 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  padding: 16px 16px 14px;
+  padding: var(--card-pad) var(--card-pad) 14px;
   background:
     linear-gradient(135deg, rgb(48 92 255 / 16%), transparent 58%),
     linear-gradient(160deg, rgb(19 30 82 / 96%), rgb(7 16 52 / 96%));
@@ -115,9 +115,9 @@
 .kicker,
 .greeting {
   margin: 0;
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
+  font-size: var(--type-kicker-size);
+  font-weight: var(--type-kicker-weight);
+  letter-spacing: var(--type-kicker-tracking);
   text-transform: uppercase;
 }
 
@@ -132,8 +132,8 @@
 .identity h1 {
   max-width: 100%;
   overflow-wrap: anywhere;
-  font-size: clamp(1.35rem, 5.4vw, 1.85rem);
-  line-height: 0.94;
+  font-size: var(--type-page-title);
+  line-height: var(--type-page-title-lh);
 }
 
 .schoolName {
@@ -148,7 +148,7 @@
 .sectionCta,
 .textAction {
   color: var(--color-primary-light);
-  font-size: 0.74rem;
+  font-size: var(--type-link);
   font-weight: 800;
   text-decoration: none;
 }
@@ -179,7 +179,7 @@
 .schoolBar span,
 .feedRow span,
 .matchDetails dt {
-  font-size: 0.62rem;
+  font-size: var(--type-label);
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -189,7 +189,7 @@
 .schoolBar strong {
   margin: 3px 0 0;
   font-family: var(--font-family-display);
-  font-size: 1.15rem;
+  font-size: var(--type-stat-sm);
   font-weight: 400;
   letter-spacing: 0.03em;
   line-height: 1;
@@ -197,7 +197,7 @@
 
 .content {
   display: grid;
-  gap: 22px;
+  gap: var(--page-section-gap);
   margin-top: 20px;
 }
 
@@ -207,12 +207,12 @@
 }
 
 .sectionHeading {
-  margin-bottom: 10px;
+  margin-bottom: var(--section-heading-gap);
 }
 
 .section h2 {
-  margin-top: 2px;
-  font-size: clamp(1.28rem, 4.6vw, 1.55rem);
+  margin-top: var(--kicker-to-title);
+  font-size: var(--type-section-title);
 }
 
 .headingIcon {
@@ -223,7 +223,7 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  padding: 18px 18px 16px;
+  padding: var(--card-pad-lg) var(--card-pad-lg) var(--card-pad);
   background:
     linear-gradient(145deg, rgb(48 92 255 / 28%), transparent 58%),
     linear-gradient(160deg, rgb(22 36 98 / 96%), rgb(8 16 54 / 98%));
@@ -245,15 +245,15 @@
 
 .featuredCard h2 {
   margin-top: 8px;
-  font-size: clamp(1.55rem, 6vw, 2.05rem);
-  line-height: 0.94;
+  font-size: var(--type-featured-title);
+  line-height: var(--type-featured-title-lh);
 }
 
 .featuredCopy {
   margin: 8px 0 0;
   max-width: 36ch;
-  font-size: 0.88rem;
-  line-height: 1.4;
+  font-size: var(--type-body);
+  line-height: var(--type-body-lh);
 }
 
 .featuredMeta {
@@ -308,7 +308,7 @@
 .activityList,
 .feedList {
   display: grid;
-  gap: 6px;
+  gap: var(--list-gap);
 }
 
 .friendsCard {
@@ -323,14 +323,14 @@
 
 .friendsCard h2 {
   margin: 2px 0 4px;
-  font-size: 1.05rem;
+  font-size: var(--type-card-title);
 }
 
 .friendsCard p {
   margin: 0;
   color: var(--color-text-secondary);
-  font-size: 0.78rem;
-  line-height: 1.35;
+  font-size: var(--type-cta);
+  line-height: var(--type-secondary-lh);
 }
 
 .friendsCta {
@@ -360,9 +360,9 @@
 .actionRow,
 .activityRow {
   gap: 12px;
-  min-height: 58px;
+  min-height: var(--row-min-height);
   padding: 10px 12px;
-  border-radius: 14px;
+  border-radius: var(--radius-row);
   color: inherit;
   text-decoration: none;
   transition: background-color 160ms var(--motion-ease), border-color 160ms var(--motion-ease);
@@ -396,9 +396,9 @@
 }
 
 .rowIcon {
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
+  width: var(--icon-well-size);
+  height: var(--icon-well-size);
+  border-radius: var(--icon-well-radius);
   background: rgb(48 92 255 / 16%);
   color: #c5d2ff;
 }
@@ -411,7 +411,7 @@
 .rowCopy strong {
   display: block;
   overflow: hidden;
-  font-size: 0.92rem;
+  font-size: var(--type-row-title);
   line-height: 1.25;
   text-overflow: ellipsis;
 }
@@ -421,8 +421,8 @@
   display: block;
   margin: 3px 0 0;
   overflow: hidden;
-  font-size: 0.75rem;
-  line-height: 1.35;
+  font-size: var(--type-secondary);
+  line-height: var(--type-secondary-lh);
   text-overflow: ellipsis;
 }
 
@@ -439,15 +439,15 @@
 
 .emptyState {
   margin: 0;
-  font-size: 0.84rem;
-  line-height: 1.45;
+  font-size: var(--type-copy);
+  line-height: var(--type-copy-lh);
 }
 
 .matchCard {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  padding: 16px;
+  padding: var(--card-pad);
   background: linear-gradient(145deg, rgb(19 30 82 / 86%), rgb(7 16 52 / 90%));
 }
 
@@ -461,7 +461,7 @@
 
 .teamScore strong {
   font-family: var(--font-family-display);
-  font-size: clamp(1.05rem, 4.2vw, 1.4rem);
+  font-size: var(--type-stat-md);
   font-weight: 400;
   line-height: 1;
 }
@@ -532,7 +532,7 @@
 }
 
 .quietCard {
-  padding: 14px;
+  padding: var(--card-pad-sm);
   background: rgb(19 30 82 / 42%);
 }
 
@@ -544,7 +544,7 @@
 .quietTitle {
   margin-top: 4px;
   overflow-wrap: anywhere;
-  font-size: 0.98rem;
+  font-size: var(--type-subhead);
   letter-spacing: 0.01em;
   text-transform: none;
 }
@@ -590,7 +590,7 @@
   }
 
   .content {
-    gap: 26px;
+    gap: var(--page-section-gap-lg);
     margin-top: 24px;
   }
 

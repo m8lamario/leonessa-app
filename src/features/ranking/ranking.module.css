@@ -17,9 +17,9 @@
 .kicker {
   margin: 0;
   color: var(--color-text-secondary);
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
+  font-size: var(--type-kicker-size);
+  font-weight: var(--type-kicker-weight);
+  letter-spacing: var(--type-kicker-tracking);
   text-transform: uppercase;
 }
 
@@ -28,18 +28,20 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  margin-bottom: var(--section-heading-gap);
 }
 
 .sectionHeading h1,
 .subHero h1 {
   margin: 0;
-  font-size: clamp(1.55rem, 6vw, 2.1rem);
+  font-size: var(--type-page-title);
+  line-height: var(--type-page-title-lh);
   letter-spacing: 0.015em;
 }
 
 .panel {
   min-height: 0;
-  padding: 12px;
+  padding: var(--card-pad-sm);
 }
 
 .segmentedControl {
@@ -210,7 +212,7 @@
 
 .entryCopy strong {
   overflow: hidden;
-  font-size: 0.82rem;
+  font-size: var(--type-row-title);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -359,7 +361,7 @@
 }
 
 .subHero {
-  padding: 14px 16px;
+  padding: var(--card-pad-sm) var(--card-pad);
 }
 
 .backLink {
@@ -402,11 +404,6 @@
 @media (min-width: 600px) {
   .panel,
   .subHero {
-    padding: 18px;
-  }
-
-  .sectionHeading h1,
-  .subHero h1 {
-    font-size: 2.2rem;
+    padding: var(--card-pad-lg);
   }
 }

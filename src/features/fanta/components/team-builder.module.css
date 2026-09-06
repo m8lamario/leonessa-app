@@ -152,9 +152,9 @@
   max-width: none;
   margin: 0;
   font-family: var(--font-family-display);
-  font-size: clamp(2rem, 9vw, 2.7rem);
+  font-size: var(--type-featured-title);
   font-weight: 400;
-  line-height: 0.9;
+  line-height: var(--type-featured-title-lh);
   letter-spacing: 0.02em;
 }
 
@@ -260,8 +260,8 @@
 }
 
 .playerPhase h1 {
-  font-size: clamp(1.55rem, 6.4vw, 2.05rem);
-  line-height: 0.95;
+  font-size: var(--type-featured-title);
+  line-height: var(--type-featured-title-lh);
 }
 
 .roleCount {

@@ -5,10 +5,10 @@
 }
 
 .default {
-  padding: var(--space-lg);
+  padding: var(--card-pad);
 }
 
 .raised {
-  padding: var(--space-lg);
+  padding: var(--card-pad-lg);
   box-shadow: var(--shadow-stadium);
 }

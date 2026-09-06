@@ -2,8 +2,8 @@
   display: grid;
   justify-items: center;
   gap: var(--space-sm);
-  min-height: 160px;
-  padding: var(--space-xl);
+  min-height: 120px;
+  padding: var(--card-pad-lg);
   border: 1px dashed var(--color-line);
   border-radius: var(--radius-md);
   color: var(--color-text-secondary);
@@ -13,4 +13,13 @@
 .state h2,
 .state p {
   margin: 0;
+}
+
+.state h2 {
+  font-size: var(--type-section-title);
+}
+
+.state p {
+  font-size: var(--type-copy);
+  line-height: var(--type-copy-lh);
 }

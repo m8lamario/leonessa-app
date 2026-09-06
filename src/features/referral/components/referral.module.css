@@ -31,7 +31,7 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  padding: 26px 22px;
+  padding: var(--card-pad-lg);
   box-shadow: var(--shadow-stadium);
 }
 
@@ -49,11 +49,11 @@
 .heroIcon,
 .sectionIcon {
   display: grid;
-  width: 42px;
-  height: 42px;
+  width: var(--icon-well-size);
+  height: var(--icon-well-size);
   place-items: center;
   border: 1px solid rgb(137 161 255 / 30%);
-  border-radius: 14px;
+  border-radius: var(--icon-well-radius);
   background: rgb(48 92 255 / 18%);
   color: #cbd6ff;
 }
@@ -68,9 +68,9 @@
 
 .hero h1 {
   max-width: 410px;
-  margin-top: 6px;
-  font-size: clamp(3.1rem, 15vw, 5.1rem);
-  line-height: 0.88;
+  margin-top: var(--kicker-to-title);
+  font-size: var(--type-page-title);
+  line-height: var(--type-page-title-lh);
 }
 
 .hero > p:last-child,
@@ -83,27 +83,27 @@
 
 .hero > p:last-child {
   max-width: 460px;
-  margin: 12px 0 0;
-  font-size: 0.9rem;
+  margin: 10px 0 0;
+  font-size: var(--type-body);
 }
 
 .kicker {
   margin: 0;
   color: var(--color-text-secondary);
-  font-size: 0.68rem;
-  font-weight: 850;
-  letter-spacing: 0.14em;
+  font-size: var(--type-kicker-size);
+  font-weight: var(--type-kicker-weight);
+  letter-spacing: var(--type-kicker-tracking);
   text-transform: uppercase;
 }
 
 .hero .kicker {
-  margin-top: 18px;
+  margin-top: 14px;
 }
 
 .rewardCard,
 .codeCard,
 .conditions {
-  padding: 20px;
+  padding: var(--card-pad-lg);
 }
 
 .rewardCard {
@@ -128,9 +128,9 @@
 }
 
 .rewardCard h2 {
-  margin-top: 18px;
-  font-size: clamp(2rem, 9vw, 3.2rem);
-  line-height: 1;
+  margin-top: 10px;
+  font-size: var(--type-featured-title);
+  line-height: var(--type-featured-title-lh);
 }
 
 .rewardCard > p {
@@ -140,11 +140,11 @@
 
 .code {
   display: block;
-  margin-top: 20px;
+  margin-top: 16px;
   overflow-wrap: anywhere;
   color: #d7e0ff;
   font-family: var(--font-family-display);
-  font-size: clamp(2.5rem, 12vw, 4.2rem);
+  font-size: var(--type-stat-hero);
   font-weight: 400;
   letter-spacing: 0.09em;
   line-height: 1;
@@ -225,12 +225,12 @@
 .heading {
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 12px;
+  margin-bottom: var(--section-heading-gap);
 }
 
 .heading h2 {
-  margin-top: 4px;
-  font-size: clamp(1.8rem, 8vw, 2.5rem);
+  margin-top: var(--kicker-to-title);
+  font-size: var(--type-section-title);
 }
 
 .totalBadge {
@@ -346,8 +346,8 @@
 }
 
 .conditions h2 {
-  margin-top: 18px;
-  font-size: 2rem;
+  margin-top: 10px;
+  font-size: var(--type-section-title);
 }
 
 .conditions ul {
@@ -364,14 +364,14 @@
 
 @media (min-width: 680px) {
   .page {
-    gap: 28px;
+    gap: var(--page-section-gap-lg);
   }
 
   .hero,
   .rewardCard,
   .codeCard,
   .conditions {
-    padding: 28px;
+    padding: 20px;
   }
 
   .actionGrid {

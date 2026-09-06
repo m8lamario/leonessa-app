@@ -7,18 +7,20 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-md);
-  margin-bottom: var(--space-md);
+  margin-bottom: var(--section-heading-gap);
 }
 
 .header h2 {
-  margin: 0;
+  margin: var(--kicker-to-title) 0 0;
+  font-size: var(--type-section-title);
+  letter-spacing: 0.02em;
 }
 
 .eyebrow {
-  margin: 0 0 var(--space-xs);
+  margin: 0;
   color: var(--color-text-secondary);
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
+  font-size: var(--type-kicker-size);
+  font-weight: var(--type-kicker-weight);
+  letter-spacing: var(--type-kicker-tracking);
   text-transform: uppercase;
 }

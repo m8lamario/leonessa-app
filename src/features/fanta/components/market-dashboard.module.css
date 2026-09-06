@@ -7,22 +7,22 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 0 10px;
+  padding: 8px 0 10px;
 }
 .header h1 {
   margin: 0;
   font-family: var(--font-family-display);
-  font-size: var(--type-h1-size);
+  font-size: var(--type-page-title);
   font-weight: 400;
-  line-height: 0.92;
+  line-height: var(--type-page-title-lh);
   letter-spacing: 0.02em;
 }
 .kicker {
-  margin: 0 0 4px;
-  color: #9cb2ff;
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
+  margin: 0 0 var(--kicker-to-title);
+  color: var(--color-text-secondary);
+  font-size: var(--type-kicker-size);
+  font-weight: var(--type-kicker-weight);
+  letter-spacing: var(--type-kicker-tracking);
   text-transform: uppercase;
 }
 .headerStat {
@@ -131,7 +131,7 @@
 }
 .budget {
   font-family: var(--font-family-display);
-  font-size: clamp(1.9rem, 9vw, 2.8rem);
+  font-size: var(--type-stat-lg);
   font-weight: 400;
   line-height: 0.9;
   letter-spacing: 0.02em;
@@ -160,19 +160,19 @@
 }
 
 .section {
-  margin-top: 22px;
+  margin-top: var(--page-section-gap);
 }
 .sectionHeading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 8px;
+  margin-bottom: var(--section-heading-gap);
 }
 .sectionHeading h2 {
   margin: 0;
   font-family: var(--font-family-display);
-  font-size: var(--type-h2-size);
+  font-size: var(--type-section-title);
   font-weight: 400;
   letter-spacing: 0.02em;
 }

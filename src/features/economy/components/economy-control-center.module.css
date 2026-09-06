@@ -8,29 +8,30 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  padding: 18px 0 28px;
+  padding: 8px 0 16px;
 }
 
 .header h1 {
   margin: 0;
-  font: 400 clamp(2rem, 7vw, 3.4rem)/0.95 var(--font-family-display);
+  font: 400 var(--type-page-title)/var(--type-page-title-lh) var(--font-family-display);
   letter-spacing: 0.02em;
 }
 
 .eyebrow {
-  margin: 0 0 8px;
-  color: #9cb2ff;
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.14em;
+  margin: 0 0 var(--kicker-to-title);
+  color: var(--color-text-secondary);
+  font-size: var(--type-kicker-size);
+  font-weight: var(--type-kicker-weight);
+  letter-spacing: var(--type-kicker-tracking);
   text-transform: uppercase;
 }
 
 .sub {
   max-width: 620px;
-  margin: 12px 0 0;
+  margin: 8px 0 0;
   color: #b8c0d5;
-  line-height: 1.5;
+  font-size: var(--type-body);
+  line-height: var(--type-body-lh);
 }
 
 .badge {

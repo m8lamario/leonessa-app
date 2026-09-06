@@ -1,0 +1,43 @@
+:root {
+  /* App UI scale. Dashboard is the visual benchmark. */
+  --type-kicker-size: 0.68rem;
+  --type-kicker-weight: 800;
+  --type-kicker-tracking: 0.14em;
+
+  --type-page-title: clamp(1.35rem, 5.4vw, 1.85rem);
+  --type-page-title-lh: 0.94;
+
+  --type-section-title: clamp(1.28rem, 4.6vw, 1.55rem);
+
+  --type-featured-title: clamp(1.55rem, 6vw, 2.05rem);
+  --type-featured-title-lh: 0.94;
+
+  --type-card-title: 1.05rem;
+  --type-row-title: 0.92rem;
+  --type-subhead: 0.98rem;
+
+  --type-body: 0.88rem;
+  --type-body-lh: 1.4;
+  --type-copy: 0.84rem;
+  --type-copy-lh: 1.45;
+  --type-secondary: 0.75rem;
+  --type-secondary-lh: 1.35;
+
+  --type-caption: 0.68rem;
+  --type-meta: 0.7rem;
+  --type-label: 0.62rem;
+  --type-cta: 0.78rem;
+  --type-link: 0.74rem;
+
+  --type-stat-sm: 1.15rem;
+  --type-stat-md: clamp(1.05rem, 4.2vw, 1.4rem);
+  --type-stat-lg: clamp(1.8rem, 7vw, 2.4rem);
+  --type-stat-hero: clamp(2.2rem, 10vw, 3.2rem);
+
+  --type-h1-size: var(--type-page-title);
+  --type-h2-size: var(--type-section-title);
+  --type-h3-size: var(--type-card-title);
+  --type-body-size: 1rem;
+  --type-caption-size: var(--type-copy);
+  --type-display-size: clamp(2.25rem, 8vw, 3.25rem);
+}

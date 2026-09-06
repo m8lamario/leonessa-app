@@ -12,6 +12,18 @@
   --page-top-spacing: calc(var(--space-lg) + var(--safe-area-top));
   --content-bottom-spacer: calc(120px + var(--safe-area-bottom));
   --bottom-nav-offset: calc(var(--space-sm) + var(--safe-area-bottom));
+  --page-section-gap: 22px;
+  --page-section-gap-lg: 26px;
+  --section-heading-gap: 10px;
+  --kicker-to-title: 2px;
+  --card-pad: 16px;
+  --card-pad-sm: 14px;
+  --card-pad-lg: 18px;
+  --list-gap: 6px;
+  --row-min-height: 58px;
+  --icon-well-size: 36px;
+  --icon-well-radius: 12px;
+  --radius-row: 14px;
   --motion-page-duration: 240ms;
   --motion-card-duration: 200ms;
   --motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);

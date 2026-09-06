@@ -35,7 +35,7 @@
 }
 
 .header {
-  padding-top: 25px;
+  padding-top: 8px;
 }
 
 .header h2,
@@ -48,16 +48,16 @@
 }
 
 .header h2 {
-  font-size: clamp(2.15rem, 10vw, 3.25rem);
-  line-height: 0.88;
+  font-size: var(--type-page-title);
+  line-height: var(--type-page-title-lh);
 }
 
 .kicker {
-  margin: 0 0 6px;
-  color: #9cb2ff;
-  font-size: 0.65rem;
-  font-weight: 800;
-  letter-spacing: 0.13em;
+  margin: 0 0 var(--kicker-to-title);
+  color: var(--color-text-secondary);
+  font-size: var(--type-kicker-size);
+  font-weight: var(--type-kicker-weight);
+  letter-spacing: var(--type-kicker-tracking);
   text-transform: uppercase;
 }
 

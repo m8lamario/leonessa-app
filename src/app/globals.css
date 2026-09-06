@@ -1,4 +1,5 @@
 @import "../styles/tokens/spacing.css";
+@import "../styles/tokens/typography.css";
 
 :root {
   --color-primary: #0d1b60;
@@ -18,12 +19,6 @@
   --color-danger: #dc2626;
   --font-family-body: var(--font-inter), "Helvetica Neue", Arial, sans-serif;
   --font-family-display: var(--font-bebas-neue), Impact, sans-serif;
-  --type-display-size: clamp(3rem, 12vw, 6rem);
-  --type-h1-size: clamp(2.5rem, 8vw, 4rem);
-  --type-h2-size: clamp(1.75rem, 5vw, 2.5rem);
-  --type-h3-size: clamp(1.35rem, 4vw, 1.75rem);
-  --type-body-size: 1rem;
-  --type-caption-size: 0.875rem;
   --space-unit: 8px;
   --radius-sm: 8px;
   --radius-md: 16px;
@@ -78,14 +73,17 @@ h3,
 
 h1 {
   font-size: var(--type-h1-size);
+  line-height: var(--type-page-title-lh);
 }
 
 h2 {
   font-size: var(--type-h2-size);
+  line-height: 1;
 }
 
 h3 {
   font-size: var(--type-h3-size);
+  line-height: 1.05;
 }
 
 .typeDisplay {

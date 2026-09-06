@@ -36,11 +36,11 @@
   isolation: isolate;
   display: flex;
   align-items: center;
-  gap: 18px;
-  padding: 26px 20px;
+  gap: 16px;
+  padding: var(--card-pad-lg);
   overflow: hidden;
   border: 1px solid rgb(198 204 218 / 18%);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background:
     radial-gradient(circle at 85% 8%, rgb(48 92 255 / 32%), transparent 42%),
     linear-gradient(145deg, rgb(19 30 82 / 96%), rgb(6 15 51 / 98%));
@@ -98,18 +98,18 @@
 }
 .kicker {
   margin: 0;
-  color: #9cb2ff;
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
+  color: var(--color-text-secondary);
+  font-size: var(--type-kicker-size);
+  font-weight: var(--type-kicker-weight);
+  letter-spacing: var(--type-kicker-tracking);
   text-transform: uppercase;
 }
 .heroCopy h1 {
   margin: 0;
   font-family: var(--font-family-display);
-  font-size: clamp(2.2rem, 10vw, 3.2rem);
+  font-size: var(--type-page-title);
   font-weight: 400;
-  line-height: 0.9;
+  line-height: var(--type-page-title-lh);
   letter-spacing: 0.02em;
 }
 .schoolLine,
@@ -207,7 +207,7 @@
 }
 .valueNow {
   font-family: var(--font-family-display);
-  font-size: clamp(2.4rem, 12vw, 3.2rem);
+  font-size: var(--type-stat-lg);
   font-weight: 400;
   line-height: 0.9;
   letter-spacing: 0.02em;

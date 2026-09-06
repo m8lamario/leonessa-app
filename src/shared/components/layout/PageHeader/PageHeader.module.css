@@ -6,22 +6,26 @@
 }
 
 .header h1 {
-  margin: 0;
+  margin: var(--kicker-to-title) 0 0;
+  font-size: var(--type-page-title);
+  line-height: var(--type-page-title-lh);
+  letter-spacing: 0.02em;
 }
 
 .eyebrow {
-  margin: 0 0 var(--space-xs);
-  color: var(--color-primary-light);
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-kicker-size);
+  font-weight: var(--type-kicker-weight);
+  letter-spacing: var(--type-kicker-tracking);
   text-transform: uppercase;
 }
 
 .description {
   margin: var(--space-sm) 0 0;
   color: var(--color-text-secondary);
-  line-height: 1.5;
+  font-size: var(--type-body);
+  line-height: var(--type-body-lh);
 }
 
 .actions {
