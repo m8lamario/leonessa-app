@@ -30,20 +30,32 @@
   box-sizing: border-box;
 }
 
+::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+  background: transparent;
+}
+
 html,
 body {
   min-height: 100%;
   background: var(--color-background);
 }
-
 html {
   min-height: 100dvh;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  overscroll-behavior: none;
 }
-
 body {
   min-height: 100dvh;
   margin: 0;
   overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   background: var(--color-background);
   color: var(--color-text);
   font-family: var(--font-family-body);

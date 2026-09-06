@@ -11,6 +11,27 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         return true
     }
 
+    func applicationDidBecomeActive(_ application: UIApplication) {
+        hideWebViewScrollChrome(window?.rootViewController)
+    }
+
+    private func hideWebViewScrollChrome(_ controller: UIViewController?) {
+        guard let bridgeController = controller as? CAPBridgeViewController else {
+            controller?.children.forEach { hideWebViewScrollChrome($0) }
+            return
+        }
+
+        let scrollView = bridgeController.webView?.scrollView
+        let background = UIColor(red: 7.0 / 255.0, green: 16.0 / 255.0, blue: 52.0 / 255.0, alpha: 1)
+        bridgeController.webView?.isOpaque = true
+        bridgeController.webView?.backgroundColor = background
+        scrollView?.backgroundColor = background
+        scrollView?.showsVerticalScrollIndicator = false
+        scrollView?.showsHorizontalScrollIndicator = false
+        scrollView?.alwaysBounceHorizontal = false
+        scrollView?.bouncesHorizontally = false
+    }
+
     func applicationWillResignActive(_ application: UIApplication) {
         // Sent when the application is about to move from active to inactive state. This can occur for certain types of temporary interruptions (such as an incoming phone call or SMS message) or when the user quits the application and it begins the transition to the background state.
         // Use this method to pause ongoing tasks, disable timers, and invalidate graphics rendering callbacks. Games should use this method to pause the game.
@@ -23,10 +44,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func applicationWillEnterForeground(_ application: UIApplication) {
         // Called as part of the transition from the background to the active state; here you can undo many of the changes made on entering the background.
-    }
-
-    func applicationDidBecomeActive(_ application: UIApplication) {
-        // Restart any tasks that were paused (or not yet started) while the application was inactive. If the application was previously in the background, optionally refresh the user interface.
     }
 
     func applicationWillTerminate(_ application: UIApplication) {
