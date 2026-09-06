@@ -64,7 +64,9 @@
   letter-spacing: var(--type-kicker-tracking);
   text-transform: uppercase;
 }
-
+.hero {
+  margin-bottom: 16px;
+}
 .hero h1,
 .sectionHeading h2,
 .destination h3,

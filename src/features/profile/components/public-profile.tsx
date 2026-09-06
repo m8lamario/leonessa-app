@@ -71,7 +71,6 @@ export function PublicProfileView({
   return (
     <PageContainer className={styles.showcase}>
       <header className={styles.showcaseHero}>
-        <p className={styles.kicker}>{isOwnProfile ? "La tua vetrina" : "Profilo pubblico"}</p>
         <div className={styles.showcaseIdentity}>
           <ShowcaseAvatar image={profile.image} initials={profile.initials} name={profile.name} />
           <div className={styles.showcaseCopy}>
