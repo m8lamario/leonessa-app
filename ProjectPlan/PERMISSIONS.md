@@ -40,7 +40,8 @@ Codes are data and API contracts. Display labels are localized UI content.
 - `application.self.read`, `application.self.create`, `application.self.withdraw`
 - `role.assignment.read`, `role.assignment.manage`
 - `permission.catalog.manage`, `permission.assignment.manage`
-- `workspace.switch`
+
+Own-context switching is not a permission (ADR-039). Do not add `workspace.switch`.
 
 ### Competition
 
@@ -78,6 +79,7 @@ Codes are data and API contracts. Display labels are localized UI content.
 - `fanta.self.read`, `fanta.self.manage`
 - `fanta.admin.read`, `fanta.sandbox.manage`
 - `fanta.scoring.execute`, `fanta.market.configure`
+- `fanta.replay.execute` (high-risk official-result replay; not implied by `fanta.scoring.execute`)
 
 ### Communication/content
 
@@ -99,24 +101,36 @@ Codes are data and API contracts. Display labels are localized UI content.
 
 ## 4. Default role matrix
 
-Legend: B = base; C = capability/explicit grant; S = scope required; — = denied.
+Legend: B = base seed; C = explicit grant only; S = also requires resource scope; — = denied by default.
 
-| Capability area | USER | PLAYER | REPRESENTATIVE | STAFF | STAFF Manager | SPONSOR | OPERATIONS | ADMIN |
+**STAFF Manager is not a role.** The column is the STAFF assignment plus the manager capability bundle (ADR-004).
+
+`.manage` includes `.read` on the same resource. DENY overrides beat role defaults.
+
+| Capability area | USER | PLAYER | REPRESENTATIVE | STAFF | STAFF + manager caps | SPONSOR | OPERATIONS | ADMIN |
 |---|---|---|---|---|---|---|---|---|
 | Consumer/self features | B | B | B | B | B | B | B | B |
 | Player private workspace | — | S | — | — | — | — | C | C |
-| School dashboard | — | — | S | — | — | — | C/S | C |
-| Review team applications | — | — | S | — | — | — | C/S | C |
+| School dashboard / team profile | — | — | S | — | — | — | C/S | C |
+| Review team applications | — | — | C/S | — | — | — | C/S | C |
 | Manage team roster | — | — | C/S | — | — | — | C/S | C |
 | Own shifts/check-in | — | — | — | S | S | — | C/S | C |
 | Manage shifts/attendance | — | — | — | — | S | — | C/S | C |
-| Sponsor initiatives | — | — | — | — | — | S | C | C |
+| Sponsor initiatives / aggregate reports | — | — | — | — | — | S | C | C |
 | Official match/events | — | — | — | — | — | — | C/S | C |
-| Economy configuration | — | — | — | — | — | — | C | C |
-| Roles/permissions | — | — | — | — | — | — | — | C |
-| Audit/security settings | — | — | — | — | — | — | C | C |
+| Economy overview/transactions (read) | — | — | — | — | — | — | C | C |
+| Economy source/level/adjust / Fanta rewards | — | — | — | — | — | — | — | C |
+| Fanta self team | B | B | B | B | B | B | B | B |
+| Fanta scoring execute | — | — | — | — | — | — | C | C |
+| Fanta Sandbox manage | — | — | — | — | — | — | — | C |
+| Fanta official replay | — | — | — | — | — | — | — | C |
+| Roles/permissions catalog | — | — | — | — | — | — | — | C |
+| Audit log read | — | — | — | — | — | — | C | C |
+| System/security settings | — | — | — | — | — | — | — | C |
 
-Exact grants are seeded in the permission catalog and editable only through an audited Control Center workflow. Safety-critical permissions remain protected system permissions and cannot be removed from all administrators.
+Exact grants are seeded in the permission catalog and editable only through an audited Control Center workflow. Safety-critical permissions remain protected system permissions and cannot be removed from the last active administrator.
+
+Do not copy current `requireAnyRole(["ADMIN","ORGANIZER"])` call sites into the seed. Those call sites (internal scoring, kickoff dispatch, `/api/dev` sandbox guard) are migration inventory for Plan 01, not the target policy.
 
 ## 5. Scope evaluation
 
@@ -168,7 +182,7 @@ getAuthorizedContexts(userId)
 
 The resolver returns an authorization principal containing user id, active assignment id, permission set, and resolved scope. It must re-query active assignments from Prisma; JWT role claims are presentation/cache hints only.
 
-Business rules remain separate from access rules. Having `reward.redeem` does not bypass stock, window, balance, or user-limit checks.
+Business rules remain separate from access rules. Having `reward.redeem` does not bypass stock, window, balance, or user-limit checks. Having `fanta.scoring.execute` does not grant `fanta.replay.execute` or `fanta.sandbox.manage`.
 
 ## 8. API behavior
 

@@ -11,8 +11,17 @@ Create a focused player workspace that reuses Team, Match, TeamMember, and Fanta
 ## Dependencies
 
 - Plan 01 complete.
-- Plan 02 application approval complete or equivalent seeded PLAYER/TeamMember consistency.
+- Plan 02 application approval complete **or** equivalent seeded PLAYER + `TeamMember(role=PLAYER, leftAt=null)` consistency.
 - Official Team/Match data available.
+- ADR-041: do not use `src/app/player/` for this workspace.
+
+## Hard gates
+
+- No Player table.
+- Public `/player/[teamMemberId]` stays unauthenticated and outside this layout.
+- Do not edit official results or Fanta scoring.
+- Workspace bar replaces consumer bottom nav.
+- Player-editable fields remain unimplemented until product lists them.
 
 ## Current State
 
@@ -60,11 +69,11 @@ The workspace principal references a scoped PLAYER UserRole and TeamMember. Serv
 
 ## UI Changes
 
-- `/player-workspace` routes and navigation.
+- `/player-workspace` routes under a **new** tree such as `src/app/(authenticated)/player-workspace/`. Never add `src/app/player/layout.tsx`.
 - Overview answers: next commitment, current team/player state, action now.
-- Team reuses team data and links to full team page.
+- Team reuses team data and links to full team page (`/team/[teamId]`).
 - Matches owns calendar/history; do not repeat it on every page.
-- Profile links to existing public player identity and private edit flow.
+- Profile links to existing `/player/[teamMemberId]` and optional private edit flow.
 
 ## Permissions
 

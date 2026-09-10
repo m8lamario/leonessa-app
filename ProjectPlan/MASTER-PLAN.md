@@ -2,6 +2,7 @@
 
 Status: canonical source of truth  
 Baseline date: 2026-09-08  
+Last critical review: 2026-09-10  
 Scope: architecture and execution planning only; no application feature is implemented by this document set.
 
 ## 0. How to use this plan
@@ -9,13 +10,14 @@ Scope: architecture and execution planning only; no application feature is imple
 Read in this order:
 
 1. `MASTER-PLAN.md`
-2. `execution/DECISIONS.md`
-3. `execution/CURRENT-STATE.md`
-4. architecture document for the assigned area
-5. relevant `plans/*.md`
-6. current code, Prisma schema/migrations, and tests
+2. `execution/AGENT-INSTRUCTIONS.md` — how to execute plans (mandatory before application code)
+3. `execution/DECISIONS.md`
+4. `execution/CURRENT-STATE.md`
+5. architecture document for the assigned area
+6. relevant `plans/*.md`
+7. current code, Prisma schema/migrations, and tests
 
-The older numbered ProjectPlan files remain historical requirements and implementation records. Where they conflict with current code or this canonical set, current Prisma/code establishes present state and this set governs future architecture. Agents update CURRENT-STATE and DECISIONS with their work.
+The older numbered ProjectPlan files remain historical requirements and implementation records. Where they conflict with current code or this canonical set, current Prisma/code establishes present state and this set governs future architecture. Agents update CURRENT-STATE and DECISIONS with their work. How they work is defined in `execution/AGENT-INSTRUCTIONS.md`; this file does not repeat that procedure.
 
 ## 1. Executive architecture
 
@@ -121,6 +123,8 @@ session identity
 → business invariant
 ```
 
+STAFF_MANAGER is a capability bundle, never a `UserRoleType`. ORGANIZER is not a junior ADMIN: default operations grants exclude role/permission administration, secret/system settings, and Economy mutation (sources, levels, adjustments, Fanta reward rules). Switching among a user's own eligible assignments is not permission-gated (ADR-039).
+
 See `ROLES.md` and `PERMISSIONS.md`.
 
 ## 6. Account and identity
@@ -140,7 +144,9 @@ Role-specific data is linked through assignments/memberships, not copied into Us
 
 Global top navigation remains Logo, XP, LP, Avatar with compact mobile formatting. Avatar includes profile, notifications, applications, settings, logout, and “Visualizza come”.
 
-Consumer bottom navigation remains Home/Fanta/Ranking/LP. Each non-consumer workspace receives a small task-based navigation. Control Center gets a separate data-dense shell. Navigation is centrally configured and filtered by the same permission codes enforced by the server.
+Consumer bottom navigation remains Home/Fanta/Ranking/LP **only while USER is the active workspace**. A Player, Representative, Staff, or Sponsor workspace **replaces** that bar with its task navigation. Do not render two bottom bars. Control Center keeps the existing `/admin` prefix and a dedicated shell with no consumer bottom nav.
+
+`/u/[userId]` is the Leonessa identity profile and is currently authenticated. `/player/[teamMemberId]` is the public sporting/Fanta profile. The private Player workspace is `/player-workspace` and must not be mounted under `src/app/player/`.
 
 See `NAVIGATION.md`.
 
@@ -232,7 +238,9 @@ Operations: Accreditations, Notifications, Content
 Governance: Roles, Permissions, Audit Log, System, Settings
 ```
 
-Existing Economy, Fanta Sandbox, and Leagues panels migrate into this shell. Each section delegates to its domain service and has its own permission. ORGANIZER receives scoped operational access; ADMIN is reserved for broader governance/security.
+Existing Economy, Fanta Sandbox, and Leagues panels migrate into this `/admin` shell. Each section delegates to its domain service and has its own permission. ORGANIZER receives scoped operational access; ADMIN is reserved for broader governance/security.
+
+Do not expose Fanta Sandbox through the shared shell until Plan 01C has proven query-level isolation. Current code is inconsistent: `/admin/fanta` and `/api/admin/fanta/*` are ADMIN-only, while `/api/dev/*` sandbox guards and `/api/internal/fanta/scoring` allow ORGANIZER. Foundation must map each endpoint to an explicit permission rather than preserving that split accidentally.
 
 ## 14. Economy, LP, XP, levels, rewards
 
@@ -369,7 +377,7 @@ A feature is COMPLETE only when applicable items pass:
 
 ## 30. Multi-agent operating contract
 
-An execution agent:
+The full procedure is `execution/AGENT-INSTRUCTIONS.md`. Summary:
 
 1. reads canonical documents and current state;
 2. verifies dependency status and current code;
@@ -386,16 +394,18 @@ Agents autonomously make normal reversible technical/UX choices. They stop/escal
 
 Dependency order:
 
-1. baseline/safety;
-2. Foundation permissions/workspace;
-3. Representative plus parallel Economy and Fanta integrity hardening;
-4. Player;
-5. Staff;
-6. Sponsor and incremental Control Center;
-7. cross-role integration;
+1. baseline/safety, including Cup slug inventory and `requireRole`/`requireAnyRole` inventory;
+2. Foundation permissions/workspace (owns the first authorization schema migration);
+3. Representative, Economy hardening, and Fanta integrity — design may overlap, Prisma landings are sequential (ADR-037);
+4. Player after Representative membership lifecycle;
+5. Staff after Foundation **and** Economy hardening;
+6. Sponsor after Foundation; Control Center shell after Foundation, Fanta Sandbox slice after 01C;
+7. cross-role integration for enabled domains only;
 8. security/QA/UX/release.
 
-The precise parallelization and exit gates are in `execution/ROADMAP.md`; executable scopes are in `plans/01-foundation.md`, parallel `plans/01b-economy-hardening.md` and `plans/01c-fanta-integrity.md`, and `plans/02-representative.md` through `plans/08-final-qa.md`.
+Optional Fanta → Economy rewards stay disabled until 01B and 01C are COMPLETE. Accreditation and governed documents stay out of execution until their product gates unblock; Plan 07 must not invent them.
+
+The precise parallelization and exit gates are in `execution/ROADMAP.md`; executable scopes are in `plans/01-foundation.md`, `plans/01b-economy-hardening.md`, `plans/01c-fanta-integrity.md`, and `plans/02-representative.md` through `plans/08-final-qa.md`.
 
 ## 32. Final consistency checklist
 
@@ -408,4 +418,6 @@ The precise parallelization and exit gates are in `execution/ROADMAP.md`; execut
 - reward sources and catalog rewards remain separate.
 - official ranking points are not Economy or Fanta points.
 - documents/accreditations extend existing attendance/storage boundaries without parallel systems.
-- every plan has dependencies, scope, changes, permissions, tasks, tests, acceptance, verification, DoD and risks.
+- every plan has Context, Goal, Dependencies, Current State, Scope, Out of Scope, Architecture, Database/API/UI changes, Permissions, Implementation tasks, Acceptance criteria, Test requirements, Verification, Definition of Done, and Risks.
+- Ranking surfaces stay distinct: user ranking = XP; school ranking = competition points; Fanta ranking = Fanta Points; SponsorLeague ranking = LP earned in-window (a projection of the LP ledger, not a fifth currency).
+- Own-context switching is not a permission; ORGANIZER is not seeded as ADMIN.

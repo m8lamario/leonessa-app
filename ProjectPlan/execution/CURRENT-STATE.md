@@ -1,6 +1,6 @@
 # Current State
 
-Last verified: 2026-09-08  
+Last verified: 2026-09-10 (documentation critical review; application code unchanged)  
 Allowed statuses: `COMPLETE`, `IN PROGRESS`, `BLOCKED`, `NOT STARTED`  
 Policy: code existence is insufficient for COMPLETE; global Definition of Done and the owning execution plan must pass.
 
@@ -13,7 +13,7 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 | Roles | IN PROGRESS | multi-row UserRole, assignment/revocation timestamps, primary role | scoped assignments, SPONSOR, lifecycle consistency |
 | Permissions/RBAC | NOT STARTED | direct active-role guards only | data-driven permissions, capabilities, resource policies |
 | Active workspace | NOT STARTED | `isPrimary` only | context preference/resolver/switch UI/API |
-| Navigation shell | IN PROGRESS | Logo+XP+LP+Avatar, account menu, 4-item bottom nav, safe areas | context switch, centralized permission-filtered workspace nav, duplicate Account cleanup |
+| Navigation shell | IN PROGRESS | Logo+XP+LP+Avatar, account menu, 4-item bottom nav, safe areas; bottom nav hidden on `/fanta/team` | context switch, **one** task bar per workspace, duplicate Account cleanup, Dashboard Profilo currently points at `/profile` while avatar Profilo points at `/u/[userId]` |
 | Design system | IN PROGRESS | tokens, shared primitives/states, typography, responsive CSS, haptics, reduced-motion global CSS | systematic reuse/a11y/visual audits |
 | API architecture | IN PROGRESS | 71 Route Handlers, Zod in some boundaries, AppError type | consistent envelope/request id, validation, origin/CSRF, pagination/rate limits |
 | Test platform | IN PROGRESS | 30 Vitest unit files | DB integration, components/E2E/mobile; CI currently omits test |
@@ -25,7 +25,7 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 | Area | Status | Evidence/current behavior | Remaining gate |
 |---|---|---|---|
 | Consumer Dashboard | IN PROGRESS | real profile/Fanta/prediction/school/activity read model | final contextual UX, full states/E2E |
-| Profile identity | IN PROGRESS | private account view, authenticated showcase route, comparison/follow/showcase | clarify `/profile` purpose, public-vs-authenticated routing, correct legacy XP-as-LP aliases, privacy/a11y/E2E |
+| Profile identity | IN PROGRESS | `/u/[userId]` showcase behind authenticated layout; `/player/[teamMemberId]` public Fanta/sporting profile; comparison/follow | ADR-040 public-vs-authenticated routing; remap Dashboard Profilo; ADMIN currently labeled Organizzatore; legacy fantasy-value “LP” in player OpenGraph |
 | Account/settings | IN PROGRESS | password and settings pages/routes | preference/consent model and clear IA |
 | Candidatures | IN PROGRESS | PLAYER/team STAFF submission and status | review/approval/withdraw workflow, role/membership creation |
 | Users/social search | IN PROGRESS | server search, public profile, follow and comparison | privacy/rate-limit/pagination audit |
@@ -83,8 +83,9 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 | Production Fanta corrections | BLOCKED | Reversal/replay product and audit policy is not approved. |
 | Fanta lineup determinism | BLOCKED | Production scoring can use `FantasyTeam.players` after kickoff because `FantasyLineupConfirmation` has no player snapshot. |
 | Sandbox data isolation | BLOCKED | Sandbox market/inspector queries are not consistently competition-scoped and can reach non-Sandbox TeamMember rows. |
-| Seed/runtime Cup slug drift | IN PROGRESS | Seed and runtime services use different Leonessa Cup slug conventions in some paths; assumptions must be reconciled before scoped migrations. |
-| Public technical surfaces | IN PROGRESS | `/cup/dev` and Sentry example page/API are routable and require production environment gating/removal. |
+| Seed/runtime Cup slug drift | BLOCKED | `prisma/seed.mjs` uses `leonessa-cup-2026`; `LEONESSA_CUP_SLUG` is `leonessa-cup`. ESL sync upserts the runtime slug. Reconcile before scoped UserRole/Fanta season backfill (Phase 0/Plan 01). |
+| ORGANIZER vs ADMIN call sites | IN PROGRESS | `/admin/fanta` and `/api/admin/fanta/*` are ADMIN-only; `guardAdminSandbox`, `/api/internal/fanta/scoring`, and kickoff dispatch allow ORGANIZER. Map each endpoint to PERMISSIONS.md; do not seed ORGANIZER as Sandbox admin. |
+| Public technical surfaces | IN PROGRESS | `/cup/dev` and `src/app/sentry-example-page` are routable; `/api/dev/*` exists (most gated by sandbox+ADMIN\|ORGANIZER). Production gating is Plan 08. |
 | Build runtime warning | IN PROGRESS | Build succeeds but Edge instrumentation import traces include Node `crypto` from FCM and reward catalog modules. |
 | Scheduler reliability | IN PROGRESS | instrumentation uses process-local `setInterval`, unsuitable as sole production scheduler on serverless/multi-instance deployments. |
 | Prisma config deprecation | IN PROGRESS | Schema validation passes, but Prisma warns that `package.json#prisma` must move to `prisma.config.ts` before Prisma 7. |
@@ -100,6 +101,19 @@ Executed on 2026-09-08 after documentation changes:
 - `npm run lint`: failed on the pre-existing `react-hooks/set-state-in-effect` error in `src/features/rewards/components/reward-events-provider.tsx`; four additional warnings remain in seed/Fanta files.
 
 No application code was changed to hide or repair these findings in the architecture-only phase. Lint and warning cleanup remain release gates.
+
+## Critical review notes (2026-09-10)
+
+Verified against the working tree; no application code was changed.
+
+- `APPLICATION_ROLES` matches Prisma `UserRoleType` (no SPONSOR yet).
+- Avatar menu: Profilo `/u/[userId]`, Notifiche, Account `/profile`, Candidature, Impostazioni, Esci — no Visualizza come.
+- TeamApplication still `@@unique([teamId, userId, kind])` — Plan 02 owns the uniqueness change.
+- Redemption/admin-adjust idempotency still uses `Date.now()` fallbacks — Plan 01B.
+- `src/features/staff/index.ts` is `export {}`.
+- README still claims the repo is “infrastructure only”; canonical product truth is this `ProjectPlan/` set, not README.
+- User ranking already uses XP (`getLevelForXP`); SponsorLeague scoring rule in code is `LP_EARNED_DURING_LEAGUE`.
+- Lint failure in `reward-events-provider.tsx` remains a release gate, not a Foundation blocker.
 
 ## Evidence index
 

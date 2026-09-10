@@ -40,6 +40,13 @@ Change policy: an agent may not silently contradict an ACCEPTED decision. It mus
 | ADR-033 | ACCEPTED | Corrected official results use an explicit revision/replay workflow; processed rankings, predictions, Fanta scores, and Economy effects are not silently overwritten. |
 | ADR-034 | ACCEPTED | Sandbox isolation is enforced in every database query/write and tested against production fixtures; environment flags and roles alone are insufficient. |
 | ADR-035 | ACCEPTED | Read operations do not grant achievements or perform other domain mutations; such effects run through explicit idempotent commands/jobs. |
+| ADR-036 | ACCEPTED | A non-consumer workspace replaces consumer bottom navigation. Control Center uses a dedicated `/admin` shell with no consumer bottom nav. Consumer destinations remain reachable by switching back to USER, not by stacking two bottom bars. |
+| ADR-037 | ACCEPTED | Plans 01, 01B, and 01C may be designed in parallel, but Prisma migrations land in strict sequence: Foundation schema first, then EconomyOperation, then Fanta snapshot/fact tables. One agent owns the migration order at a time. |
+| ADR-038 | ACCEPTED | ORGANIZER default seed is operational, not administrative. It does not include `role.assignment.manage`, `permission.*.manage`, `system.settings.manage`, `economy.source.manage`, `economy.level.manage`, `economy.adjust`, or `economy.fanta-reward.manage` unless explicitly granted later. |
+| ADR-039 | ACCEPTED | Switching among a user's own eligible assignments is an identity/context operation, not a permission gate. Do not use `workspace.switch` (or any equivalent) to allow or deny own-context switching. Impersonating another user is out of scope. |
+| ADR-040 | ACCEPTED | `/u/[userId]` remains behind the authenticated shell until a separate product decision makes Leonessa profiles anonymously public. `/player/[teamMemberId]` is already a public sporting/Fanta profile and stays outside that shell. |
+| ADR-041 | ACCEPTED | The Player workspace must not be mounted under `src/app/player/`. That tree is the public TeamMember profile. Private player routes use `/player-workspace`. |
+| ADR-042 | ACCEPTED | `execution/AGENT-INSTRUCTIONS.md` is the canonical operating contract for coding agents. It does not replace architecture documents; it defines how to execute them. Status tokens remain the spaced CURRENT-STATE values. |
 
 ## Provisional decisions requiring validation during execution
 
@@ -51,6 +58,7 @@ Change policy: an agent may not silently contradict an ACCEPTED decision. It mus
 | ADR-P04 | PROVISIONAL | Fanta legacy `budgetLp` is renamed semantically and physically without changing values; migration shape depends on production database compatibility. |
 | ADR-P05 | PROVISIONAL | Scheduler work moves from in-process intervals to deployment-managed scheduled invocation with database idempotency/locking. |
 | ADR-P06 | PROVISIONAL | Playwright is the preferred future E2E tool because no current E2E runner exists; dependency addition requires a focused execution-plan change. |
+| ADR-P07 | PROVISIONAL | Private workspace URL prefixes remain `/player-workspace`, `/representative`, `/staff`, `/sponsor`; Control Center remains `/admin`. Change only with a NAVIGATION.md update. |
 
 ## Open product decisions
 

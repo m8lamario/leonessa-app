@@ -10,9 +10,17 @@ Make existing Fanta results deterministic, replayable, and isolated without chan
 
 ## Dependencies
 
-- `FANTA.md`, `DATA-ARCHITECTURE.md`, ADR-031 through ADR-035.
-- Coordinate Prisma ownership with Plans 01 and 01B.
-- Approved source for player participation; if unavailable, rollout remains blocked rather than assuming participation.
+- `FANTA.md`, `DATA-ARCHITECTURE.md`, ADR-031 through ADR-035, ADR-037.
+- Plan 01 schema COMPLETE before this plan's migration. If 01B is in flight, land EconomyOperation before Fanta snapshot tables.
+- Approved source for player participation; if unavailable, **absent participation = ineligible** (zero points), never “all active TeamMembers played”.
+- Do not wait for Plan 06. Plan 06 must wait for this plan before sharing the Fanta admin shell.
+
+## Hard gates
+
+- Do not change scoring amounts, formation, transfer fees, or values in `scoring-engine.ts` / `MARKET` constants.
+- Do not enable Economy Fanta rewards.
+- Do not expose Sandbox in a new Control Center shell.
+- Every Sandbox Prisma query must include dataset/competition scope; add production sentinel fixtures.
 
 ## Current State
 
@@ -40,9 +48,11 @@ Make existing Fanta results deterministic, replayable, and isolated without chan
 
 - changing any Fanta point, formation, transfer, fee, or value rule.
 - enabling Fanta Economy rewards.
-- defining unknown participation rules.
+- defining unknown participation as “everyone played”.
 - redesigning Fanta UI.
+- mounting Player workspace under `src/app/player/`.
 - broad multi-competition product launch beyond required scoping.
+- applying official replay in production without `fanta.replay.execute` and approved policy (preview-only is in scope).
 
 ## Architecture
 
@@ -84,23 +94,24 @@ Production appends/supersedes facts through an audited replay. Sandbox uses the 
 
 ## Permissions
 
-- existing self Fanta ownership permissions.
-- `fanta.scoring.execute`
-- `fanta.sandbox.manage`
-- future `match.official.update` plus separate high-risk replay permission.
+- existing self Fanta ownership permissions (`fanta.self.read`, `fanta.self.manage`).
+- `fanta.scoring.execute` for production processing.
+- `fanta.sandbox.manage` for Sandbox (ADMIN default; not ORGANIZER default).
+- `fanta.replay.execute` for apply-correction; preview may use `fanta.admin.read`.
+- `match.official.update` remains a competition permission, not a Fanta bypass.
 
 ## Implementation Tasks
 
-1. Add failing regression proving current roster-after-kickoff changes scoring.
-2. Inventory/fix every Sandbox global query; add production sentinel fixtures.
-3. Define official scoring period/Competition and transactional cutoff policy.
-4. Add additive lineup/participation/fact schema and migration.
-5. Capture immutable lineup on confirmation/cutoff with idempotency.
-6. Persist versioned scoring facts and derive projections.
+1. Add a failing regression proving current roster-after-kickoff changes scoring (`scoring-sync.ts` reads `FantasyTeam.players`; `FantasyLineupConfirmation` has no players).
+2. Inventory/fix every Sandbox global query in `src/features/fanta/server/*` and `src/features/sandbox/server/sandbox-service.ts` (`simulateMarket` included). Add production sentinel fixtures.
+3. Scope `getMarketStatus()` in `market-service.ts` by Competition and recheck inside the mutation transaction.
+4. Add additive lineup/participation/fact schema **after** Plan 01 (and 01B if concurrent) migrations.
+5. Capture immutable lineup on confirmation/cutoff with idempotency; historical rows without snapshots must not be silently reconstructed from the current roster.
+6. Persist versioned scoring facts and derive `FantasyScore` / `FantasyPlayerStat` / `totalPoints` as projections.
 7. Add dual-run parity/reconciliation against current aggregates.
-8. Implement preview/replay foundation for corrected Match revisions.
-9. Move achievement grants out of GET/social reads into explicit idempotent processing.
-10. Enable skipped integration test and update CURRENT-STATE/DECISIONS.
+8. Implement preview/replay foundation; apply is disabled until product policy (CURRENT-STATE blocker).
+9. Move achievement grants out of GET/social reads (`social-service.ts`) into explicit idempotent processing.
+10. Enable skipped `sandbox-recalc-snapshot.test.ts`; relabel player OpenGraph “LP” to Fanta Budget where touched; update CURRENT-STATE/DECISIONS.
 
 ## Acceptance Criteria
 

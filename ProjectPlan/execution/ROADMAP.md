@@ -8,9 +8,11 @@ Rule: phases indicate dependency order, not calendar promises. Workstreams may r
 - Freeze canonical architecture documents.
 - Capture schema/data counts, current permission inventory, and build/test baseline.
 - Classify legacy ProjectPlan documents as historical.
-- Resolve any unknown production migration state before schema work.
+- Inventory every `requireRole`, `requireRoleForPage`, and `requireAnyRole` call site (admin economy/fanta/leagues/partners APIs, `/admin/*` pages, `/api/internal/fanta/scoring`, `/api/internal/notifications/kickoff`, `/api/dev/sandbox-guard`).
+- Reconcile seed slug `leonessa-cup-2026` vs runtime `leonessa-cup` before any scoped `UserRole.competitionId` backfill.
+- Classify `/cup/dev`, `/sentry-example-page`, and `/api/dev/*` for production gating in Plan 08; do not wait until release to list them.
 
-Exit: reproducible baseline, no unexplained schema drift, current state reviewed.
+Exit: reproducible baseline, no unexplained schema drift, current state reviewed, slug strategy recorded in DECISIONS.
 
 ## Phase 1 — Foundation / RBAC / Permissions / Workspace
 
@@ -26,26 +28,19 @@ Execute `plans/02-representative.md`.
 
 Why early: it creates the application-to-TeamMember/PLAYER lifecycle that Player experience depends on. It also exercises scope and capability design with real school/team boundaries.
 
-## Phase 2B — Economy hardening (parallel after Foundation)
+## Phase 2B — Economy hardening (after Foundation schema)
 
-Execute `plans/01b-economy-hardening.md` using the corrective architecture in `ECONOMY.md`:
-
-- operation envelope;
-- explicit XP migration completion;
-- source evaluator/conditions;
-- level-set publication validation;
-- redemption/admin-adjustment idempotency and retries;
-- remove runtime product dependence on fallbacks.
+Execute `plans/01b-economy-hardening.md`. Service-level design may start during Foundation, but the EconomyOperation migration lands **after** Plan 01's permission/scope migration (ADR-037). Plan 01B does **not** migrate `requireRole` on Economy admin routes; Foundation owns that mapping.
 
 Why early: Staff, accreditation, optional Fanta rewards, and sponsor initiatives must integrate with a stable Economy service.
 
-Exit: immutable, reconciled, configured XP/LP behavior with critical integration tests.
+Exit: immutable, reconciled, configured XP/LP behavior with critical integration tests. Fanta rewards remain disabled.
 
-## Phase 2C — Fanta integrity and Sandbox isolation (P0, parallel)
+## Phase 2C — Fanta integrity and Sandbox isolation (P0)
 
-Execute `plans/01c-fanta-integrity.md`.
+Execute `plans/01c-fanta-integrity.md` after Foundation schema. The snapshot/fact migration lands after 01B if both are in flight (ADR-037).
 
-Why early: the current pure scoring rules are sound, but results are not historically deterministic without lineup/participation snapshots, and global Sandbox queries are a production data-safety risk. This work preserves rules while hardening inputs, facts, replay, market cutoff, and dataset scope.
+Control Center must **not** embed `/admin/fanta` in the shared shell until this phase exits.
 
 Exit: immutable scoring inputs/facts, rebuildable projections, transaction-scoped market cutoff, and proven Sandbox isolation.
 
@@ -65,27 +60,30 @@ Exit: own shifts/check-in plus capability-based manager operations.
 
 ## Phase 5 — Sponsor workspace
 
-Execute `plans/05-sponsor.md` after Foundation; final reporting/publication depends on Control Center and content governance.
+Execute `plans/05-sponsor.md` after Foundation. Reuse Partner + SponsorLeague. Do not wait for a Content CMS: Contenuti in this phase is Partner profile + existing league assets only. NewsArticle publication stays out of scope.
 
-Exit: Partner-scoped sponsor access and real published consumer content, without PII leakage.
+Exit: Partner-scoped sponsor access and real published consumer content from existing Partner/SponsorLeague records, without PII leakage.
 
 ## Phase 6 — Control Center expansion
 
 Execute `plans/06-control-center.md` incrementally:
 
-1. shared shell and existing Economy/Fanta/Leagues migration;
-2. People and Competition read surfaces;
-3. role/permission and audit governance;
-4. Staff/Representative/Sponsor management;
-5. content, notifications, accreditation when owner domains exist.
+1. shared `/admin` shell and Economy/Leagues migration (after Plan 01);
+2. Fanta Sandbox migration **only after Plan 01C**;
+3. People and Competition read surfaces (after the owning domain has a service);
+4. role/permission and audit governance;
+5. Staff/Representative/Sponsor management after Plans 02/04/05 services exist;
+6. content, notifications, accreditation when owner domains exist — otherwise omit the section.
 
 Why not fully first: the Control Center must orchestrate stable domain services rather than define them in UI.
 
 ## Phase 7 — Cross-role integration
 
-Execute `plans/07-cross-role-integration.md`.
+Execute `plans/07-cross-role-integration.md` only for domains that have reached COMPLETE or a documented stable contract.
 
-Exit: lifecycle handoffs, notifications, Economy effects, contexts, profiles, and audit reconcile end to end.
+Hard gates: optional Fanta Economy executor requires 01B+01C and ships disabled. Accreditation and governed documents are **out of scope** here unless their product blockers are lifted.
+
+Exit: lifecycle handoffs, notifications, Economy effects, contexts, profiles, and audit reconcile end to end for enabled integrations.
 
 ## Phase 8 — Security / QA / UX / Release
 
@@ -96,16 +94,18 @@ Exit: release gates, migration/restore, clean build, authorization matrix, mobil
 ## Parallelization map
 
 ```text
-Baseline
+Baseline (slug + guard inventory)
    ↓
-Foundation ──────────────┐
+Foundation schema/guards/nav ───┐
    ├─ Representative ─→ Player
-   ├─ Economy hardening ─→ Staff
-   ├─ Fanta integrity ───────────┐
-   ├─ Sponsor foundation ─────────┐
-   └─ Control Center shell ───────┤
+   ├─ Economy hardening (migration after Foundation)
+   │     └─→ Staff
+   ├─ Fanta integrity (migration after Economy if concurrent)
+   │     └─→ Control Center Fanta/Sandbox slice
+   ├─ Sponsor (Partner/SponsorLeague only)
+   └─ Control Center shell (Economy/Leagues first)
                                   ↓
-                         Cross-role integration
+                         Cross-role (enabled domains)
                                   ↓
                            Security/QA/Release
 ```

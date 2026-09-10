@@ -10,9 +10,19 @@ Deliver a school-scoped workspace for participation oversight and a complete, au
 
 ## Dependencies
 
-- Plan 01 permission/context foundation complete.
+- Plan 01 permission/context foundation **COMPLETE**.
 - Representative product label maps to `SCHOOL_REP`.
-- Team/School/Competition data is valid for the target season.
+- Team/School/Competition data valid after slug reconciliation.
+- ADR-P01 unresolved ⇒ do not seed `team.application.review` for SCHOOL_REP.
+
+## Hard gates
+
+- Do not grant Leonessa `STAFF` on team-staff application approval.
+- Do not change official scores/events.
+- Do not add Representative/Player user tables.
+- Change `TeamApplication` uniqueness in **this** plan (`@@unique([teamId, userId, kind])` → one pending/active attempt).
+- Workspace routes under `/representative`; consumer bottom nav is replaced (ADR-036).
+- Comunicazioni is a scoped send/list using existing Notification, not a second inbox.
 
 ## Current State
 
@@ -46,8 +56,9 @@ Representative services load Team/School first, then call `requireScopedCapabili
 
 ## Database Changes
 
-- Populate UserRole school/competition scopes from Plan 01.
-- Add reviewer/decision timestamps, reviewer id, decision reason, and optional versioned form payload to TeamApplication if required.
+- Populate UserRole school/competition scopes created in Plan 01; do not re-migrate Permission tables.
+- Add reviewer/decision timestamps, reviewer id, decision reason, and optional versioned form payload to `TeamApplication`.
+- Replace `@@unique([teamId, userId, kind])` with a partial unique constraint allowing only one PENDING (and optionally one non-terminal) attempt per team/user/kind, as specified in DATA-ARCHITECTURE.md.
 - Add indexes for team/status/submittedAt and reviewer reporting.
 - Do not add Representative, Player, or TeamStaff user tables.
 
@@ -71,12 +82,9 @@ Representative services load Team/School first, then call `requireScopedCapabili
 
 ## Permissions
 
-- `school.dashboard.read`
-- `team.scoped.read`
-- `team.profile.update`
-- `team.application.review`
-- optional `team.roster.manage`
-- optional `communication.scoped.publish`
+- `school.dashboard.read`, `team.scoped.read`, `team.profile.update` (SCHOOL_REP defaults).
+- `team.application.review` only if ADR-P01 confirms direct approval; otherwise recommend-only / operations-only.
+- optional `team.roster.manage`, `communication.scoped.publish` as explicit grants.
 
 ## Implementation Tasks
 

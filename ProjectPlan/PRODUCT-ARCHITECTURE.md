@@ -18,7 +18,7 @@ User account
 └─ Operations workspace (ORGANIZER/ADMIN)
 ```
 
-An active workspace changes navigation, default queries, and available actions. It does not change identity, create a second session, or grant authority by itself.
+An active workspace changes navigation, default queries, and available actions. It does not change identity, create a second session, or grant authority by itself. A non-consumer workspace **replaces** consumer bottom navigation (ADR-036).
 
 ## 2. Product domains
 
@@ -133,18 +133,21 @@ Authenticated command
 ### Official result to Fanta
 
 ```text
-Official Match + MatchEvent
+Official Match + MatchEvent (approved revision)
+→ immutable lineup + participation + rule version at kickoff
 → single Fanta scoring engine
-→ FantasyPlayerStat/FantasyScore projections
-→ FantasyTeam.totalPoints
-→ optional configured Economy Fanta reward
+→ versioned match facts
+→ FantasyPlayerStat/FantasyScore/FantasyTeam.totalPoints projections
+→ optional configured Economy Fanta reward (disabled until 01B+01C)
 ```
 
-The optional Economy step is disabled unless a rule is explicitly configured.
+Do not score from the later editable roster. The optional Economy step stays disabled unless a rule is explicitly published after integrity gates pass.
 
 ## 6. Information architecture
 
-Global account destinations remain available from the avatar: public profile, notifications, applications, settings, logout, and context switcher. Workspace navigation contains only the primary tasks for the active context. The Control Center uses a separate shell and must not be inserted into the consumer bottom navigation.
+Global account destinations remain available from the avatar: identity profile, notifications, applications, settings, logout, and context switcher. Workspace navigation contains only the primary tasks for the active context and **replaces** the consumer bottom bar. The Control Center uses `/admin` and must not be inserted into consumer or role-workspace bottom navigation.
+
+`/u/[userId]` is authenticated today (ADR-040). `/player/[teamMemberId]` is the public sporting/Fanta profile and is not the Player workspace.
 
 Detailed routes and menu contracts are defined in `NAVIGATION.md`.
 

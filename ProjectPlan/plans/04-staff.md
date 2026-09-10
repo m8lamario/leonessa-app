@@ -11,8 +11,16 @@ Implement scoped staff execution and manager capabilities on the existing data m
 ## Dependencies
 
 - Plan 01 complete.
+- Plan 01B Economy hardening complete before any shift completion writes XP/LP. Until then, completion must not call legacy `Shift.rewardPoints`/`rewardType` and must not call Economy.
 - Competition and event schedule data is trustworthy.
-- Staff reward sources remain inactive or explicitly configured in Economy.
+
+## Hard gates
+
+- No `STAFF_MANAGER` `UserRoleType`.
+- TeamMember COACH/MANAGER/SOCIAL_MANAGER never opens this workspace.
+- Check-in is not accreditation scanning.
+- QR tokens are hashed, time-bound, replay-safe; never trust client timestamps as the only clock.
+- Workspace routes `/staff`; replace consumer bottom nav.
 
 ## Current State
 

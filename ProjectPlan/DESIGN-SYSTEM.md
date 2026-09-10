@@ -81,7 +81,7 @@ Use exact labels:
 - Fanta Points: competitive score.
 - Fanta Budget: market-only budget.
 
-Never label Fanta Budget or player value as LP after the compatibility migration. Never use the same coin treatment for all four values.
+Never label Fanta Budget or player value as LP after the compatibility migration. Never use the same coin treatment for all four values. Role badges must distinguish ADMIN and ORGANIZER; do not label ADMIN as “Organizzatore”.
 
 ## 8. Workspace identity
 

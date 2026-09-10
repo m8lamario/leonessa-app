@@ -10,9 +10,17 @@ Make existing Economy the durable source of truth for all XP/LP operations witho
 
 ## Dependencies
 
-- Foundation permission vocabulary for admin capabilities may run in parallel, but schema ownership must be coordinated.
-- `ECONOMY.md`, `DATA-ARCHITECTURE.md`, `DECISIONS.md`.
+- Foundation (Plan 01) **schema and seed COMPLETE** before the EconomyOperation migration lands (ADR-037). Service-level design may start earlier.
+- Foundation owns migrating Economy **admin guards**. This plan must not rewrite `requireRole` on `src/app/api/admin/economy/*` or it will conflict.
+- `ECONOMY.md`, `DATA-ARCHITECTURE.md`, `DECISIONS.md` (ADR-009–016, ADR-029).
 - production data preflight and current XP migration history.
+
+## Hard gates
+
+- Do not enable Fanta Economy rewards.
+- Do not change Fanta Budget/Points or market fees.
+- Do not invent a fifth currency for SponsorLeague; keep `LP_EARNED_DURING_LEAGUE` as an LP-ledger projection.
+- Client/admin commands must not mint idempotency keys from `Date.now()` / `Math.random()`.
 
 ## Current State
 
@@ -39,10 +47,12 @@ Make existing Economy the durable source of truth for all XP/LP operations witho
 ## Out of Scope
 
 - new reward amounts or sources.
-- enabling Fanta rewards.
+- enabling Fanta rewards or writing a production Fanta award executor (Plan 07, after 01C).
 - changing Fanta Budget/Points.
 - new reward fulfillment business rules.
 - final mission/accreditation product behavior.
+- SponsorLeague scoring-rule expansion beyond `LP_EARNED_DURING_LEAGUE`.
+- migrating admin `requireRole` call sites (Plan 01).
 
 ## Architecture
 
@@ -80,16 +90,16 @@ One source command creates/fetches EconomyOperation, evaluates the snapshotted r
 
 ## Implementation Tasks
 
-1. Run data inventory/reconciliation for balances, XP fallback population, duplicate/missing keys.
-2. Design additive EconomyOperation migration and backfill.
-3. Implement operation-first source command with retry and config snapshot.
-4. Add typed credit/debit effect and versioned conditions.
-5. Migrate referral, verification, prediction, badge/mission adapters without changing values.
-6. Harden redemption and admin adjustment idempotency/concurrency.
-7. Implement atomic level-set validation/publication.
-8. Replace heuristic admin transaction grouping.
-9. Correct RewardEvent consume/ack semantics.
-10. Add PostgreSQL integration/concurrency/reconciliation tests and update state/decisions.
+1. Run data inventory/reconciliation for balances, XP fallback population, duplicate/missing keys. Files: `src/features/rewards/server/reward-engine.ts`, `economy-admin-service.ts`, `reward-catalog-service.ts`, `economy-config-service.ts`, `economy-levels.ts`.
+2. Design additive EconomyOperation migration **after** Plan 01 migration is merged. Backfill deterministic pairs; leave heuristic history as legacy.
+3. Implement operation-first source command with bounded retry and config snapshot. Stop counting limits/cooldowns from RewardEvent.
+4. Add typed credit/debit effect and versioned conditions; fail closed on unknown versions.
+5. Migrate referral (`src/features/referral`), email verification, prediction, and mission adapters without changing amounts.
+6. Harden redemption: require client idempotency key in `src/app/api/rewards/[id]/redeem/route.ts`; remove `Date.now()` fallback in `reward-catalog-service.ts`. Admin adjust: require caller key; remove `Date.now()`+`Math.random()` in `economy-admin-service.ts`.
+7. Implement atomic level-set validation/publication. Deprecate runtime use of `getLevelForLP` after callers use XP (`ranking-service` and `league-service` already use `getLevelForXP`).
+8. Replace heuristic admin transaction grouping with `operationId`.
+9. Correct RewardEvent consume/ack semantics (`reward-events-provider.tsx` lint is a related release fix, not an amount change).
+10. Add PostgreSQL integration/concurrency/reconciliation tests and update CURRENT-STATE/DECISIONS.
 
 ## Acceptance Criteria
 

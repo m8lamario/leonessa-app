@@ -41,10 +41,12 @@ Roles are additive: a user may own several active assignments, including more th
 - Reads: competitions, matches, teams, public profiles, rankings, missions, reward catalog, own notifications/economy/Fanta.
 - Writes: own profile/settings, predictions, follows, referral participation, reward redemption, Fanta team.
 - Forbidden: official data changes, other users' private data, role assignment, admin configuration.
-- Primary navigation: Home, Fanta, Ranking, LP.
-- Required base permissions: `profile.self.read`, `profile.self.update`, `competition.public.read`, `economy.self.read`, `reward.redeem`, `notification.self.read`, `fanta.self.manage`.
+- Primary navigation: Home, Fanta, Ranking, LP (only while USER is the active workspace).
+- Required base permissions: `profile.self.read`, `profile.self.update`, `account.settings.read`, `account.settings.update`, `application.self.read`, `application.self.create`, `application.self.withdraw`, `competition.public.read`, `economy.self.read`, `reward.catalog.read`, `reward.redeem`, `notification.self.read`, `fanta.self.read`, `fanta.self.manage`.
 
-Every account must retain one active global USER assignment.
+`.manage` includes `.read` for the same resource. Own-context switching is not permission-gated (ADR-039).
+
+Every account must retain one active global USER assignment. Other roles are additive: PLAYER/STAFF/REPRESENTATIVE/SPONSOR/OPERATIONS/ADMIN keep these consumer permissions unless an explicit DENY override exists.
 
 ## 4. PLAYER
 
@@ -54,10 +56,10 @@ Every account must retain one active global USER assignment.
 - Reads: own sporting record, team roster/calendar, private team communications explicitly marked for players.
 - Writes: limited player profile fields, availability/acknowledgements introduced by an approved workflow.
 - Forbidden: official results/events, roster approval, other teams' private data, Fanta scoring/value changes.
-- Navigation: Overview, Squadra, Partite, Profilo giocatore.
+- Navigation: Overview, Squadra, Partite, Profilo giocatore (`/player/[teamMemberId]`).
 - Eligibility invariant: active PLAYER role and active `TeamMember(role=PLAYER, leftAt=null)` must agree.
 
-The role enables the workspace; `TeamMember` is the source of truth for team ownership and player identity. The existing public route identifies a player by `TeamMember.id`, which must be preserved.
+The role enables the workspace; `TeamMember` is the source of truth for team ownership and player identity. The existing public route at `src/app/player/[playerId]` identifies a player by `TeamMember.id` and must be preserved. Private workspace routes live at `/player-workspace` and must not be added under `src/app/player/` (ADR-041).
 
 ## 5. REPRESENTATIVE (`SCHOOL_REP`)
 
@@ -65,10 +67,13 @@ The role enables the workspace; `TeamMember` is the source of truth for team own
 - Scope: assigned School and, where specified, Competition.
 - Workspace: Representative.
 - Reads: school/team metrics, school applications, roster, schedule, school communications, aggregate engagement.
-- Writes: team profile fields, application decisions, scoped announcements when granted.
-- Forbidden: Economy configuration, global roles, official score/events, another school's data, sensitive student data not required for the workflow.
-- Navigation: Dashboard, Squadra, Candidature, Comunicazioni.
-- Default permissions: `school.dashboard.read`, `team.scoped.read`, `team.application.review`, `team.profile.update`, `communication.scoped.publish`.
+- Writes: team profile fields; application decisions only if `team.application.review` is granted; scoped announcements only if `communication.scoped.publish` is granted.
+- Forbidden: Economy configuration, global roles, official score/events, another school's data, sensitive student data not required for the workflow, Leonessa operational STAFF grants.
+- Navigation: Dashboard, Squadra, Candidature, Comunicazioni (workspace bar replaces consumer bottom nav).
+- Default permissions: `school.dashboard.read`, `team.scoped.read`, `team.profile.update`.
+- Capability (not default): `team.application.review`, `team.roster.manage`, `communication.scoped.publish`.
+
+If product has not confirmed direct approval vs recommendation (ADR-P01), `team.application.review` stays unseeded for SCHOOL_REP and the Candidature UI is read-only or recommend-only.
 
 Approval of applications is an atomic service operation. It may create membership and role context but never grants unrelated permissions.
 
@@ -113,11 +118,13 @@ The existing `Partner` remains the organization record. Adding SPONSOR means add
 - Purpose: run competitions and day-to-day platform operations.
 - Scope: one or more Competitions; some installations may grant global scope.
 - Workspace: Control Center.
-- Reads/writes: competition, match, team, staff, communications, operational dashboards according to permissions.
-- Forbidden: security-critical configuration, ADMIN grant/revoke, secret management, unrestricted personal data exports unless separately granted.
+- Reads/writes: competition, match, team, staff, communications, operational dashboards according to **seeded** permissions.
+- Default seed (ADR-038): operational competition/staff/communication reads and granted writes; not Economy mutation, not role/permission catalog, not system settings.
+- Forbidden by default: `role.assignment.manage`, `permission.catalog.manage`, `permission.assignment.manage`, `system.settings.manage`, `economy.source.manage`, `economy.level.manage`, `economy.adjust`, `economy.fanta-reward.manage`, ADMIN grant/revoke, secret management, unrestricted personal-data exports.
+- Optional explicit grants: `audit.read`, `economy.overview.read`, `economy.transaction.read`, `fanta.scoring.execute`, `match.official.update`.
 - Navigation: Control Center sections allowed by permissions.
 
-ORGANIZER is not a junior ADMIN. It is an independent operational role.
+ORGANIZER is not a junior ADMIN. Display labels must not render ADMIN as “Organizzatore” (current `ProfileDashboard` does). It is an independent operational role. Current code is inconsistent: some internal/Sandbox APIs allow ORGANIZER while `/admin/fanta` is ADMIN-only. Target seed follows this section, not the accidental API split.
 
 ## 9. ADMIN
 
@@ -162,3 +169,4 @@ Current `assignedAt`, `assignedById`, and `revokedAt` are retained. Planned scop
 - Representative access is school-scoped.
 - Sponsor access is Partner-scoped and analytics are aggregate by default.
 - ADMIN is not inferred from email, environment, UI route, or JWT claims alone.
+- A user may hold USER plus any number of scoped assignments; losing a scoped assignment falls back to USER, never to an empty principal.

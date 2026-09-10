@@ -7,9 +7,12 @@ Status: canonical
 - The authenticated shell already renders `AppTopNav`, page content, and `BottomNavigation`.
 - Top navigation already uses Logo, responsive XP, LP, and avatar menu.
 - Notifications are already in the avatar menu with unread count.
-- Bottom navigation is currently Home, Fanta, Ranking, LP.
-- Profile, applications, and settings already have separate routes, although `/profile` is labeled inconsistently as both Account and profile.
+- Bottom navigation is Home, Fanta, Ranking, LP (`/altro`) and is hidden on `/fanta/team` and `/fanta/team/*`.
+- `/u/[userId]` lives under `src/app/(authenticated)/u/` and calls `requireUserForPage`; it is not anonymously public.
+- `/player/[playerId]` lives under `src/app/player/` and is viewable without authentication. OpenGraph copy currently labels fantasy value as “LP”.
+- Bottom navigation is currently Home, Fanta, Ranking, LP (`/altro`). It is hidden on `/fanta/team` and `/fanta/team/*`.
 - No active role/workspace switch exists.
+- Current `ProfileDashboard` labels ADMIN as “Organizzatore”, colliding with ORGANIZER.
 
 Preserve these working patterns and evolve configuration; do not build a parallel shell.
 
@@ -43,7 +46,7 @@ Order:
 
 1. Current identity/context summary.
 2. “Visualizza come” when more than one eligible context exists.
-3. Profilo pubblico (“Profilo”).
+3. Profilo (`/u/[userId]`; authenticated identity profile).
 4. Notifiche with unread badge.
 5. Candidature.
 6. Impostazioni account.
@@ -52,10 +55,10 @@ Order:
 
 Remove the duplicate ambiguous “Account” destination. `/profile` becomes an account overview only if retained; preferred steady state is:
 
-- `/u/[userId]` public Leonessa profile;
+- `/u/[userId]` Leonessa identity profile (currently authenticated; ADR-040). Foundation remaps Dashboard “Profilo” and avatar “Profilo” to this route.
 - `/profile/candidature` applications;
 - `/profile/impostazioni` account/settings;
-- optional `/profile` concise private identity overview, not a settings duplicate.
+- `/profile` may remain as a concise **private account overview** (credentials/school summary) after the duplicate Account menu item is removed; it is not the public profile and not the Player workspace.
 
 ### Context switcher
 
@@ -71,9 +74,20 @@ Visualizza come
 
 Selecting an option calls the context API, announces the change, closes the menu, and navigates to the context home. Keyboard arrows, Escape, focus return, and screen-reader menu semantics are mandatory.
 
+This switcher lists the current user's assignments only. It is not impersonation (ADR-039).
+
 ## 4. Workspace navigation
 
 Navigation is returned by one server-owned configuration filtered by permissions. Do not scatter role checks across components.
+
+**Replacement rule (ADR-036):** exactly one primary task bar is visible.
+
+- Active USER → consumer bottom nav (Home / Fanta / Ranking / LP).
+- Active PLAYER / REPRESENTATIVE / STAFF / SPONSOR → that workspace's task nav; consumer bottom nav is hidden.
+- Active ORGANIZER / ADMIN → Control Center shell; no consumer bottom nav.
+- Preserve the existing hide of bottom nav on `/fanta/team` (team builder) even in USER context.
+
+Consumer destinations remain available by switching back to USER, or via explicit in-page links that then re-authorize. Do not add Fanta/Ranking/LP as extra tabs inside other workspaces.
 
 ### Consumer
 
@@ -90,12 +104,14 @@ Profile is intentionally in the avatar menu.
 
 ### Player
 
-| Item | Route concept | Purpose |
+Private workspace. Do **not** add `src/app/player/layout.tsx` or any authenticated layout that would wrap the existing public profile.
+
+| Item | Route | Purpose |
 |---|---|---|
 | Overview | `/player-workspace` | next match, status, actions |
 | Squadra | `/player-workspace/team` | roster and team information |
 | Partite | `/player-workspace/matches` | calendar and player results |
-| Profilo | `/player/[teamMemberId]` | public sporting profile |
+| Profilo | `/player/[teamMemberId]` | existing public sporting/Fanta profile |
 
 ### Representative
 
@@ -128,7 +144,7 @@ Users with management capabilities see additional actions inside these destinati
 
 ### Operations/Control Center
 
-Use a dedicated sidebar on desktop and compact drawer on mobile:
+Keep the `/admin` URL prefix. Use a dedicated sidebar on desktop and compact drawer on mobile. Do not put Control Center items in consumer or workspace bottom nav.
 
 ```text
 Dashboard
@@ -153,7 +169,7 @@ Only permitted sections render. Direct route access still performs server author
 - Settings: account, privacy, credentials, notification preferences.
 - Notifications: durable event history.
 - Applications: opportunities and status.
-- Ranking: relative competitive position.
+- Ranking: hub of distinct boards (school competition points, user XP, Fanta Points, SponsorLeague LP-in-window). Never mix the units in one table.
 - LP hub: earning/spending destinations, not a second dashboard.
 - Control Center pages: manage one resource class or workflow; overview pages link to detail.
 
@@ -192,4 +208,7 @@ Notification payloads use canonical web paths and existing Capacitor deep-link m
 - unread notification count;
 - long names/scope labels;
 - offline/failed context-switch response;
-- no unauthorized link flash from client-only checks.
+- no unauthorized link flash from client-only checks;
+- only one bottom/task bar visible per active workspace;
+- `/player/[teamMemberId]` remains reachable without the Player workspace layout;
+- `/u/[userId]` remains authenticated until ADR-040 changes.

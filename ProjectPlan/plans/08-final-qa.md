@@ -10,9 +10,16 @@ Prove the multi-role platform is secure, coherent, accessible, operable, and dep
 
 ## Dependencies
 
-- All intended release plans complete.
+- All **intended release** plans complete; do not treat Plan 07 accreditation stubs as required.
 - CURRENT-STATE has no hidden “complete by code existence” entries.
-- production-like staging database and Capacitor builds available.
+- Plan 01C isolation and snapshot scoring must already be COMPLETE; this plan **verifies**, it does not re-implement them.
+- ADR-P06: adding Playwright is an explicit dependency change, not a silent `package.json` add.
+
+## Hard gates
+
+- CI must run `npm test`.
+- No waiver of Edge `node:crypto` warnings without a written DECISIONS note.
+- Gate `/cup/dev`, `sentry-example-page`, and `/api/dev/*` in production.
 
 ## Current State
 
@@ -81,8 +88,8 @@ Run the complete role/capability/scope matrix, including direct API attempts and
 7. Run accessibility/mobile/Capacitor/deep-link/push checks.
 8. Profile slow/unbounded Control Center and public queries.
 9. Validate migrations, backups, restore, rollback, and ledger/Fanta reconciliation.
-10. Gate/remove technical example routes and reconcile seed/runtime competition identifiers.
-11. Prove Sandbox isolation and immutable Fanta lineup/participation scoring.
+10. Gate/remove technical example routes (`/cup/dev`, `sentry-example-page`, `/api/dev/*`) and confirm seed/runtime competition identifiers stay reconciled from Phase 0.
+11. Re-run Plan 01C sentinel tests (Sandbox isolation, delayed scoring from kickoff snapshot). Fail the release if they were skipped or regressed; do not re-implement Fanta here.
 12. Update docs and release checklist; downgrade any failed COMPLETE item.
 
 ## Acceptance Criteria

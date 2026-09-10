@@ -10,10 +10,17 @@ Enable authorized partner operators to manage only their organization’s initia
 
 ## Dependencies
 
-- Plan 01 complete.
+- Plan 01 complete (permission model + Partner-scoped assignment). Does **not** require Plan 06.
 - Partner records normalized.
-- Control Center permission model available.
-- Product has at least one approved sponsor workflow; otherwise ship access foundation/draft states only.
+- Product has at least one approved sponsor workflow; otherwise ship access foundation and draft SponsorLeague states only.
+
+## Hard gates
+
+- No second organization table and no second reward catalog.
+- No Content CMS / `NewsArticle` editorial workflow in this plan.
+- Contenuti = Partner profile fields + existing SponsorLeague image/copy only.
+- Reports are aggregates with privacy thresholds; no per-user ledger lines.
+- League ranking stays `LP_EARNED_DURING_LEAGUE` (LP ledger projection), not Fanta Points or XP.
 
 ## Current State
 
@@ -26,11 +33,10 @@ Enable authorized partner operators to manage only their organization’s initia
 ## Scope
 
 - add SPONSOR role and Partner-scoped assignment.
-- Sponsor Dashboard, Initiatives, Content, Reports.
-- scoped management of draft sponsor leagues/approved reward/content references.
-- publication approval handoff to Operations where configured.
+- Sponsor Dashboard, Initiatives (SponsorLeague), Partner profile content, Reports.
+- scoped draft/submit of SponsorLeagues; publication remains Operations/ADMIN unless product grants otherwise.
 - aggregate metrics and audit.
-- consumer Partner page reads published real data.
+- consumer `/altro/partner` reads published Partner + SponsorLeague data only (today it is an empty placeholder).
 
 ## Out of Scope
 
@@ -38,7 +44,8 @@ Enable authorized partner operators to manage only their organization’s initia
 - arbitrary access to user profiles or ledger lines;
 - second reward catalog;
 - unapproved coupon mechanics;
-- invented sponsor offers or campaign KPIs.
+- invented sponsor offers, campaign KPIs, or NewsArticle CMS;
+- enabling unpublished `FANTA_POINTS` / `MISSION_POINTS` / `EVENT_POINTS` league rules.
 
 ## Architecture
 

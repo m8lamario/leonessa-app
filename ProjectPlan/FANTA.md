@@ -174,12 +174,15 @@ finalized Fanta result
 
 Rules remain disabled by default. Required safeguards:
 
+- Plan 01B (operation envelope, durable limits) and Plan 01C (finalized facts, replay) are COMPLETE before any executor runs;
 - result scope and period are explicit;
 - one award per user/rule/result;
 - reprocessing Fanta does not duplicate Economy effects;
 - correction uses compensating operations;
 - Fanta Points/Budget remain unchanged;
 - config snapshot is stored on the Economy operation.
+
+Do not enable rules from Control Center until those gates pass. Plan 07 may add the executor; it must ship disabled.
 
 ## 11. Control Center
 
@@ -188,13 +191,21 @@ Separate two responsibilities:
 - Fanta Control Center: game data, Sandbox simulation, scoring/market diagnostics.
 - Economy → Fanta Rewards: optional XP/LP outcomes after finalized Fanta results.
 
-The current Fanta admin is Sandbox-oriented and must retain its environment gate. Production correction tools require separate high-risk permissions, confirmations, audit, and replay design.
+The current Fanta admin is Sandbox-oriented and must retain its environment gate. Do not migrate `/admin/fanta` into a shared Control Center shell until Plan 01C isolation tests pass. Production correction tools require `fanta.replay.execute`, confirmations, audit, and replay design — not `fanta.scoring.execute` alone.
+
+Current auth split to migrate, not copy:
+
+- `/admin/fanta` and `/api/admin/fanta/*`: `requireRole("ADMIN")`
+- `/api/dev/*` via `guardAdminSandbox`: `ADMIN|ORGANIZER` plus `APP_SANDBOX_MODE`
+- `/api/internal/fanta/scoring`: `ADMIN|ORGANIZER`
 
 Sandbox services must prove every read/write is scoped to the Sandbox Competition/users. Environment flags and ADMIN role alone do not prevent a global Prisma query from modifying production rows.
 
 ## 12. Player overlap
 
-Fanta player profile currently reads TeamMember and FantasyPlayerStat. It is a public sporting/Fanta projection, not the Player workspace. The Player workspace may link to it but must not duplicate stats or create a separate Player entity.
+Fanta player profile currently reads TeamMember and FantasyPlayerStat at **`/player/[teamMemberId]`** (`src/app/player/[playerId]/page.tsx`), without requiring authentication. It is a public sporting/Fanta projection, not the Player workspace. Metadata currently says “Valore fantasy N LP”; the naming migration must change that label to Fanta Budget units without changing the number.
+
+The Player workspace may link to this route but must not duplicate stats, must not wrap this tree in an authenticated layout, and must not create a separate Player entity.
 
 ## 13. Risks
 
@@ -206,7 +217,7 @@ Fanta player profile currently reads TeamMember and FantasyPlayerStat. It is a p
 - global Fanta scope blocks safe multi-competition use;
 - in-process schedulers are unreliable on serverless/multi-instance deployment;
 - serializable operations without standardized retry can expose transient failures;
-- social `FantasyActivity` is global and weakly typed;
+- paid transfer cost currently documented/logs as “+10 LP” in older decisions; the amount stays, the unit label becomes Fanta Budget.
 - correction semantics need explicit operation/version history.
 
 ## 14. Tests and DoD

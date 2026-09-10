@@ -45,6 +45,8 @@ Rule: all schema changes use reviewed Prisma migrations and explicit production 
 
 The schema is substantially ahead of older ProjectPlan documents; Prisma and migrations are the current-state evidence.
 
+**Identifier drift:** `prisma/seed.mjs` upserts competition slug `leonessa-cup-2026`. Runtime Cup/ranking/dashboard/Fanta helpers use `LEONESSA_CUP_SLUG = "leonessa-cup"` (`src/features/cup/server/sync-service.ts`). ESL sync upserts the runtime slug. Foundation must reconcile these before attaching `UserRole.competitionId` or Fanta season scope. Do not assume seed and production refer to the same row.
+
 ## 2. Ownership and invariants
 
 - `User` is the account/person record; do not add role-specific user tables.
@@ -153,6 +155,8 @@ Extend `TeamApplication` only where product workflows require:
 
 The current global unique `(teamId,userId,kind)` can permanently return a rejected application. Prefer append-only attempts with a partial unique constraint allowing only one active/pending attempt.
 
+This unique-constraint change belongs to **Plan 02**, not Foundation. Plan 01 only adds reviewer-ready nullable columns if Plan 02 is not yet running; it must not silently change application uniqueness.
+
 Approval transaction:
 
 1. lock/re-read pending application;
@@ -257,4 +261,4 @@ Every execution plan that changes data must include:
 - rollback that does not delete newly collected history;
 - Prisma generate/validate, integration tests, and production backup/restore readiness.
 
-Destructive renames use expand/migrate/contract, never a one-step drop on production.
+Plans 01, 01B, and 01C all add tables. They must not land overlapping migrations. Sequence is Foundation catalog/scopes → EconomyOperation → Fanta snapshots/facts (ADR-037). Destructive renames use expand/migrate/contract, never a one-step drop on production.

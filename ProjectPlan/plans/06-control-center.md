@@ -10,9 +10,19 @@ Create one permission-filtered Control Center architecture and incrementally hou
 
 ## Dependencies
 
-- Plan 01 complete.
-- Plans 02/04/05 provide their management workflows or stable service contracts.
-- Economy and Fanta boundaries documented.
+- Plan 01 complete before any shared shell.
+- Plan 01C complete before migrating `/admin/fanta` into that shell.
+- Plan 01B complete before showing EconomyOperation drill-down (until then, keep current Economy tabs behind the new nav).
+- Plans 02/04/05 provide management sections only when their services exist; otherwise omit the nav item.
+- Keep URL prefix `/admin`.
+
+## Hard gates
+
+- Shell never writes Prisma.
+- Do not copy `requireAnyRole(["ADMIN","ORGANIZER"])` into the seed.
+- No fake dashboard metrics.
+- No production Fanta correction apply UI until replay policy exists.
+- ORGANIZER must not receive ADMIN-only Economy mutation by wrapping old pages.
 
 ## Current State
 
@@ -34,15 +44,17 @@ Operations: Accreditations, Notifications, Content
 Governance: Roles, Permissions, Audit Log, System, Settings
 ```
 
-Deliver shell, section contracts, and prioritized management surfaces. Existing mature panels may be embedded/refactored behind shared navigation, not reimplemented.
+The tree above is the **target IA**. This plan ships incrementally. Omit nav items whose domain service does not exist. Do not mark a placeholder section COMPLETE.
 
 ## Out of Scope
 
 - database console;
 - secret editing in browser;
 - unrestricted bulk export;
-- production Fanta correction without approved reversal design;
-- fake dashboard metrics.
+- production Fanta correction without approved reversal design and Plan 01C;
+- fake dashboard metrics;
+- embedding Sandbox Fanta before isolation tests pass;
+- shipping empty People/Competition/Accreditation/Content sections as COMPLETE.
 
 ## Architecture
 
@@ -78,15 +90,15 @@ Each section uses domain permissions from `PERMISSIONS.md`. ADMIN is seeded broa
 
 ## Implementation Tasks
 
-1. Inventory existing admin routes, commands, and permission mapping.
-2. Build shared Control Center shell/navigation/layout primitives.
-3. Move/link Economy, Fanta, and Leagues without behavior regressions.
-4. Audit and scope every existing Sandbox query/write before exposing the shared shell.
+1. Inventory existing admin routes, commands, and permission mapping (`/admin/economy`, `/admin/fanta`, `/admin/leghe`, plus `/api/internal/*` and `/api/dev/*`).
+2. Build shared Control Center shell/navigation/layout primitives under `/admin` with no consumer bottom nav.
+3. Move/link Economy and Leagues without behavior regressions.
+4. Move/link Fanta **only after Plan 01C**; until then keep `/admin/fanta` Sandbox-gated and out of the shared landing or marked BLOCKED.
 5. Add Dashboard using only measured health/metrics, never hardcoded healthy states.
-6. Add People and Competition read-first sections, then approved mutations.
-7. Add Roles/Permissions administration with lockout safeguards.
-8. Add Audit Log viewer and centralize audit writes.
-9. Add Notifications/Content/Accreditations only as their domain plans mature.
+6. Add People and Competition read-first sections only when domain services exist.
+7. Add Roles/Permissions administration with last-admin lockout safeguards.
+8. Add Audit Log viewer and centralize audit writes (stop new `SandboxAuditLog` writes).
+9. Add Notifications/Content/Accreditations only as their domain plans mature — otherwise do not ship empty god pages.
 10. Add admin accessibility, responsive, permission, and regression tests.
 11. Update CURRENT-STATE per section, never marking a shell-only page complete.
 

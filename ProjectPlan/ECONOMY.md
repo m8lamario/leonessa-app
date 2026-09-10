@@ -14,6 +14,17 @@ Rule: Economy is the only owner of XP/LP mutation. Fanta owns Fanta Points and F
 
 There is no automatic conversion among them.
 
+Four ranking boards consume these values without converting them:
+
+| Board | Unit | Source |
+|---|---|---|
+| User ranking | XP | `UserXPBalance` |
+| School ranking | competition points | `SchoolRanking` (not Economy) |
+| Fanta ranking | Fanta Points | `FantasyTeam.totalPoints` / facts |
+| SponsorLeague ranking | LP earned in league window | projection over `PointTransaction` type LP; rule `LP_EARNED_DURING_LEAGUE` |
+
+SponsorLeague scoring is **not** a fifth currency and must not write its own ledger. Reserved league rules `FANTA_POINTS` / `MISSION_POINTS` / `EVENT_POINTS` stay unimplemented until product publishes them.
+
 ## 2. Current state to preserve
 
 - `PointTransaction` has immutable amount/type/source/reference/idempotency.
@@ -45,6 +56,8 @@ Do not replace these services or tables.
 - serializable conflicts need bounded retry for critical redemption/award flows;
 - reward redemption obtains one idempotent-path balance through the global client inside a transaction;
 - `EconomyAdjustment.pointTransactionId` does not represent two-line XP+LP operations.
+- redemption falls back to `redeem:${userId}:${rewardId}:${Date.now()}` when the client omits `idempotencyKey` (`reward-catalog-service.ts`); admin adjust builds keys with `Date.now()` + `Math.random()` (`economy-admin-service.ts`).
+- `getLevelForLP` remains exported from `src/features/rewards/levels.ts` as a legacy alias; ranking/leagues already use `getLevelForXP`.
 
 These are migration targets, not permission to rewrite working behavior.
 
