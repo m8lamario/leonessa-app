@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { requireRole } from "@/features/auth/server/guards";
+import { CAPABILITY } from "@/features/auth/lib/route-capabilities";
+import { requireCapability } from "@/features/auth/server/guards";
 import { createPartner, listPartners } from "@/features/leagues/server";
 import { AppError } from "@/utils/errors";
 
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    await requireRole("ADMIN");
+    await requireCapability(CAPABILITY.partnerManage);
     const partners = await listPartners();
     return NextResponse.json({ partners });
   } catch (error) {
@@ -22,7 +23,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    await requireRole("ADMIN");
+    await requireCapability(CAPABILITY.partnerManage);
     const body = await request.json();
     const partner = await createPartner(body);
     return NextResponse.json({ partner });

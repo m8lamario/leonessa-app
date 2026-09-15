@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 
-import { isOnboardingComplete, requireAnyRoleForPage } from "@/features/auth/server/guards";
+import { CAPABILITY } from "@/features/auth/lib/route-capabilities";
+import { isOnboardingComplete, requireCapabilityForPage } from "@/features/auth/server/guards";
 import { isSandboxMode } from "@/lib/sandbox";
 import { SandboxPanel } from "@/features/sandbox";
 
@@ -11,8 +12,8 @@ export default async function AdminSandboxPage() {
     notFound();
   }
 
-  const user = await requireAnyRoleForPage(["ADMIN", "ORGANIZER"]);
-  if (!isOnboardingComplete(user)) {
+  const principal = await requireCapabilityForPage(CAPABILITY.fantaSandbox);
+  if (!isOnboardingComplete(principal.user)) {
     redirect("/onboarding");
   }
 

@@ -5,6 +5,7 @@ import { Logo } from "@/shared/components/common/Logo/Logo";
 import { formatEconomyAmount } from "@/features/rewards/format";
 
 import { AccountMenu } from "./AccountMenu";
+import type { AccountContextOption } from "./account-menu.model";
 import styles from "./AppTopNav.module.css";
 
 export type AppTopNavProps = {
@@ -13,9 +14,19 @@ export type AppTopNavProps = {
   lpBalance: number;
   xp: number;
   unreadCount: number;
+  contexts: AccountContextOption[];
+  controlCenterHref: string | null;
 };
 
-export function AppTopNav({ userId, userInitials, lpBalance, xp, unreadCount }: AppTopNavProps) {
+export function AppTopNav({
+  userId,
+  userInitials,
+  lpBalance,
+  xp,
+  unreadCount,
+  contexts,
+  controlCenterHref,
+}: AppTopNavProps) {
   const formattedLp = formatEconomyAmount(lpBalance);
   const formattedXp = formatEconomyAmount(xp);
   const compactXp = formatEconomyAmount(xp, true);
@@ -38,7 +49,13 @@ export function AppTopNav({ userId, userInitials, lpBalance, xp, unreadCount }: 
           <span className={styles.lpAmount}>{formattedLp}</span>
           <span className={styles.lpUnit}>LP</span>
         </a>
-        <AccountMenu unreadCount={unreadCount} userId={userId} userInitials={userInitials} />
+        <AccountMenu
+          controlCenterHref={controlCenterHref}
+          contexts={contexts}
+          unreadCount={unreadCount}
+          userId={userId}
+          userInitials={userInitials}
+        />
       </div>
     </header>
   );

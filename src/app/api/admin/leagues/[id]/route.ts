@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { requireRole } from "@/features/auth/server/guards";
+import { CAPABILITY } from "@/features/auth/lib/route-capabilities";
+import { requireCapability } from "@/features/auth/server/guards";
 import { getAdminLeagueDetail, updateLeague } from "@/features/leagues/server";
 import { AppError } from "@/utils/errors";
 
@@ -11,7 +12,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireRole("ADMIN");
+    await requireCapability(CAPABILITY.sponsorInitiative);
     const { id } = await params;
     const league = await getAdminLeagueDetail(id);
     return NextResponse.json({ league });
@@ -29,7 +30,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireRole("ADMIN");
+    await requireCapability(CAPABILITY.sponsorInitiative);
     const { id } = await params;
     const body = await request.json();
     const league = await updateLeague({ ...body, id });

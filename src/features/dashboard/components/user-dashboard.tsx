@@ -74,7 +74,7 @@ export function UserDashboard({ data, verificationStatus }: UserDashboardProps) 
 
   useEffect(() => {
     router.prefetch("/ranking");
-    router.prefetch("/profile");
+    router.prefetch(showcaseHref);
     router.prefetch("/fanta");
     router.prefetch("/fanta/market");
     router.prefetch(friendsHref);

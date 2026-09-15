@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { requireRole } from "@/features/auth/server/guards";
+import { CAPABILITY } from "@/features/auth/lib/route-capabilities";
+import { requireCapability } from "@/features/auth/server/guards";
 import { createLeague, listAdminLeagues } from "@/features/leagues/server";
 import { AppError } from "@/utils/errors";
 
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    await requireRole("ADMIN");
+    await requireCapability(CAPABILITY.sponsorInitiative);
     const leagues = await listAdminLeagues();
     return NextResponse.json({ leagues });
   } catch (error) {
@@ -22,9 +23,9 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const admin = await requireRole("ADMIN");
+    const principal = await requireCapability(CAPABILITY.sponsorInitiative);
     const body = await request.json();
-    const league = await createLeague(admin.id, body);
+    const league = await createLeague(principal.userId, body);
     return NextResponse.json({ league });
   } catch (error) {
     if (error instanceof AppError) {

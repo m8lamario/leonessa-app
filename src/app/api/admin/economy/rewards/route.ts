@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { requireRole } from "@/features/auth/server/guards";
+import { CAPABILITY } from "@/features/auth/lib/route-capabilities";
+import { requireCapability } from "@/features/auth/server/guards";
 import { createReward, getRewardsCatalog } from "@/features/rewards/server";
 import { AppError } from "@/utils/errors";
 
@@ -7,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    await requireRole("ADMIN");
+    await requireCapability(CAPABILITY.rewardCatalogManage);
     const rewards = await getRewardsCatalog({ includeInactive: true });
     return NextResponse.json({ rewards });
   } catch (error) {
@@ -21,10 +22,10 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const admin = await requireRole("ADMIN");
+    const principal = await requireCapability(CAPABILITY.rewardCatalogManage);
     const body = await request.json();
 
-    const reward = await createReward(admin.id, {
+    const reward = await createReward(principal.userId, {
       name: body.name,
       description: body.description,
       category: body.category,

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { requireRoleForPage } from "@/features/auth/server/guards";
+import { CAPABILITY } from "@/features/auth/lib/route-capabilities";
+import { requireCapabilityForPage } from "@/features/auth/server/guards";
 import {
   getAllRedemptions,
   getAllRewardConfigs,
@@ -15,7 +16,7 @@ import { EconomyControlCenter } from "@/features/economy";
 export const dynamic = "force-dynamic";
 
 export default async function EconomyControlCenterPage() {
-  const user = await requireRoleForPage("ADMIN");
+  const user = await requireCapabilityForPage(CAPABILITY.economyOverview);
   if (!user) redirect("/login");
 
   const [overview, configs, history, rewards, redemptions, levels, fantaRules, transactions] =

@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+
+import { ROLE_PERMISSION_GRANTS } from "@/features/auth/lib/permission-catalog";
+import { mergeAssignmentPermissions } from "@/features/auth/lib/permission-merge";
+
+import {
+  consumerNavigationItems,
+  filterNavByPermissions,
+  firstControlCenterHref,
+  resolveTaskBarItems,
+  shouldHideConsumerNavOnPath,
+  taskBarKindForRole,
+} from "./workspace-nav.config";
+
+describe("workspace navigation", () => {
+  it("uses consumer bar only for USER and none for Control Center roles", () => {
+    expect(taskBarKindForRole("USER")).toBe("consumer");
+    expect(taskBarKindForRole("PLAYER")).toBe("workspace");
+    expect(taskBarKindForRole("SCHOOL_REP")).toBe("workspace");
+    expect(taskBarKindForRole("STAFF")).toBe("workspace");
+    expect(taskBarKindForRole("ADMIN")).toBe("none");
+    expect(taskBarKindForRole("ORGANIZER")).toBe("none");
+  });
+
+  it("returns exactly one task bar configuration", () => {
+    const userBar = resolveTaskBarItems("USER", new Set());
+    const adminBar = resolveTaskBarItems("ADMIN", new Set(ROLE_PERMISSION_GRANTS.ADMIN));
+    const playerBar = resolveTaskBarItems("PLAYER", mergeAssignmentPermissions(ROLE_PERMISSION_GRANTS.PLAYER));
+    expect(userBar).toEqual(consumerNavigationItems);
+    expect(adminBar).toBeNull();
+    expect(playerBar).toHaveLength(4);
+  });
+
+  it("hides consumer nav on Fanta team builder", () => {
+    expect(shouldHideConsumerNavOnPath("/fanta/team")).toBe(true);
+    expect(shouldHideConsumerNavOnPath("/fanta/team/edit")).toBe(true);
+    expect(shouldHideConsumerNavOnPath("/fanta")).toBe(false);
+  });
+
+  it("filters workspace items by permission", () => {
+    const filtered = filterNavByPermissions(
+      [
+        { id: "a", label: "A", href: "/a" as never, icon: consumerNavigationItems[0]!.icon },
+        {
+          id: "b",
+          label: "B",
+          href: "/b" as never,
+          icon: consumerNavigationItems[0]!.icon,
+          permission: "fanta.sandbox.manage",
+        },
+      ],
+      new Set(["fanta.self.read"]),
+    );
+    expect(filtered.map((item) => item.id)).toEqual(["a"]);
+  });
+
+  it("points Control Center to the first permitted admin surface", () => {
+    expect(firstControlCenterHref(new Set(["economy.overview.read"]))).toBe("/admin/economy");
+    expect(firstControlCenterHref(new Set(["partner.manage"]))).toBe("/admin/leghe");
+    expect(firstControlCenterHref(new Set(["fanta.self.read"]))).toBeNull();
+  });
+});

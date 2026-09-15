@@ -1,24 +1,22 @@
 import { NextResponse } from "next/server";
-import { requireRole } from "@/features/auth/server/guards";
+import { CAPABILITY } from "@/features/auth/lib/route-capabilities";
+import { requireCapability } from "@/features/auth/server/guards";
 import { deleteFantaRewardRule } from "@/features/rewards/server";
-import { AppError } from "@/utils/errors";
+import { createRequestId, jsonError } from "@/utils/http";
 
 export const dynamic = "force-dynamic";
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const requestId = createRequestId(request);
   try {
-    const admin = await requireRole("ADMIN");
+    const principal = await requireCapability(CAPABILITY.economyFantaReward);
     const { id } = await params;
-    await deleteFantaRewardRule(admin.id, id);
-    return NextResponse.json({ success: true });
+    await deleteFantaRewardRule(principal.userId, id);
+    return NextResponse.json({ success: true, requestId });
   } catch (error) {
-    if (error instanceof AppError) {
-      return NextResponse.json({ message: error.message }, { status: error.status });
-    }
-    const message = error instanceof Error ? error.message : "Errore eliminazione regola";
-    return NextResponse.json({ message }, { status: 400 });
+    return jsonError(error, requestId);
   }
 }

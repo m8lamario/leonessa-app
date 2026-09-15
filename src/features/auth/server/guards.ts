@@ -1,6 +1,13 @@
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 
+import type { PermissionKey } from "@/features/auth/lib/permission-catalog";
+import {
+  assertCapability,
+  resolvePrincipal,
+  type AuthorizationPrincipal,
+  type ResourceScope,
+} from "@/features/auth/server/principal-service";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import type { ApplicationRole } from "@/types/auth";
@@ -35,7 +42,7 @@ export async function requireUser() {
       schoolId: true,
       roles: {
         where: { revokedAt: null },
-        select: { role: true, isPrimary: true },
+        select: { id: true, role: true, isPrimary: true },
       },
       school: {
         select: { id: true, name: true, shortName: true, logoUrl: true },
@@ -100,6 +107,48 @@ export async function requireRoleForPage(role: ApplicationRole) {
 export async function requireAnyRoleForPage(roles: ApplicationRole[]) {
   try {
     return await requireAnyRole(roles);
+  } catch (error) {
+    if (error instanceof AppError && error.code === "UNAUTHORIZED") {
+      redirect("/login");
+    }
+
+    throw error;
+  }
+}
+
+export async function requirePrincipal(): Promise<AuthorizationPrincipal> {
+  const session = await requireSession();
+  const principal = await resolvePrincipal(session.user.id);
+  if (!principal) {
+    throw new AppError("UNAUTHORIZED", "Utente non disponibile.", 401);
+  }
+  return principal;
+}
+
+export async function requirePrincipalForPage() {
+  try {
+    return await requirePrincipal();
+  } catch (error) {
+    if (error instanceof AppError && error.code === "UNAUTHORIZED") {
+      redirect("/login");
+    }
+
+    throw error;
+  }
+}
+
+export async function requireCapability(permission: PermissionKey, resource?: ResourceScope) {
+  const principal = await requirePrincipal();
+  return assertCapability(principal, permission, resource);
+}
+
+export async function requireScopedCapability(permission: PermissionKey, resource: ResourceScope) {
+  return requireCapability(permission, resource);
+}
+
+export async function requireCapabilityForPage(permission: PermissionKey, resource?: ResourceScope) {
+  try {
+    return await requireCapability(permission, resource);
   } catch (error) {
     if (error instanceof AppError && error.code === "UNAUTHORIZED") {
       redirect("/login");

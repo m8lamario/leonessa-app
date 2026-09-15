@@ -47,13 +47,14 @@ Change policy: an agent may not silently contradict an ACCEPTED decision. It mus
 | ADR-040 | ACCEPTED | `/u/[userId]` remains behind the authenticated shell until a separate product decision makes Leonessa profiles anonymously public. `/player/[teamMemberId]` is already a public sporting/Fanta profile and stays outside that shell. |
 | ADR-041 | ACCEPTED | The Player workspace must not be mounted under `src/app/player/`. That tree is the public TeamMember profile. Private player routes use `/player-workspace`. |
 | ADR-042 | ACCEPTED | `execution/AGENT-INSTRUCTIONS.md` is the canonical operating contract for coding agents. It does not replace architecture documents; it defines how to execute them. Status tokens remain the spaced CURRENT-STATE values. |
+| ADR-043 | ACCEPTED | Canonical Leonessa Cup slug is runtime `leonessa-cup`. Seed slug `leonessa-cup-2026` is an alias. Reads may dual-lookup both rows. Existing `UserRole` assignments remain global (`competitionId` null) until a later scoped backfill. Do not merge or delete either Competition row in Foundation. |
 
 ## Provisional decisions requiring validation during execution
 
 | ID | Status | Decision/gate |
 |---|---|---|
 | ADR-P01 | PROVISIONAL | Application approval creates TeamMember and role context atomically; exact representative vs operations approval rights must be confirmed by permission seed review. |
-| ADR-P02 | PROVISIONAL | Active context preference is stored server-side and references `UserRole.id`; per-device vs per-account persistence will be chosen in Foundation without weakening validation. |
+| ADR-P02 | ACCEPTED | Active context preference is stored server-side per account (`ActiveContextPreference.userId` unique) and references `UserRole.id`. Device-specific persistence was not introduced; validation still re-reads assignments on every request. |
 | ADR-P03 | PROVISIONAL | Economy uses an `EconomyOperation` envelope to group XP/LP lines; final schema follows migration spike and integration tests. |
 | ADR-P04 | PROVISIONAL | Fanta legacy `budgetLp` is renamed semantically and physically without changing values; migration shape depends on production database compatibility. |
 | ADR-P05 | PROVISIONAL | Scheduler work moves from in-process intervals to deployment-managed scheduled invocation with database idempotency/locking. |
@@ -91,3 +92,23 @@ Migration/rollback:
 Supersedes:
 Evidence:
 ```
+
+ID: ADR-043
+Date: 2026-09-15
+Status: ACCEPTED
+Context: Seed used `leonessa-cup-2026` while runtime ESL/Cup helpers use `leonessa-cup`. Foundation must not attach `UserRole.competitionId` until identifiers are reconciled.
+Decision: Canonical slug is `leonessa-cup`. `leonessa-cup-2026` remains a dual-read alias. Existing role assignments stay global/null-scoped. Rows are not merged.
+Consequences: Scoped ORGANIZER/STAFF assignments can later point at either id after an explicit backfill. Product reads should dual-lookup when resolving the Cup.
+Migration/rollback: Additive seed upsert of the canonical slug; no row deletion.
+Supersedes: none
+Evidence: `src/features/cup/lib/competition-identifiers.ts`, `prisma/seed.mjs`
+
+ID: ADR-P02
+Date: 2026-09-15
+Status: ACCEPTED
+Context: Foundation needed a persistence choice for active workspace without weakening server validation.
+Decision: Per-account `ActiveContextPreference` unique on `userId`, referencing `UserRole.id`.
+Consequences: Switching on one device updates the account preference for all devices. JWT is not the authority.
+Migration/rollback: Drop `ActiveContextPreference` table; assignments and `isPrimary` remain.
+Supersedes: provisional ADR-P02
+Evidence: `prisma/schema.prisma` ActiveContextPreference, `POST /api/account/context`

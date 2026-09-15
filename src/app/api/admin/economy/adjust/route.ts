@@ -1,43 +1,38 @@
 import { NextResponse } from "next/server";
-import { requireRole } from "@/features/auth/server/guards";
+import { CAPABILITY } from "@/features/auth/lib/route-capabilities";
+import { requireCapability } from "@/features/auth/server/guards";
 import { applyAdminAdjustment, searchUsersForAdjustment } from "@/features/rewards/server";
-import { AppError } from "@/utils/errors";
+import { createRequestId, jsonError } from "@/utils/http";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  const requestId = createRequestId(request);
   try {
-    await requireRole("ADMIN");
+    await requireCapability(CAPABILITY.economyAdjust);
     const { searchParams } = new URL(request.url);
     const q = searchParams.get("q") ?? "";
     const users = await searchUsersForAdjustment(q);
-    return NextResponse.json({ users });
+    return NextResponse.json({ users, requestId });
   } catch (error) {
-    if (error instanceof AppError) {
-      return NextResponse.json({ message: error.message }, { status: error.status });
-    }
-    const message = error instanceof Error ? error.message : "Errore interno del server";
-    return NextResponse.json({ message }, { status: 500 });
+    return jsonError(error, requestId);
   }
 }
 
 export async function POST(request: Request) {
+  const requestId = createRequestId(request);
   try {
-    const admin = await requireRole("ADMIN");
+    const principal = await requireCapability(CAPABILITY.economyAdjust);
     const body = await request.json();
     const adjustment = await applyAdminAdjustment({
-      actorId: admin.id,
+      actorId: principal.userId,
       userId: body.userId,
       xpDelta: Number(body.xpDelta ?? 0),
       lpDelta: Number(body.lpDelta ?? 0),
       reason: body.reason,
     });
-    return NextResponse.json({ adjustment });
+    return NextResponse.json({ adjustment, requestId });
   } catch (error) {
-    if (error instanceof AppError) {
-      return NextResponse.json({ message: error.message }, { status: error.status });
-    }
-    const message = error instanceof Error ? error.message : "Errore correzione";
-    return NextResponse.json({ message }, { status: 400 });
+    return jsonError(error, requestId);
   }
 }

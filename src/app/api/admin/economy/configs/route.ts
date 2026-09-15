@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { requireRole } from "@/features/auth/server/guards";
+import { CAPABILITY } from "@/features/auth/lib/route-capabilities";
+import { requireCapability } from "@/features/auth/server/guards";
 import { createRewardConfig, getAllRewardConfigs, updateRewardConfig } from "@/features/rewards/server";
 import { prisma } from "@/lib/prisma";
 import { AppError } from "@/utils/errors";
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    await requireRole("ADMIN");
+    await requireCapability(CAPABILITY.economySource);
     const [configs, history] = await Promise.all([
       getAllRewardConfigs(),
       prisma.economyConfigHistory.findMany({
@@ -37,7 +38,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const admin = await requireRole("ADMIN");
+    const principal = await requireCapability(CAPABILITY.economySource);
     const body = await request.json();
 
     if (!body.key || typeof body.rewardLp !== "number") {
@@ -65,8 +66,8 @@ export async function POST(request: Request) {
     };
 
     const updated = body.create
-      ? await createRewardConfig(admin.id, payload)
-      : await updateRewardConfig(admin.id, payload);
+      ? await createRewardConfig(principal.userId, payload)
+      : await updateRewardConfig(principal.userId, payload);
 
     return NextResponse.json({ config: updated });
   } catch (error) {

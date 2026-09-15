@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { requireRole } from "@/features/auth/server/guards";
+import { CAPABILITY } from "@/features/auth/lib/route-capabilities";
+import { requireCapability } from "@/features/auth/server/guards";
 import { getFantaRewardRules, upsertFantaRewardRule } from "@/features/rewards/server";
 import { AppError } from "@/utils/errors";
 
@@ -7,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    await requireRole("ADMIN");
+    await requireCapability(CAPABILITY.economyFantaReward);
     const rules = await getFantaRewardRules();
     return NextResponse.json({ rules });
   } catch (error) {
@@ -21,9 +22,9 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const admin = await requireRole("ADMIN");
+    const principal = await requireCapability(CAPABILITY.economyFantaReward);
     const body = await request.json();
-    const rule = await upsertFantaRewardRule(admin.id, {
+    const rule = await upsertFantaRewardRule(principal.userId, {
       id: body.id,
       key: body.key,
       title: body.title,

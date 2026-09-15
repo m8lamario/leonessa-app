@@ -1,6 +1,6 @@
 # Current State
 
-Last verified: 2026-09-10 (documentation critical review; application code unchanged)  
+Last verified: 2026-09-15 (Foundation / Plan 01 implementation)  
 Allowed statuses: `COMPLETE`, `IN PROGRESS`, `BLOCKED`, `NOT STARTED`  
 Policy: code existence is insufficient for COMPLETE; global Definition of Done and the owning execution plan must pass.
 
@@ -10,10 +10,10 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 |---|---|---|---|
 | Stack/foundation | IN PROGRESS | Next 16 App Router, React 19, TS strict, CSS Modules, Prisma/PostgreSQL, Auth.js, Capacitor, Sentry/Pino | clean runtime boundaries, integration/E2E coverage, deployment scheduler |
 | Authentication | IN PROGRESS | Google/Credentials, bcrypt, JWT session, Prisma adapter, registration, onboarding, verification, password recovery/change | broad rate limiting, consistent errors, security/E2E audit |
-| Roles | IN PROGRESS | multi-row UserRole, assignment/revocation timestamps, primary role | scoped assignments, SPONSOR, lifecycle consistency |
-| Permissions/RBAC | NOT STARTED | direct active-role guards only | data-driven permissions, capabilities, resource policies |
-| Active workspace | NOT STARTED | `isPrimary` only | context preference/resolver/switch UI/API |
-| Navigation shell | IN PROGRESS | Logo+XP+LP+Avatar, account menu, 4-item bottom nav, safe areas; bottom nav hidden on `/fanta/team` | context switch, **one** task bar per workspace, duplicate Account cleanup, Dashboard Profilo currently points at `/profile` while avatar Profilo points at `/u/[userId]` |
+| Roles | IN PROGRESS | multi-row UserRole with nullable scope FKs, assignment/revocation timestamps, primary role | SPONSOR role, CHECK constraints after data validation, scoped backfill |
+| Permissions/RBAC | IN PROGRESS | Permission catalog, RolePermission defaults, UserRolePermission ALLOW/DENY, `requireCapability`/`can`/principal resolver; inventoried admin/internal/dev guards migrated | remaining non-inventoried surfaces, Control Center permission admin UI |
+| Active workspace | IN PROGRESS | per-account `ActiveContextPreference`, GET/POST `/api/account/contexts`+`/context`, AccountMenu Visualizza come | deep-link auto-switch UX, device-specific preference |
+| Navigation shell | IN PROGRESS | Logo+XP+LP+Avatar, account menu with context switch, permission-filtered task bar (one bar per workspace), `/fanta/team` hide, duplicate Account item removed, Dashboard identity/Profilo uses `/u/[userId]` | remaining workspace pages (later plans), Control Center dedicated shell (Plan 06) |
 | Design system | IN PROGRESS | tokens, shared primitives/states, typography, responsive CSS, haptics, reduced-motion global CSS | systematic reuse/a11y/visual audits |
 | API architecture | IN PROGRESS | 71 Route Handlers, Zod in some boundaries, AppError type | consistent envelope/request id, validation, origin/CSRF, pagination/rate limits |
 | Test platform | IN PROGRESS | 30 Vitest unit files | DB integration, components/E2E/mobile; CI currently omits test |
@@ -25,7 +25,7 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 | Area | Status | Evidence/current behavior | Remaining gate |
 |---|---|---|---|
 | Consumer Dashboard | IN PROGRESS | real profile/Fanta/prediction/school/activity read model | final contextual UX, full states/E2E |
-| Profile identity | IN PROGRESS | `/u/[userId]` showcase behind authenticated layout; `/player/[teamMemberId]` public Fanta/sporting profile; comparison/follow | ADR-040 public-vs-authenticated routing; remap Dashboard Profilo; ADMIN currently labeled Organizzatore; legacy fantasy-value “LP” in player OpenGraph |
+| Profile identity | IN PROGRESS | `/u/[userId]` showcase behind authenticated layout; `/player/[teamMemberId]` public Fanta/sporting profile; comparison/follow; ADMIN no longer labeled Organizzatore | ADR-040 public-vs-authenticated routing; legacy fantasy-value “LP” in player OpenGraph |
 | Account/settings | IN PROGRESS | password and settings pages/routes | preference/consent model and clear IA |
 | Candidatures | IN PROGRESS | PLAYER/team STAFF submission and status | review/approval/withdraw workflow, role/membership creation |
 | Users/social search | IN PROGRESS | server search, public profile, follow and comparison | privacy/rate-limit/pagination audit |
@@ -83,8 +83,8 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 | Production Fanta corrections | BLOCKED | Reversal/replay product and audit policy is not approved. |
 | Fanta lineup determinism | BLOCKED | Production scoring can use `FantasyTeam.players` after kickoff because `FantasyLineupConfirmation` has no player snapshot. |
 | Sandbox data isolation | BLOCKED | Sandbox market/inspector queries are not consistently competition-scoped and can reach non-Sandbox TeamMember rows. |
-| Seed/runtime Cup slug drift | BLOCKED | `prisma/seed.mjs` uses `leonessa-cup-2026`; `LEONESSA_CUP_SLUG` is `leonessa-cup`. ESL sync upserts the runtime slug. Reconcile before scoped UserRole/Fanta season backfill (Phase 0/Plan 01). |
-| ORGANIZER vs ADMIN call sites | IN PROGRESS | `/admin/fanta` and `/api/admin/fanta/*` are ADMIN-only; `guardAdminSandbox`, `/api/internal/fanta/scoring`, and kickoff dispatch allow ORGANIZER. Map each endpoint to PERMISSIONS.md; do not seed ORGANIZER as Sandbox admin. |
+| Seed/runtime Cup slug drift | IN PROGRESS | Canonical slug `leonessa-cup` with dual-read alias `leonessa-cup-2026` (ADR-043). Existing UserRole rows remain global. | Merge/backfill scoped competitionId only after product confirms a single row. |
+| ORGANIZER vs ADMIN call sites | IN PROGRESS | Inventoried routes mapped to named capabilities. Default ORGANIZER seed excludes Sandbox manage and Economy mutation (ADR-038). Scoring is ADMIN default / ORGANIZER optional grant. | Optional ORGANIZER grants via assignment overrides when operations need them. |
 | Public technical surfaces | IN PROGRESS | `/cup/dev` and `src/app/sentry-example-page` are routable; `/api/dev/*` exists (most gated by sandbox+ADMIN\|ORGANIZER). Production gating is Plan 08. |
 | Build runtime warning | IN PROGRESS | Build succeeds but Edge instrumentation import traces include Node `crypto` from FCM and reward catalog modules. |
 | Scheduler reliability | IN PROGRESS | instrumentation uses process-local `setInterval`, unsuitable as sole production scheduler on serverless/multi-instance deployments. |
@@ -92,15 +92,17 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 
 ## Verification baseline
 
-Executed on 2026-09-08 after documentation changes:
+Executed on 2026-09-15 after Foundation (Plan 01):
 
-- `npm run test`: 29 files passed, 1 skipped; 166 tests passed, 1 skipped.
+- `npm run test`: 37 files passed, 1 skipped; 191 tests passed, 1 skipped (pre-existing Sandbox snapshot skip). New coverage includes permission matrix, ORGANIZER exclusions, context fallback, nav filter, CSRF origin, Postgres authorization/integration (seed idempotency, revoked/wrong-scope, parallel switch).
 - `npm run typecheck`: passed.
 - `npm run prisma:validate`: passed with the documented Prisma configuration deprecation warning.
-- `npm run build`: passed with the two documented Edge Runtime warnings.
-- `npm run lint`: failed on the pre-existing `react-hooks/set-state-in-effect` error in `src/features/rewards/components/reward-events-provider.tsx`; four additional warnings remain in seed/Fanta files.
+- `npm run prisma:generate`: passed.
+- `npx prisma migrate deploy`: applied `20260915100000_add_authorization_foundation`.
+- `npm run build`: passed (Edge Runtime warnings unchanged).
+- `npm run lint`: failed on the pre-existing `react-hooks/set-state-in-effect` error in `src/features/rewards/components/reward-events-provider.tsx`; no new lint errors in Foundation files.
 
-No application code was changed to hide or repair these findings in the architecture-only phase. Lint and warning cleanup remain release gates.
+Historical 2026-09-08 documentation-only baseline (superseded by the 2026-09-15 Foundation run above): 29 files / 166 tests passed; typecheck and Prisma validate passed; lint failed on `reward-events-provider.tsx` (still a Plan 08 release gate).
 
 ## Critical review notes (2026-09-10)
 
@@ -114,6 +116,19 @@ Verified against the working tree; no application code was changed.
 - README still claims the repo is “infrastructure only”; canonical product truth is this `ProjectPlan/` set, not README.
 - User ranking already uses XP (`getLevelForXP`); SponsorLeague scoring rule in code is `LP_EARNED_DURING_LEAGUE`.
 - Lint failure in `reward-events-provider.tsx` remains a release gate, not a Foundation blocker.
+
+## Foundation (Plan 01) — 2026-09-15
+
+Implemented:
+
+- Additive authorization schema: Permission, RolePermission, UserRolePermission, ActiveContextPreference, UserRole scope FKs. Migration `20260915100000_add_authorization_foundation`. CHECK constraints intentionally not applied yet.
+- Idempotent permission seed from PERMISSIONS.md §4 / ADR-038 (ORGANIZER excluded from economy mutation, sandbox manage, role/permission catalog, system settings). SCHOOL_REP does not receive `team.application.review`.
+- Server principal resolver, `can`, `requireCapability`, `requireScopedCapability`. JWT remains a hint.
+- Context API `GET /api/account/contexts`, `POST /api/account/context` (assignment id + same-origin CSRF). Fallback: preference → primary → USER.
+- AccountMenu Visualizza come; one task bar per workspace; duplicate Account menu item removed; ADMIN label is Amministratore.
+- Inventoried `requireRole`/`requireAnyRole` call sites migrated to named capabilities. Wrappers retained.
+
+Deferred: Player/Staff/Representative/Sponsor pages (nav placeholders 404), CHECK/partial-unique enforcement, SPONSOR enum, Control Center shell (Plan 06), EconomyOperation (01B), Fanta snapshots (01C).
 
 ## Evidence index
 

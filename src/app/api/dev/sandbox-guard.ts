@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { requireAnyRole } from "@/features/auth/server/guards";
+import { CAPABILITY } from "@/features/auth/lib/route-capabilities";
+import { requireCapability } from "@/features/auth/server/guards";
 import { isSandboxMode } from "@/lib/sandbox";
 
 export async function guardAdminSandbox() {
@@ -12,7 +13,7 @@ export async function guardAdminSandbox() {
   }
 
   try {
-    await requireAnyRole(["ADMIN", "ORGANIZER"]);
+    await requireCapability(CAPABILITY.fantaSandbox);
     return null;
   } catch {
     return NextResponse.json({ message: "Permessi insufficienti." }, { status: 403 });

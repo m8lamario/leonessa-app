@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { requireAnyRole } from "@/features/auth/server/guards";
+import { CAPABILITY } from "@/features/auth/lib/route-capabilities";
+import { requireCapability } from "@/features/auth/server/guards";
 import { dispatchDueMatchStartNotifications } from "@/features/notifications/server";
 import { AppError } from "@/utils/errors";
 
@@ -19,7 +20,7 @@ function errorResponse(error: unknown) {
 /** Manual/operator trigger for kickoff push dispatch (also runs on the server interval). */
 export async function POST() {
   try {
-    await requireAnyRole(["ADMIN", "ORGANIZER"]);
+    await requireCapability(CAPABILITY.communicationGlobal);
     return NextResponse.json({ result: await dispatchDueMatchStartNotifications() });
   } catch (error) {
     return errorResponse(error);

@@ -61,6 +61,19 @@ async function main() {
     },
   });
 
+  await prisma.competition.upsert({
+    where: { slug: "leonessa-cup" },
+    update: { deletedAt: null },
+    create: {
+      name: "Leonessa Cup",
+      slug: "leonessa-cup",
+      season: "2026",
+      status: "UPCOMING",
+      startDate: new Date("2026-09-01T00:00:00.000Z"),
+      endDate: new Date("2027-06-30T00:00:00.000Z"),
+    },
+  });
+
   const schoolRecords = await prisma.school.findMany({ orderBy: { shortName: "asc" } });
   const teams = await Promise.all(
     schoolRecords.map((school) =>

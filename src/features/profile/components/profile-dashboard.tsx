@@ -28,7 +28,7 @@ const roleLabels: Record<string, string> = {
   SCHOOL_REP: "Rappresentante",
   SPONSOR: "Sponsor",
   ORGANIZER: "Organizzatore",
-  ADMIN: "Organizzatore",
+  ADMIN: "Amministratore",
 };
 
 function initials(name: string) {

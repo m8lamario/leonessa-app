@@ -63,6 +63,8 @@ model User {
   followers              UserFollow[]                @relation("UserFollowedBy")
   createdSponsorLeagues  SponsorLeague[]             @relation("SponsorLeagueCreator")
   sponsorLeagueMembers   SponsorLeagueMember[]
+  activeContextPreference ActiveContextPreference?
+  userRolePermissionGrants UserRolePermission[]      @relation("UserRolePermissionAssigner")
 
   @@index([schoolId])
   @@index([deletedAt])
@@ -368,18 +370,87 @@ model VerificationToken {
 }
 
 model UserRole {
-  id           String       @id @default(uuid())
-  userId       String
-  role         UserRoleType
-  isPrimary    Boolean      @default(false)
-  assignedById String?
-  assignedAt   DateTime     @default(now())
-  revokedAt    DateTime?
-  assignedBy   User?        @relation("UserRoleAssigner", fields: [assignedById], references: [id])
-  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id             String                  @id @default(uuid())
+  userId         String
+  role           UserRoleType
+  isPrimary      Boolean                 @default(false)
+  assignedById   String?
+  assignedAt     DateTime                @default(now())
+  revokedAt      DateTime?
+  competitionId  String?
+  schoolId       String?
+  teamMemberId   String?
+  partnerId      String?
+  assignedBy     User?                   @relation("UserRoleAssigner", fields: [assignedById], references: [id])
+  user           User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  competition    Competition?            @relation(fields: [competitionId], references: [id], onDelete: SetNull)
+  school         School?                 @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  teamMember     TeamMember?             @relation(fields: [teamMemberId], references: [id], onDelete: SetNull)
+  partner        Partner?                @relation(fields: [partnerId], references: [id], onDelete: SetNull)
+  capabilityOverrides UserRolePermission[]
+  contextPreferences  ActiveContextPreference[]
 
   @@index([userId, role, revokedAt])
   @@index([assignedById])
+  @@index([competitionId])
+  @@index([schoolId])
+  @@index([teamMemberId])
+  @@index([partnerId])
+}
+
+model Permission {
+  id          String                 @id @default(uuid())
+  key         String                 @unique
+  description String
+  risk        PermissionRisk         @default(LOW)
+  active      Boolean                @default(true)
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+  rolePermissions     RolePermission[]
+  userRolePermissions UserRolePermission[]
+
+  @@index([active])
+}
+
+model RolePermission {
+  id           String       @id @default(uuid())
+  role         UserRoleType
+  permissionId String
+  createdAt    DateTime     @default(now())
+  permission   Permission   @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([role, permissionId])
+  @@index([permissionId])
+}
+
+model UserRolePermission {
+  id           String            @id @default(uuid())
+  userRoleId   String
+  permissionId String
+  effect       PermissionEffect
+  assignedById String?
+  assignedAt   DateTime          @default(now())
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  userRole     UserRole          @relation(fields: [userRoleId], references: [id], onDelete: Cascade)
+  permission   Permission        @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  assignedBy   User?             @relation("UserRolePermissionAssigner", fields: [assignedById], references: [id], onDelete: SetNull)
+
+  @@unique([userRoleId, permissionId])
+  @@index([permissionId])
+  @@index([assignedById])
+}
+
+model ActiveContextPreference {
+  id         String   @id @default(uuid())
+  userId     String   @unique
+  userRoleId String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userRole   UserRole @relation(fields: [userRoleId], references: [id], onDelete: Restrict)
+
+  @@index([userRoleId])
 }
 
 model School {
@@ -399,6 +470,7 @@ model School {
   supportBalance    SchoolSupportBalance?
   teams             Team[]
   users             User[]
+  userRoles         UserRole[]
 
   @@index([deletedAt])
 }
@@ -425,6 +497,7 @@ model Competition {
   schoolRankings    SchoolRanking[]
   shifts            Shift[]
   teams             Team[]
+  userRoles         UserRole[]
 
   @@index([status, startDate])
   @@index([season])
@@ -476,6 +549,7 @@ model TeamMember {
   substitutionsIn   FantasySubstitution[]       @relation("FantasySubstitutionIn")
   team              Team                        @relation(fields: [teamId], references: [id], onDelete: Cascade)
   user              User                        @relation(fields: [userId], references: [id])
+  userRoles         UserRole[]
 
   @@unique([teamId, userId])
   @@unique([teamId, jerseyNumber])
@@ -1075,6 +1149,7 @@ model Partner {
   updatedAt   DateTime        @updatedAt
   deletedAt   DateTime?
   leagues     SponsorLeague[]
+  userRoles   UserRole[]
 
   @@index([active, deletedAt])
   @@index([deletedAt])
@@ -1322,4 +1397,19 @@ enum AuditAction {
   ECONOMY_CONFIG_UPDATE
   ECONOMY_LEVEL_UPDATE
   ECONOMY_ADMIN_ADJUSTMENT
+  SWITCH_CONTEXT
+  GRANT_PERMISSION
+  REVOKE_PERMISSION
+}
+
+enum PermissionEffect {
+  ALLOW
+  DENY
+}
+
+enum PermissionRisk {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
 }

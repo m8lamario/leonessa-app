@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 
-import { requireAnyRole } from "@/features/auth/server/guards";
+import { CAPABILITY } from "@/features/auth/lib/route-capabilities";
+import { requireCapability } from "@/features/auth/server/guards";
 import { getFantasyScoringStatus, syncFantasyScoring } from "@/features/fanta/server";
 import { AppError } from "@/utils/errors";
 
 export const dynamic = "force-dynamic";
 
 async function requireScoringOperator() {
-  await requireAnyRole(["ADMIN", "ORGANIZER"]);
+  await requireCapability(CAPABILITY.fantaScoring);
 }
 
 function errorResponse(error: unknown) {

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { requireRole } from "@/features/auth/server/guards";
+import { CAPABILITY } from "@/features/auth/lib/route-capabilities";
+import { requireCapability } from "@/features/auth/server/guards";
 import { deleteReward, getRewardById, updateReward } from "@/features/rewards/server";
 import { AppError } from "@/utils/errors";
 
@@ -10,7 +11,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireRole("ADMIN");
+    await requireCapability(CAPABILITY.rewardCatalogManage);
     const { id } = await params;
     const reward = await getRewardById(id);
     if (!reward) {
@@ -31,11 +32,11 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const admin = await requireRole("ADMIN");
+    const principal = await requireCapability(CAPABILITY.rewardCatalogManage);
     const { id } = await params;
     const body = await request.json();
 
-    const updated = await updateReward(admin.id, {
+    const updated = await updateReward(principal.userId, {
       id,
       name: body.name,
       description: body.description,
@@ -66,9 +67,9 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const admin = await requireRole("ADMIN");
+    const principal = await requireCapability(CAPABILITY.rewardCatalogManage);
     const { id } = await params;
-    await deleteReward(admin.id, id);
+    await deleteReward(principal.userId, id);
     return NextResponse.json({ success: true });
   } catch (error) {
     if (error instanceof AppError) {

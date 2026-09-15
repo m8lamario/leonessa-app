@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { requireRole } from "@/features/auth/server/guards";
+import { CAPABILITY } from "@/features/auth/lib/route-capabilities";
+import { requireCapability } from "@/features/auth/server/guards";
 import {
   createMatchEvent,
   deleteMatchEvent,
@@ -10,7 +11,7 @@ import { AppError } from "@/utils/errors";
 
 export const dynamic = "force-dynamic";
 async function guard() {
-  await requireRole("ADMIN");
+  await requireCapability(CAPABILITY.fantaSandbox);
 }
 function error(error: unknown) {
   if (error instanceof AppError)

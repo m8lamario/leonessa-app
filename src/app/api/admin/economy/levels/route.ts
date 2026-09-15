@@ -1,29 +1,28 @@
 import { NextResponse } from "next/server";
-import { requireRole } from "@/features/auth/server/guards";
+import { CAPABILITY } from "@/features/auth/lib/route-capabilities";
+import { requireCapability } from "@/features/auth/server/guards";
 import { getEconomyLevels, upsertEconomyLevel } from "@/features/rewards/server";
-import { AppError } from "@/utils/errors";
+import { createRequestId, jsonError } from "@/utils/http";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const requestId = createRequestId(request);
   try {
-    await requireRole("ADMIN");
+    await requireCapability(CAPABILITY.economyLevel);
     const levels = await getEconomyLevels();
-    return NextResponse.json({ levels });
+    return NextResponse.json({ levels, requestId });
   } catch (error) {
-    if (error instanceof AppError) {
-      return NextResponse.json({ message: error.message }, { status: error.status });
-    }
-    const message = error instanceof Error ? error.message : "Errore interno del server";
-    return NextResponse.json({ message }, { status: 500 });
+    return jsonError(error, requestId);
   }
 }
 
 export async function POST(request: Request) {
+  const requestId = createRequestId(request);
   try {
-    const admin = await requireRole("ADMIN");
+    const principal = await requireCapability(CAPABILITY.economyLevel);
     const body = await request.json();
-    const level = await upsertEconomyLevel(admin.id, {
+    const level = await upsertEconomyLevel(principal.userId, {
       id: body.id,
       level: Number(body.level),
       xpRequired: Number(body.xpRequired),
@@ -32,12 +31,8 @@ export async function POST(request: Request) {
       active: body.active ?? true,
       sortOrder: body.sortOrder !== undefined ? Number(body.sortOrder) : undefined,
     });
-    return NextResponse.json({ level });
+    return NextResponse.json({ level, requestId });
   } catch (error) {
-    if (error instanceof AppError) {
-      return NextResponse.json({ message: error.message }, { status: error.status });
-    }
-    const message = error instanceof Error ? error.message : "Errore salvataggio livello";
-    return NextResponse.json({ message }, { status: 400 });
+    return jsonError(error, requestId);
   }
 }
