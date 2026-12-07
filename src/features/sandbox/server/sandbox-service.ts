@@ -4,11 +4,20 @@ import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
-import { grantAchievement, recordActivity } from "@/features/fanta/server/social-service";
+import { assertSandboxEnabled } from "@/lib/sandbox";
+import { grantAchievement } from "@/features/fanta/server/social-service";
 import { processMatch } from "@/features/fanta/server/scoring-sync";
 import { ACHIEVEMENTS } from "@/features/fanta/achievements";
-
-const LEONESSA_SLUG = "leonessa-cup-sandbox";
+import { AppError } from "@/utils/errors";
+import {
+  SANDBOX_SLUG,
+  assertSandboxUser,
+  recordSandboxActivity,
+  requireSandboxCompetition,
+  sandboxActivityTitleWhere,
+  sandboxNewsWhere,
+  sandboxUserEmailWhere,
+} from "./sandbox-scope";
 
 export function seededRandom(seed: number) {
   let t = seed;
@@ -19,16 +28,14 @@ export function seededRandom(seed: number) {
 }
 
 export async function simulateMatchday() {
-  const competition = await prisma.competition.findUnique({ where: { slug: LEONESSA_SLUG } });
-  if (!competition) {
-    throw new Error("Sandbox competition not found. Run `npm run sandbox:seed` first.");
-  }
+  assertSandboxEnabled();
+  const competition = await requireSandboxCompetition();
 
   const teams = await prisma.team.findMany({
     where: { competitionId: competition.id, deletedAt: null },
   });
   if (teams.length < 2) {
-    throw new Error("Not enough sandbox teams.");
+    throw new AppError("BAD_REQUEST", "Not enough sandbox teams.", 400);
   }
 
   const random = seededRandom(Date.now() % 99991);
@@ -82,7 +89,7 @@ export async function simulateMatchday() {
 
   await scoreSandboxMatches(createdMatchIds);
 
-  await recordActivity({
+  await recordSandboxActivity({
     type: "big_points",
     title: `Giornata simulata completata: ${rounds} partite, ${goals} gol, ${yellows} ammonizioni`,
   });
@@ -101,9 +108,12 @@ async function scoreSandboxMatches(matchIds: string[]) {
     if (!match || match.status !== "FINISHED") continue;
 
     try {
-      await prisma.$transaction((transaction) => processMatch(transaction, match), {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-      });
+      await prisma.$transaction(
+        (transaction) => processMatch(transaction, match, { dataset: "sandbox" }),
+        {
+          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        },
+      );
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
         continue;
@@ -114,9 +124,15 @@ async function scoreSandboxMatches(matchIds: string[]) {
 }
 
 export async function simulateMarket() {
+  assertSandboxEnabled();
   const random = seededRandom(Date.now() % 88883);
   const players = await prisma.teamMember.findMany({
-    where: { role: "PLAYER", leftAt: null },
+    where: {
+      role: "PLAYER",
+      leftAt: null,
+      team: { competition: { slug: SANDBOX_SLUG } },
+      fantasyValue: { gt: 5, lt: 150 },
+    },
     take: 40,
     select: { id: true, fantasyValue: true },
   });
@@ -138,7 +154,7 @@ export async function simulateMarket() {
     updated += 1;
   }
 
-  await recordActivity({
+  await recordSandboxActivity({
     type: "player_bought",
     title: `Mercato simulato: ${updated} giocatori hanno cambiato valore`,
   });
@@ -148,14 +164,19 @@ export async function simulateMarket() {
 }
 
 export async function simulateNotification(userId?: string) {
+  assertSandboxEnabled();
   const types = ["SYSTEM", "COMPETITION", "MATCH", "STAFF", "GAMIFICATION"] as const;
   const type = types[Math.floor(Math.random() * types.length)] as
     "SYSTEM" | "COMPETITION" | "MATCH" | "STAFF" | "GAMIFICATION";
 
+  if (userId) {
+    await assertSandboxUser(userId);
+  }
+
   const recipients = userId
     ? [{ id: userId }]
     : await prisma.user.findMany({
-        where: { email: { startsWith: "sandbox-" } },
+        where: sandboxUserEmailWhere(),
         select: { id: true },
       });
 
@@ -178,25 +199,30 @@ export async function simulateNotification(userId?: string) {
 }
 
 export async function simulateAchievement(userId?: string) {
+  assertSandboxEnabled();
   const code = Object.values(ACHIEVEMENTS)[
     Math.floor(Math.random() * Object.values(ACHIEVEMENTS).length)
   ].code as keyof typeof ACHIEVEMENTS;
+
+  if (userId) {
+    await assertSandboxUser(userId);
+  }
 
   const recipientId =
     userId ??
     (
       await prisma.user.findFirst({
-        where: { email: { startsWith: "sandbox-" } },
+        where: sandboxUserEmailWhere(),
         select: { id: true },
       })
     )?.id;
 
   if (!recipientId) {
-    throw new Error("No sandbox user to grant achievement to.");
+    throw new AppError("NOT_FOUND", "No sandbox user to grant achievement to.", 404);
   }
 
   await grantAchievement(recipientId, ACHIEVEMENTS[code].code);
-  await recordActivity({
+  await recordSandboxActivity({
     type: "achievement",
     title: `Achievement sbloccato: ${ACHIEVEMENTS[code].title}`,
   });
@@ -206,10 +232,8 @@ export async function simulateAchievement(userId?: string) {
 }
 
 export async function simulateEvent() {
-  const competition = await prisma.competition.findUnique({ where: { slug: LEONESSA_SLUG } });
-  if (!competition) {
-    throw new Error("Sandbox competition not found.");
-  }
+  assertSandboxEnabled();
+  const competition = await requireSandboxCompetition();
 
   await prisma.newsArticle.create({
     data: {
@@ -236,8 +260,9 @@ export async function simulateEvent() {
 }
 
 export async function resetSandbox() {
+  assertSandboxEnabled();
   const sandboxUsers = await prisma.user.findMany({
-    where: { email: { startsWith: "sandbox-" } },
+    where: sandboxUserEmailWhere(),
     select: { id: true },
   });
   const userIds = sandboxUsers.map((user) => user.id);
@@ -247,12 +272,13 @@ export async function resetSandbox() {
   });
   const fantasyTeamIds = fantasyTeams.map((team) => team.id);
   const players = await prisma.teamMember.findMany({
-    where: { team: { competition: { slug: LEONESSA_SLUG } } },
-    select: { id: true },
+    where: { team: { competition: { slug: SANDBOX_SLUG } } },
+    select: { id: true, userId: true },
   });
   const playerIds = players.map((player) => player.id);
+  const playerUserIds = new Set(players.map((player) => player.userId));
   const matches = await prisma.match.findMany({
-    where: { competition: { slug: LEONESSA_SLUG } },
+    where: { competition: { slug: SANDBOX_SLUG } },
     select: { id: true },
   });
   const matchIds = matches.map((match) => match.id);
@@ -260,16 +286,30 @@ export async function resetSandbox() {
     where: {
       OR: [{ referrerId: { in: userIds } }, { referredUserId: { in: userIds } }],
     },
-    select: { id: true },
+    select: { id: true, referrerId: true, referredUserId: true },
   });
-  const referralIds = referrals.map((referral) => referral.id);
+  const sandboxUserIdSet = new Set(userIds);
+  const sandboxOnlyReferrals = referrals.filter(
+    (referral) =>
+      sandboxUserIdSet.has(referral.referrerId) && sandboxUserIdSet.has(referral.referredUserId),
+  );
+  const mixedReferrals = referrals.filter(
+    (referral) =>
+      !sandboxUserIdSet.has(referral.referrerId) || !sandboxUserIdSet.has(referral.referredUserId),
+  );
+  const mixedReferralUserIds = new Set<string>();
+  for (const referral of mixedReferrals) {
+    if (sandboxUserIdSet.has(referral.referrerId)) mixedReferralUserIds.add(referral.referrerId);
+    if (sandboxUserIdSet.has(referral.referredUserId)) {
+      mixedReferralUserIds.add(referral.referredUserId);
+    }
+  }
+  const sandboxOnlyReferralIds = sandboxOnlyReferrals.map((referral) => referral.id);
 
   await prisma.pointTransaction.deleteMany({
-    where: {
-      OR: [{ userId: { in: userIds } }, { sourceType: "REFERRAL", sourceId: { in: referralIds } }],
-    },
+    where: { userId: { in: userIds } },
   });
-  await prisma.referral.deleteMany({ where: { id: { in: referralIds } } });
+  await prisma.referral.deleteMany({ where: { id: { in: sandboxOnlyReferralIds } } });
   await prisma.notification.deleteMany({ where: { userId: { in: userIds } } });
   await prisma.fantasyAchievement.deleteMany({ where: { userId: { in: userIds } } });
   await prisma.fantasyScore.deleteMany({ where: { fantasyTeamId: { in: fantasyTeamIds } } });
@@ -282,11 +322,15 @@ export async function resetSandbox() {
   await prisma.fantasyProcessedMatch.deleteMany({ where: { matchId: { in: matchIds } } });
   await prisma.matchEvent.deleteMany({ where: { matchId: { in: matchIds } } });
   await prisma.match.deleteMany({ where: { id: { in: matchIds } } });
-  await prisma.fantasyActivity.deleteMany({ where: { title: { contains: "Sandbox" } } });
-  await prisma.newsArticle.deleteMany({ where: { slug: { startsWith: "sandbox-" } } });
-  await prisma.event.deleteMany({ where: { competition: { slug: LEONESSA_SLUG } } });
+  await prisma.fantasyActivity.deleteMany({ where: sandboxActivityTitleWhere() });
+  await prisma.newsArticle.deleteMany({ where: sandboxNewsWhere() });
+  await prisma.event.deleteMany({ where: { competition: { slug: SANDBOX_SLUG } } });
   // Keep sandbox player records and teams: real users may reference them in test scenarios.
-  await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+  // Mixed referrals stay so Restrict on User does not abort the reset.
+  const deletableUserIds = userIds.filter(
+    (id) => !playerUserIds.has(id) && !mixedReferralUserIds.has(id),
+  );
+  await prisma.user.deleteMany({ where: { id: { in: deletableUserIds } } });
 
   logger.info({}, "[SIMULATION] Sandbox reset");
   return { reset: true };

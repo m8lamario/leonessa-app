@@ -3,14 +3,15 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 
 import { syncLeonessaCup } from "@/features/cup/server";
+import {
+  SANDBOX_SLUG,
+  attachSandboxMatchday,
+  sandboxUserEmailWhere,
+} from "@/features/sandbox/server/sandbox-scope";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { resolveEffectiveLineup } from "../lib/lineup-resolver";
-import {
-  computeMatchScoring,
-  getMatchdayRound,
-  type ScorableMatch,
-} from "../lib/scoring-engine";
+import { computeMatchScoring, getMatchdayRound, type ScorableMatch } from "../lib/scoring-engine";
 import { getPlayedPlayerIdsForMatch } from "./participation-provider";
 
 type ScoringMatch = Prisma.MatchGetPayload<{
@@ -33,6 +34,8 @@ function toScorableMatch(match: ScoringMatch): ScorableMatch {
 export type ProcessMatchOptions = {
   /** Override participation. `undefined` uses the default provider. */
   playedPlayerIds?: Set<string> | null;
+  /** Opt-in sandbox dataset. Default keeps production upsert and unscoped team writes. */
+  dataset?: "sandbox";
 };
 
 export async function processMatch(
@@ -42,14 +45,21 @@ export async function processMatch(
 ) {
   const claim = await transaction.fantasyProcessedMatch.create({ data: { matchId: match.id } });
   const round = getMatchdayRound(match.startAt);
-  const matchday = await transaction.fantasyMatchday.upsert({
-    where: { round },
-    create: { round, startedAt: match.startAt, completedAt: match.startAt },
-    update: {
-      startedAt: { set: match.startAt },
-      completedAt: { set: match.startAt },
-    },
-  });
+  const sandboxDataset = options?.dataset === "sandbox";
+  let matchdayId: string;
+  if (sandboxDataset) {
+    matchdayId = await attachSandboxMatchday(transaction, round);
+  } else {
+    const matchday = await transaction.fantasyMatchday.upsert({
+      where: { round },
+      create: { round, startedAt: match.startAt, completedAt: match.startAt },
+      update: {
+        startedAt: { set: match.startAt },
+        completedAt: { set: match.startAt },
+      },
+    });
+    matchdayId = matchday.id;
+  }
   const teamIds = [match.homeTeamId, match.awayTeamId];
   const players = await transaction.teamMember.findMany({
     where: { teamId: { in: teamIds }, role: "PLAYER", leftAt: null },
@@ -57,7 +67,10 @@ export async function processMatch(
   });
   const matchPlayerIds = new Set(players.map((player) => player.id));
   const fantasyTeams = await transaction.fantasyTeam.findMany({
-    where: { players: { some: { playerId: { in: [...matchPlayerIds] } } } },
+    where: {
+      players: { some: { playerId: { in: [...matchPlayerIds] } } },
+      ...(sandboxDataset ? { user: sandboxUserEmailWhere() } : {}),
+    },
     include: {
       players: {
         select: {
@@ -115,18 +128,32 @@ export async function processMatch(
     })),
   );
 
+  const sandboxStatPlayerIds = sandboxDataset
+    ? new Set(
+        (
+          await transaction.teamMember.findMany({
+            where: {
+              id: { in: players.map((player) => player.id) },
+              team: { competition: { slug: SANDBOX_SLUG } },
+            },
+            select: { id: true },
+          })
+        ).map((player) => player.id),
+      )
+    : null;
+
   let pointsAssigned = 0;
   for (const teamScore of scored.teamPoints) {
     await transaction.fantasyScore.upsert({
       where: {
         fantasyTeamId_matchdayId: {
           fantasyTeamId: teamScore.fantasyTeamId,
-          matchdayId: matchday.id,
+          matchdayId,
         },
       },
       create: {
         fantasyTeamId: teamScore.fantasyTeamId,
-        matchdayId: matchday.id,
+        matchdayId,
         points: teamScore.points,
       },
       update: { points: { increment: teamScore.points } },
@@ -141,6 +168,7 @@ export async function processMatch(
   }
 
   for (const playerScore of scored.playerPoints) {
+    if (sandboxStatPlayerIds && !sandboxStatPlayerIds.has(playerScore.playerId)) continue;
     await transaction.fantasyPlayerStat.upsert({
       where: { playerId: playerScore.playerId },
       create: {
@@ -164,8 +192,11 @@ export async function processMatch(
     matchId: claim.matchId,
     events: match.events.length,
     pointsAssigned,
-    matchdayId: matchday.id,
-    substitutions: teamsForScoring.reduce((total, item) => total + item.resolved.substitutions.length, 0),
+    matchdayId,
+    substitutions: teamsForScoring.reduce(
+      (total, item) => total + item.resolved.substitutions.length,
+      0,
+    ),
   };
 }
 

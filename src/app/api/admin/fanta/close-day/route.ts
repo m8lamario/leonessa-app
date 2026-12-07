@@ -6,9 +6,9 @@ import { AppError } from "@/utils/errors";
 export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   try {
-    await requireCapability(CAPABILITY.fantaSandbox);
+    const principal = await requireCapability(CAPABILITY.fantaSandbox);
     const { matchId } = await request.json();
-    return NextResponse.json(await closeSandboxMatchday(matchId));
+    return NextResponse.json(await closeSandboxMatchday(matchId, principal.userId));
   } catch (error) {
     if (error instanceof AppError)
       return NextResponse.json({ message: error.message }, { status: error.status });

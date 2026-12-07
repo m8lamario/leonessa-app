@@ -3,14 +3,26 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { isSandboxMode } from "@/lib/sandbox";
 import { AppError } from "@/utils/errors";
-import { validateRosterPlayers } from "../lib/lineup-validation";
 import {
-  SCORING_RULES,
-  getPlayerMatchBreakdown,
-  type ScorableMatch,
-} from "../lib/scoring-engine";
+  SANDBOX_SLUG,
+  assertSandboxFantasyTeam,
+  assertSandboxMatch,
+  assertSandboxMatchEvent,
+  assertSandboxPlayer,
+  sandboxUserEmailWhere,
+} from "@/features/sandbox/server/sandbox-scope";
+import { validateRosterPlayers } from "../lib/lineup-validation";
+import { SCORING_RULES, getPlayerMatchBreakdown, type ScorableMatch } from "../lib/scoring-engine";
 
-const SANDBOX_SLUG = "leonessa-cup-sandbox";
+/** FantasyMatchday has no competitionId (FA4). Approximate sandbox rows. */
+function sandboxMatchdayWhere() {
+  return {
+    OR: [
+      { scores: { some: { fantasyTeam: { user: sandboxUserEmailWhere() } } } },
+      { AND: [{ startedAt: null }, { completedAt: null }, { valueUpdatedAt: null }] },
+    ],
+  };
+}
 
 export { SCORING_RULES };
 
@@ -23,9 +35,11 @@ export function assertControlCenterEnabled() {
 export async function getControlOverview() {
   assertControlCenterEnabled();
   const competition = await prisma.competition.findUnique({ where: { slug: SANDBOX_SLUG } });
+  const sandboxUser = sandboxUserEmailWhere();
   const [matchdays, matches, players, fantasyTeams, scores, stats, lastProcessed] =
     await Promise.all([
-      prisma.fantasyMatchday.count(),
+      // TODO(FA4): FantasyMatchday is globally unique by round; counts are approximated.
+      prisma.fantasyMatchday.count({ where: sandboxMatchdayWhere() }),
       competition
         ? prisma.match.count({ where: { competitionId: competition.id, deletedAt: null } })
         : Promise.resolve(0),
@@ -34,10 +48,13 @@ export async function getControlOverview() {
             where: { team: { competitionId: competition.id }, role: "PLAYER", leftAt: null },
           })
         : Promise.resolve(0),
-      prisma.fantasyTeam.count(),
-      prisma.fantasyScore.count(),
-      prisma.fantasyPlayerStat.count(),
+      prisma.fantasyTeam.count({ where: { user: sandboxUser } }),
+      prisma.fantasyScore.count({ where: { fantasyTeam: { user: sandboxUser } } }),
+      prisma.fantasyPlayerStat.count({
+        where: { player: { team: { competition: { slug: SANDBOX_SLUG } } } },
+      }),
       prisma.fantasyProcessedMatch.findFirst({
+        where: { match: { competition: { slug: SANDBOX_SLUG } } },
         orderBy: { syncedAt: "desc" },
         select: { syncedAt: true },
       }),
@@ -63,7 +80,9 @@ export async function getControlOverview() {
 
 export async function getMatchdays() {
   assertControlCenterEnabled();
+  // TODO(FA4): FantasyMatchday has no competitionId; list is approximated.
   return prisma.fantasyMatchday.findMany({
+    where: sandboxMatchdayWhere(),
     orderBy: { round: "desc" },
     include: { _count: { select: { scores: true } } },
   });
@@ -105,6 +124,7 @@ export async function getSandboxMatches() {
 
 export async function getMatchEvents(matchId: string) {
   assertControlCenterEnabled();
+  await assertSandboxMatch(matchId);
   const match = await getSandboxMatch(matchId);
   if (!match) throw new AppError("NOT_FOUND", "Partita Sandbox non trovata.", 404);
   return match.events;
@@ -135,6 +155,8 @@ export async function createMatchEvent(input: {
   minute: number;
 }) {
   assertControlCenterEnabled();
+  await assertSandboxMatch(input.matchId);
+  await assertSandboxPlayer(input.playerId);
   const match = await getSandboxMatch(input.matchId);
   if (!match) throw new AppError("NOT_FOUND", "Partita Sandbox non trovata.", 404);
   if (!Number.isInteger(input.minute) || input.minute < 0 || input.minute > 120) {
@@ -168,6 +190,8 @@ export async function updateMatchEvent(
   },
 ) {
   assertControlCenterEnabled();
+  await assertSandboxMatchEvent(eventId);
+  await assertSandboxPlayer(input.playerId);
   const event = await prisma.matchEvent.findFirst({
     where: { id: eventId, match: { competition: { slug: SANDBOX_SLUG } } },
     include: { match: true },
@@ -196,16 +220,13 @@ export async function updateMatchEvent(
 
 export async function deleteMatchEvent(eventId: string) {
   assertControlCenterEnabled();
-  const event = await prisma.matchEvent.findFirst({
-    where: { id: eventId, match: { competition: { slug: SANDBOX_SLUG } } },
-    select: { id: true },
-  });
-  if (!event) throw new AppError("NOT_FOUND", "Evento Sandbox non trovato.", 404);
+  await assertSandboxMatchEvent(eventId);
   return prisma.matchEvent.delete({ where: { id: eventId } });
 }
 
 export async function getScoringInspector(matchId: string) {
   assertControlCenterEnabled();
+  await assertSandboxMatch(matchId);
   const match = await getSandboxMatch(matchId);
   if (!match) throw new AppError("NOT_FOUND", "Partita Sandbox non trovata.", 404);
   const players = await prisma.teamMember.findMany({
@@ -225,7 +246,7 @@ export async function getScoringInspector(matchId: string) {
     },
   });
   const substitutions = await prisma.fantasySubstitution.findMany({
-    where: { matchId },
+    where: { matchId, fantasyTeam: { user: sandboxUserEmailWhere() } },
     orderBy: [{ fantasyTeamId: "asc" }, { sequence: "asc" }],
     include: {
       fantasyTeam: { select: { id: true, name: true } },
@@ -313,6 +334,7 @@ export async function getScoringInspector(matchId: string) {
 
 export async function getPlayerInspector(playerId: string) {
   assertControlCenterEnabled();
+  await assertSandboxPlayer(playerId);
   const player = await prisma.teamMember.findFirst({
     where: { id: playerId, team: { competition: { slug: SANDBOX_SLUG } } },
     include: {
@@ -329,6 +351,7 @@ export async function getPlayerInspector(playerId: string) {
 
 export async function getTeamInspector(teamId: string) {
   assertControlCenterEnabled();
+  await assertSandboxFantasyTeam(teamId);
   const team = await prisma.fantasyTeam.findUnique({
     where: { id: teamId },
     include: {
@@ -370,7 +393,10 @@ export async function getTeamInspector(teamId: string) {
 
 export async function getAnomalies() {
   const anomalies: Array<{ area: string; message: string; recordId?: string }> = [];
-  const teams = await prisma.fantasyTeam.findMany({ include: { players: true } });
+  const teams = await prisma.fantasyTeam.findMany({
+    where: { user: sandboxUserEmailWhere() },
+    include: { players: true },
+  });
   for (const team of teams) {
     const roster = validateRosterPlayers(team.players, { requireCaptain: true });
     if (!roster.valid) {
@@ -383,9 +409,16 @@ export async function getAnomalies() {
     if (team.budgetLp < 0)
       anomalies.push({ area: "teams", message: `${team.name}: LP negativi`, recordId: team.id });
   }
-  const selections = await prisma.fantasyTeamPlayer.findMany({ select: { playerId: true } });
+  const selections = await prisma.fantasyTeamPlayer.findMany({
+    where: { fantasyTeam: { user: sandboxUserEmailWhere() } },
+    select: { playerId: true },
+  });
   const missingStats = await prisma.teamMember.count({
-    where: { id: { in: selections.map((selection) => selection.playerId) }, fantasyStat: null },
+    where: {
+      id: { in: selections.map((selection) => selection.playerId) },
+      fantasyStat: null,
+      team: { competition: { slug: SANDBOX_SLUG } },
+    },
   });
   if (missingStats > 0)
     anomalies.push({

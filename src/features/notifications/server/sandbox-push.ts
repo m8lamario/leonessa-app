@@ -3,8 +3,12 @@ import "server-only";
 import { isSandboxMode } from "@/lib/sandbox";
 import { prisma } from "@/lib/prisma";
 import { AppError } from "@/utils/errors";
+import {
+  SANDBOX_SLUG,
+  assertSandboxMatch,
+  sandboxUserEmailWhere,
+} from "@/features/sandbox/server/sandbox-scope";
 
-import { listFollowersForMatch } from "./follow-service";
 import { notifyMatchStarted } from "./notification-service";
 
 /**
@@ -14,10 +18,16 @@ export async function simulateMatchStartedPush(userId: string, matchId?: string)
   if (!isSandboxMode()) {
     throw new AppError("FORBIDDEN", "Simulazione disponibile solo in Sandbox.", 403);
   }
+  // Operator id is accepted for the route/test signature and never added as a recipient.
+  void userId;
+
+  if (matchId) {
+    await assertSandboxMatch(matchId);
+  }
 
   const match = matchId
     ? await prisma.match.findFirst({
-        where: { id: matchId, deletedAt: null },
+        where: { id: matchId, deletedAt: null, competition: { slug: SANDBOX_SLUG } },
         select: {
           id: true,
           startAt: true,
@@ -28,8 +38,9 @@ export async function simulateMatchStartedPush(userId: string, matchId?: string)
     : await prisma.match.findFirst({
         where: {
           deletedAt: null,
+          competition: { slug: SANDBOX_SLUG },
           OR: [
-            { followedBy: { some: { userId } } },
+            { followedBy: { some: { user: sandboxUserEmailWhere() } } },
             { status: { in: ["SCHEDULED", "LIVE"] } },
           ],
         },
@@ -46,10 +57,24 @@ export async function simulateMatchStartedPush(userId: string, matchId?: string)
     throw new AppError("NOT_FOUND", "Nessuna partita disponibile per la simulazione.", 404);
   }
 
-  const followers = await listFollowersForMatch(match.id);
-  const recipientIds = followers.some((f) => f.userId === userId)
-    ? followers.map((f) => f.userId)
-    : [userId, ...followers.map((f) => f.userId)];
+  const followers = await prisma.followedMatch.findMany({
+    where: { matchId: match.id, user: sandboxUserEmailWhere() },
+    select: { userId: true },
+  });
+  const recipientIds = followers.map((follower) => follower.userId);
+
+  if (recipientIds.length === 0) {
+    return {
+      matchId: match.id,
+      homeTeam: match.homeTeam.name,
+      awayTeam: match.awayTeam.name,
+      recipients: 0,
+      sent: 0,
+      failed: 0,
+      skipped: 0,
+      dryRun: 0,
+    };
+  }
 
   const result = await notifyMatchStarted(
     {

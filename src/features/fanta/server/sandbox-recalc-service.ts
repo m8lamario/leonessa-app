@@ -2,6 +2,14 @@ import "server-only";
 
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { AppError } from "@/utils/errors";
+import {
+  SANDBOX_SLUG,
+  assertSandboxMatch,
+  attachSandboxMatchday,
+  requireSandboxCompetition,
+  sandboxUserEmailWhere,
+} from "@/features/sandbox/server/sandbox-scope";
 import {
   SCORING_RULES,
   computeMatchScoring,
@@ -11,8 +19,6 @@ import {
 import { resolveEffectiveLineup } from "../lib/lineup-resolver";
 import { assertControlCenterEnabled } from "./control-center-service";
 import { getPlayedPlayerIdsForMatch } from "./participation-provider";
-
-const SANDBOX_SLUG = "leonessa-cup-sandbox";
 
 type Snapshot = {
   playerPoints: Record<string, number>;
@@ -66,21 +72,18 @@ async function snapshot(
  */
 export async function recalculateSandbox(matchId: string) {
   assertControlCenterEnabled();
+  await assertSandboxMatch(matchId);
   return prisma.$transaction(
     async (tx) => {
-      const competition = await tx.competition.findUnique({
-        where: { slug: SANDBOX_SLUG },
-        select: { id: true },
-      });
-      if (!competition) throw new Error("Sandbox competition non trovata.");
+      const competition = await requireSandboxCompetition(tx);
       const match = await tx.match.findFirst({
         where: { id: matchId, competitionId: competition.id },
         include: { events: true },
       });
-      if (!match) throw new Error("Partita Sandbox non trovata.");
+      if (!match) throw new AppError("NOT_FOUND", "Partita Sandbox non trovata.", 404);
 
       const sandboxTeams = await tx.fantasyTeam.findMany({
-        where: { user: { email: { startsWith: "sandbox-user-" } } },
+        where: { user: sandboxUserEmailWhere() },
         include: {
           players: {
             select: {
@@ -93,20 +96,24 @@ export async function recalculateSandbox(matchId: string) {
           },
         },
       });
-      const playerIds = [
+      const rosterPlayerIds = [
         ...new Set(sandboxTeams.flatMap((team) => team.players.map((player) => player.playerId))),
       ];
       const teamIds = sandboxTeams.map((team) => team.id);
+      const players = await tx.teamMember.findMany({
+        where: {
+          id: { in: rosterPlayerIds },
+          team: { competition: { slug: SANDBOX_SLUG } },
+        },
+        select: { id: true, teamId: true, fantasyRole: true },
+      });
+      const playerIds = players.map((player) => player.id);
       const before = await snapshot(tx, teamIds, playerIds);
 
       const matches = await tx.match.findMany({
         where: { competitionId: competition.id, status: "FINISHED", deletedAt: null },
         include: { events: true },
         orderBy: { startAt: "asc" },
-      });
-      const players = await tx.teamMember.findMany({
-        where: { id: { in: playerIds } },
-        select: { id: true, teamId: true, fantasyRole: true },
       });
       const playerById = new Map(players.map((player) => [player.id, player]));
 
@@ -205,19 +212,8 @@ export async function recalculateSandbox(matchId: string) {
 
         const round = getMatchdayRound(current.startAt);
         if (!matchdayByRound.has(round)) {
-          const matchday = await tx.fantasyMatchday.upsert({
-            where: { round },
-            create: {
-              round,
-              startedAt: current.startAt,
-              completedAt: current.startAt,
-            },
-            update: {
-              startedAt: { set: current.startAt },
-              completedAt: { set: current.startAt },
-            },
-          });
-          matchdayByRound.set(round, matchday.id);
+          const matchdayId = await attachSandboxMatchday(tx, round);
+          matchdayByRound.set(round, matchdayId);
         }
 
         for (const teamScore of scored.teamPoints) {
@@ -268,7 +264,10 @@ export async function recalculateSandbox(matchId: string) {
       }
 
       await tx.fantasySubstitution.deleteMany({
-        where: { match: { competitionId: competition.id } },
+        where: {
+          match: { competitionId: competition.id },
+          fantasyTeam: { user: sandboxUserEmailWhere() },
+        },
       });
       if (plannedSubs.length > 0) {
         await tx.fantasySubstitution.createMany({
@@ -296,16 +295,7 @@ export async function recalculateSandbox(matchId: string) {
 
 export async function resetSandboxMatchScenario(matchId: string) {
   assertControlCenterEnabled();
-  const competition = await prisma.competition.findUnique({
-    where: { slug: SANDBOX_SLUG },
-    select: { id: true },
-  });
-  if (!competition) throw new Error("Sandbox competition non trovata.");
-  const match = await prisma.match.findFirst({
-    where: { id: matchId, competitionId: competition.id },
-    select: { id: true },
-  });
-  if (!match) throw new Error("Partita Sandbox non trovata.");
+  await assertSandboxMatch(matchId);
   await prisma.matchEvent.deleteMany({ where: { matchId } });
   const recalculated = await recalculateSandbox(matchId);
   return { reset: true, matchId, recalculated };
