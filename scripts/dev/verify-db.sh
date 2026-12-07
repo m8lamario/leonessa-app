@@ -217,7 +217,7 @@ fi
 
 echo "==> prisma migrate diff"
 if ! run_filtered npx prisma migrate diff \
-  --from-url "$DATABASE_URL" \
+  --from-schema-datasource prisma/schema.prisma \
   --to-schema-datamodel prisma/schema.prisma \
   --exit-code; then
   echo "prisma migrate diff: schema e migrazioni non coincidono (atteso exit 0)." >&2

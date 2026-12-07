@@ -189,6 +189,9 @@ creato è vuoto.
 usa-e-getta (`leonessa_verify_<timestamp>`). Serve `leonessa-dev-db` già
 acceso e la password in `.secrets/dev-db-password` oppure in
 `DEV_DB_PASSWORD_FILE`. A fine corsa il database viene eliminato.
+`KEEP_VERIFY_DB=1` lo tiene (utile per ispezionarlo o per un `leonessa_test`
+persistente); in quel caso va poi eliminato a mano con
+`docker exec leonessa-dev-db psql -U leonessa -d postgres -c "DROP DATABASE leonessa_test WITH (FORCE)"`.
 
 Per creare `leonessa_test` (sempre usa-e-getta, cancellato alla fine):
 
@@ -208,6 +211,9 @@ decisione di prodotto.
 Tempi misurati sull'N100 il 2026-12-07, Node 22 via nvm, con `time -p`
 (stesso formato POSIX di `/usr/bin/time -p`; il binario GNU `time` non è
 installato). Una misura. Misurato mentre l'app di dev gira.
+`npm run build` è stato misurato dopo aver cancellato `.next`. Nel worktree
+non c'è `.env.local`: il comando ha richiesto variabili d'ambiente fittizie
+(`DATABASE_URL` su `127.0.0.1:5433` e `AUTH_SECRET`).
 
 | Comando             | real (s) | user (s) | sys (s) |
 | ------------------- | -------- | -------- | ------- |
