@@ -147,3 +147,8 @@ Deferred: Player/Staff/Representative/Sponsor pages (nav placeholders 404), CHEC
 ## Update protocol
 
 An agent starting work changes an item to IN PROGRESS and links its execution plan/change. It may mark COMPLETE only after acceptance criteria, tests, migration, authorization, states, mobile/desktop, accessibility, docs, and final UX review pass. A discovered contradiction or destructive dependency becomes BLOCKED with evidence and owner decision needed.
+
+2026-12-07 — Issue #7 note. Server rules for Cursor agents (perimeter,
+prohibitions, GitHub flow) live in `AGENTS.md`. ContextStream files stay
+until issue #8 removes them. Product state is unchanged; tables above
+were not edited.
