@@ -10,7 +10,13 @@ import { Button } from "@/shared/components/ui";
 import styles from "../auth.module.css";
 import { AuthModeSwitch } from "./auth-mode-switch";
 
-export function LoginForm({ callbackUrl = "/dashboard" }: { callbackUrl?: string }) {
+export function LoginForm({
+  callbackUrl = "/dashboard",
+  googleEnabled,
+}: {
+  callbackUrl?: string;
+  googleEnabled: boolean;
+}) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -43,23 +49,27 @@ export function LoginForm({ callbackUrl = "/dashboard" }: { callbackUrl?: string
 
   return (
     <>
-      <Button
-        className={`${styles.fullWidth} ${styles.googleButton}`}
-        disabled={pending}
-        type="button"
-        variant="secondary"
-        onClick={() => signIn("google", { callbackUrl })}
-      >
-        <span className={styles.googleMark} aria-hidden="true">
-          G
-        </span>
-        Continua con Google
-      </Button>
-      <div className={styles.divider} aria-hidden="true">
-        <span />
-        oppure
-        <span />
-      </div>
+      {googleEnabled ? (
+        <>
+          <Button
+            className={`${styles.fullWidth} ${styles.googleButton}`}
+            disabled={pending}
+            type="button"
+            variant="secondary"
+            onClick={() => signIn("google", { callbackUrl })}
+          >
+            <span className={styles.googleMark} aria-hidden="true">
+              G
+            </span>
+            Continua con Google
+          </Button>
+          <div className={styles.divider} aria-hidden="true">
+            <span />
+            oppure
+            <span />
+          </div>
+        </>
+      ) : null}
       <form className={`${styles.form} ${styles.loginForm}`} onSubmit={handleSubmit}>
         <label>
           Email

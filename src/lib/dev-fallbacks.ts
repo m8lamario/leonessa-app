@@ -39,6 +39,22 @@ export function shouldLogDevSecret(nodeEnv: string | undefined): boolean {
   return nodeEnv === "development";
 }
 
+/**
+ * Google sign-in stays visible in production even without keys.
+ * Outside production the button is shown only when both OAuth env vars are set.
+ */
+export function shouldShowGoogleSignIn(input: {
+  nodeEnv: string | undefined;
+  vercelEnv: string | undefined;
+  googleId: string | undefined;
+  googleSecret: string | undefined;
+}): boolean {
+  if (!isDevFallbackContext({ nodeEnv: input.nodeEnv, vercelEnv: input.vercelEnv })) {
+    return true;
+  }
+  return Boolean(input.googleId?.trim() && input.googleSecret?.trim());
+}
+
 export function buildAccountEmailLink(
   kind: AccountEmailKind,
   token: string,

@@ -1,27 +1,26 @@
-import {
-  ChartNoAxesColumn,
-  ClipboardList,
-  Coins,
-  House,
-  LayoutDashboard,
-  MessageSquare,
-  Shield,
-  UserRound,
-  Users,
-  Volleyball,
-  type LucideIcon,
-} from "lucide-react";
 import type { Route } from "next";
 
 import type { ApplicationRole } from "@/types/auth";
 import type { PermissionKey } from "@/features/auth/lib/permission-catalog";
 import { permissionSatisfied } from "@/features/auth/lib/permission-merge";
 
+export type NavIconName =
+  | "house"
+  | "volleyball"
+  | "chart-no-axes-column"
+  | "coins"
+  | "layout-dashboard"
+  | "users"
+  | "user-round"
+  | "clipboard-list"
+  | "message-square"
+  | "shield";
+
 export type TaskNavigationItemConfig = {
   id: string;
   label: string;
   href: Route;
-  icon: LucideIcon;
+  icon: NavIconName;
   activePath?: string;
   matchPrefix?: boolean;
   badge?: number;
@@ -41,14 +40,14 @@ export const consumerNavigationItems: TaskNavigationItemConfig[] = [
     id: "home",
     label: "Home",
     href: "/dashboard",
-    icon: House,
+    icon: "house",
     activePath: "/dashboard",
   },
   {
     id: "fanta",
     label: "Fanta",
     href: "/fanta" as Route,
-    icon: Volleyball,
+    icon: "volleyball",
     activePath: "/fanta",
     matchPrefix: true,
   },
@@ -56,14 +55,14 @@ export const consumerNavigationItems: TaskNavigationItemConfig[] = [
     id: "ranking",
     label: "Ranking",
     href: "/ranking",
-    icon: ChartNoAxesColumn,
+    icon: "chart-no-axes-column",
     activePath: "/ranking",
   },
   {
     id: "altro",
     label: "LP",
     href: "/altro" as Route,
-    icon: Coins,
+    icon: "coins",
     activePath: "/altro",
     matchPrefix: true,
   },
@@ -74,28 +73,28 @@ export const playerWorkspaceNavItems: TaskNavigationItemConfig[] = [
     id: "player-overview",
     label: "Overview",
     href: "/player-workspace" as Route,
-    icon: LayoutDashboard,
+    icon: "layout-dashboard",
     permission: "player.self.read",
   },
   {
     id: "player-team",
     label: "Squadra",
     href: "/player-workspace/team" as Route,
-    icon: Users,
+    icon: "users",
     permission: "player.self.read",
   },
   {
     id: "player-matches",
     label: "Partite",
     href: "/player-workspace/matches" as Route,
-    icon: Volleyball,
+    icon: "volleyball",
     permission: "player.self.read",
   },
   {
     id: "player-profile",
     label: "Profilo",
     href: "/player-workspace" as Route,
-    icon: UserRound,
+    icon: "user-round",
     permission: "player.self.read",
   },
 ];
@@ -105,28 +104,28 @@ export const representativeWorkspaceNavItems: TaskNavigationItemConfig[] = [
     id: "rep-dashboard",
     label: "Dashboard",
     href: "/representative" as Route,
-    icon: LayoutDashboard,
+    icon: "layout-dashboard",
     permission: "school.dashboard.read",
   },
   {
     id: "rep-team",
     label: "Squadra",
     href: "/representative/team" as Route,
-    icon: Users,
+    icon: "users",
     permission: "team.scoped.read",
   },
   {
     id: "rep-applications",
     label: "Candidature",
     href: "/representative/applications" as Route,
-    icon: ClipboardList,
+    icon: "clipboard-list",
     permission: "school.dashboard.read",
   },
   {
     id: "rep-comms",
     label: "Comunicazioni",
     href: "/representative/communications" as Route,
-    icon: MessageSquare,
+    icon: "message-square",
     permission: "school.dashboard.read",
   },
 ];
@@ -136,28 +135,28 @@ export const staffWorkspaceNavItems: TaskNavigationItemConfig[] = [
     id: "staff-today",
     label: "Oggi",
     href: "/staff" as Route,
-    icon: LayoutDashboard,
+    icon: "layout-dashboard",
     permission: "staff.shift.self.read",
   },
   {
     id: "staff-shifts",
     label: "Turni",
     href: "/staff/shifts" as Route,
-    icon: Shield,
+    icon: "shield",
     permission: "staff.shift.self.read",
   },
   {
     id: "staff-checkin",
     label: "Check-in",
     href: "/staff/check-in" as Route,
-    icon: ClipboardList,
+    icon: "clipboard-list",
     permission: "staff.checkin.self",
   },
   {
     id: "staff-comms",
     label: "Comunicazioni",
     href: "/staff/communications" as Route,
-    icon: MessageSquare,
+    icon: "message-square",
     permission: "staff.shift.self.read",
   },
 ];
@@ -167,28 +166,28 @@ export const sponsorWorkspaceNavItems: TaskNavigationItemConfig[] = [
     id: "sponsor-dashboard",
     label: "Dashboard",
     href: "/sponsor" as Route,
-    icon: LayoutDashboard,
+    icon: "layout-dashboard",
     permission: "partner.self.read",
   },
   {
     id: "sponsor-initiatives",
     label: "Attivazioni",
     href: "/sponsor/initiatives" as Route,
-    icon: Coins,
+    icon: "coins",
     permission: "sponsor.initiative.manage",
   },
   {
     id: "sponsor-content",
     label: "Contenuti",
     href: "/sponsor/content" as Route,
-    icon: MessageSquare,
+    icon: "message-square",
     permission: "partner.self.update",
   },
   {
     id: "sponsor-reports",
     label: "Report",
     href: "/sponsor/reports" as Route,
-    icon: ChartNoAxesColumn,
+    icon: "chart-no-axes-column",
     permission: "sponsor.report.aggregate.read",
   },
 ];
@@ -238,11 +237,17 @@ export function isTaskNavItemActive(
 
 export function firstControlCenterHref(granted: ReadonlySet<string>): string | null {
   if (permissionSatisfied(granted, "economy.overview.read")) return "/admin/economy";
-  if (permissionSatisfied(granted, "sponsor.initiative.manage") || permissionSatisfied(granted, "partner.manage")) {
+  if (
+    permissionSatisfied(granted, "sponsor.initiative.manage") ||
+    permissionSatisfied(granted, "partner.manage")
+  ) {
     return "/admin/leghe";
   }
   if (permissionSatisfied(granted, "fanta.sandbox.manage")) return "/admin/fanta";
-  if (permissionSatisfied(granted, "fanta.admin.read") || permissionSatisfied(granted, "competition.manage")) {
+  if (
+    permissionSatisfied(granted, "fanta.admin.read") ||
+    permissionSatisfied(granted, "competition.manage")
+  ) {
     return "/admin";
   }
   return null;
