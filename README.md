@@ -129,6 +129,8 @@ idempotenti. Richiede un `DATABASE_URL` configurato e il database già migrato.
 
 Il server è Ubuntu 24.04 (Intel N100) e ospita anche Immich e Nextcloud.
 Si lavora in `~/dev/leonessa-app` da Cursor via Remote-SSH.
+Gli agenti seguono `AGENTS.md` (perimetro e divieti). Cursor gira anche in CLI
+non interattiva sul server, non solo via Remote-SSH.
 I container di questo progetto si chiamano `leonessa-dev-*`.
 I comandi sotto usano solo `docker-compose.dev.yml` (progetto `leonessa-dev`).
 
