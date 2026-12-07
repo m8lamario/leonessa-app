@@ -125,7 +125,7 @@ async function realPlayerMarketChecksum() {
   return JSON.stringify({ players, histories });
 }
 
-async function snapshotSentinels() {
+async function snapshotSentinels(options?: { includeSandboxMatchPrediction?: boolean }) {
   const matchday = await prisma.fantasyMatchday.findUnique({
     where: { id: fixture.matchdayId! },
     select: { round: true, startedAt: true, completedAt: true, valueUpdatedAt: true },
@@ -147,8 +147,12 @@ async function snapshotSentinels() {
     where: { playerId: fixture.realPlayerId },
     select: { totalPoints: true, matches: true, goals: true },
   });
+  const predictionIds =
+    (options?.includeSandboxMatchPrediction ?? true)
+      ? [fixture.realPredictionId!, fixture.sandboxMatchPredictionId!]
+      : [fixture.realPredictionId!];
   const predictions = await prisma.matchPrediction.findMany({
-    where: { id: { in: [fixture.realPredictionId!, fixture.sandboxMatchPredictionId!] } },
+    where: { id: { in: predictionIds } },
     select: { id: true, status: true, settledAt: true, rewardAmount: true },
     orderBy: { id: "asc" },
   });
@@ -814,9 +818,21 @@ describe.skipIf(!shouldRun)("sandbox dataset isolation (postgres)", () => {
   });
 
   it("resetSandbox keeps mixed referrals, real news/activity sentinels, and production rows", async () => {
-    const before = await snapshotSentinels();
+    const before = await snapshotSentinels({ includeSandboxMatchPrediction: false });
+    expect(
+      await prisma.matchPrediction.findUnique({
+        where: { id: fixture.sandboxMatchPredictionId! },
+      }),
+    ).not.toBeNull();
     await services.resetSandbox();
-    expect(await snapshotSentinels()).toBe(before);
+    expect(await snapshotSentinels({ includeSandboxMatchPrediction: false })).toBe(before);
+    // A prediction on a sandbox match is sandbox data: MatchPrediction cascades
+    // when reset deletes the sandbox match.
+    expect(
+      await prisma.matchPrediction.findUnique({
+        where: { id: fixture.sandboxMatchPredictionId! },
+      }),
+    ).toBeNull();
     const mixed = await prisma.referral.findUnique({ where: { id: fixture.referralId! } });
     expect(mixed).not.toBeNull();
     const sandboxUser = await prisma.user.findUnique({ where: { id: fixture.sandboxUserId! } });
