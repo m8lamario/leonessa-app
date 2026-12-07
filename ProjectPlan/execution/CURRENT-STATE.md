@@ -71,7 +71,7 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 | Scoring | BLOCKED | one pure scoring engine and unit tests exist, but production reads editable current roster and incomplete participation input | immutable lineup/participation/rule snapshots and versioned match facts |
 | Matchdays/lineup | BLOCKED | confirmation stores timestamp but not immutable formation; vacancies/substitutions/close-day exist | snapshot formation valid at kickoff and prove delayed scoring determinism |
 | Ranking/social/profile | IN PROGRESS | total points, social activity, player profiles, dashboard | privacy/performance/reconciliation |
-| Fanta Control Center | BLOCKED | Sandbox management, inspectors, recalculation/reset exist, but some queries are global | enforce Sandbox dataset scope on every read/write; prove no production row can change |
+| Fanta Control Center | IN PROGRESS | Sandbox writes guarded in services (`assertSandbox*` 403/404); overview/matchdays/anomalies/inspectors scoped where cheap; `FantasyMatchday` still globally unique (TODO FA4) | remaining global reads, FA4 recalc snapshot test, prove no production row can change |
 
 ## Known blockers and warnings
 
@@ -82,7 +82,7 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 | Accreditation rules | BLOCKED | Entitlement types, transferability, validity, and reward eligibility are not defined. |
 | Production Fanta corrections | BLOCKED | Reversal/replay product and audit policy is not approved. |
 | Fanta lineup determinism | BLOCKED | Production scoring can use `FantasyTeam.players` after kickoff because `FantasyLineupConfirmation` has no player snapshot. |
-| Sandbox data isolation | BLOCKED | Sandbox market/inspector queries are not consistently competition-scoped and can reach non-Sandbox TeamMember rows. |
+| Sandbox data isolation | IN PROGRESS | Write paths scoped to `sandbox-` + `@leonessacup.test` and competition `leonessa-cup-sandbox`; production `processMatch` default unchanged. Remaining: FA4 snapshot test, some Control Center reads, seed news delete by slug. |
 | Seed/runtime Cup slug drift | IN PROGRESS | Canonical slug `leonessa-cup` with dual-read alias `leonessa-cup-2026` (ADR-043). Existing UserRole rows remain global. | Merge/backfill scoped competitionId only after product confirms a single row. |
 | ORGANIZER vs ADMIN call sites | IN PROGRESS | Inventoried routes mapped to named capabilities. Default ORGANIZER seed excludes Sandbox manage and Economy mutation (ADR-038). Scoring is ADMIN default / ORGANIZER optional grant. | Optional ORGANIZER grants via assignment overrides when operations need them. |
 | Public technical surfaces | IN PROGRESS | `/cup/dev` and `src/app/sentry-example-page` are routable; `/api/dev/*` exists (most gated by sandbox+ADMIN\|ORGANIZER). Production gating is Plan 08. |
@@ -152,3 +152,9 @@ dev, #7 regole in `AGENTS.md`, #8 file ContextStream/MCP rimossi, #9 lint e
 test in CI, #4 migrazioni e seed. Restano aperte #5, #6, #10. Le tabelle
 prodotto sopra non sono state rivedute; corretti solo i riferimenti CI/lint
 superati da #9.
+
+2026-12-07 — Fase 1 #22 (slice A isolamento sandbox): `Sandbox data isolation` e
+`Fanta Control Center` da BLOCKED a IN PROGRESS. Scritture sandbox scoped lato
+servizio; `processMatch` di produzione invariato. Non COMPLETE: restano FA4
+(test snapshot recalc), letture `FantasyMatchday` senza `competitionId`, e il
+delete news dello seed per solo slug.
