@@ -8,18 +8,22 @@
     "cap:open:ios": "cap open ios",
     "cap:sync": "cap sync",
     "dev": "next dev",
+    "dev:down": "bash scripts/dev/down.sh",
+    "dev:reset": "bash scripts/dev/reset.sh",
+    "dev:status": "bash scripts/dev/status.sh",
+    "dev:up": "bash scripts/dev/up.sh",
+    "economy:seed": "node prisma/demo-economy-seed.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
     "prisma:generate": "prisma generate",
     "prisma:seed": "prisma db seed",
     "prisma:validate": "prisma validate",
-    "economy:seed": "node prisma/demo-economy-seed.mjs",
     "sandbox:seed": "node prisma/sandbox-seed.mjs",
     "start": "next start",
-    "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@capacitor/app": "^7.0.0",
@@ -58,6 +62,9 @@
     "prisma": "^6.19.3",
     "typescript": "^5",
     "vitest": "^3.2.4"
+  },
+  "engines": {
+    "node": ">=22 <23"
   },
   "prisma": {
     "seed": "node prisma/seed.mjs"

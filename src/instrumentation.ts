@@ -67,9 +67,7 @@ async function runKickoffDispatch(trigger: "startup" | "interval") {
   kickoffScheduler.running = true;
 
   try {
-    const { dispatchDueMatchStartNotifications } = await import(
-      "@/features/notifications/server"
-    );
+    const { dispatchDueMatchStartNotifications } = await import("@/features/notifications/server");
     const result = await dispatchDueMatchStartNotifications();
     if (result.processed > 0) {
       logger.info({ trigger, result }, "Kickoff notification dispatch trigger completed");
@@ -101,6 +99,8 @@ async function startNodeSchedulers() {
 
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
+    // Validate before schedulers so a remote dev DATABASE_URL stops the process.
+    await import("./env");
     await import("../sentry.server.config");
     await startNodeSchedulers();
   }

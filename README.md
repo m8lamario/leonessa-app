@@ -102,7 +102,9 @@ not import UI code.
 ## Environment and commands
 
 Copy `.env.example` to `.env.local` and fill values before running the
-application. Never commit environment files.
+application. Never commit environment files. On m8laserver, follow
+«Sviluppo su m8laserver»: the dev database is Postgres on `127.0.0.1:5433`,
+and `scripts/dev/up.sh` writes `.env.local` for you.
 
 Email verification and password recovery require `RESEND_API_KEY` and
 `RESEND_FROM_EMAIL` (a verified Resend sender). Native HTTPS deep links additionally
@@ -122,6 +124,64 @@ npm run build
 
 `npm run prisma:seed` inserisce quattro scuole di prova tramite upsert
 idempotenti. Richiede un `DATABASE_URL` configurato e il database già migrato.
+
+## Sviluppo su m8laserver
+
+Il server è Ubuntu 24.04 (Intel N100) e ospita anche Immich e Nextcloud.
+Si lavora in `~/dev/leonessa-app` da Cursor via Remote-SSH.
+I container di questo progetto si chiamano `leonessa-dev-*`.
+I comandi sotto usano solo `docker-compose.dev.yml` (progetto `leonessa-dev`).
+
+Node è la 22, da nvm (`.nvmrc`). Gli script eseguono `nvm use` prima di ogni
+comando. Il Node di sistema è la 18.
+
+In sviluppo l'app non parte se `DATABASE_URL` non ha come host `localhost` o
+`127.0.0.1`. Il database di produzione (Neon) non va configurato su questo server.
+Nel database di sviluppo ci sono solo dati finti.
+
+La password di Postgres sta in `.secrets/dev-db-password` (permessi `600`,
+non versionato). `.env`, `.env.local` e gli altri `.env*` restano ignorati da
+git. `.env.example` è l'unico file di ambiente nel repo e contiene solo valori
+fittizi.
+
+### Porte
+
+In ascolto solo su `127.0.0.1`. Dal portatile si aprono con il port forwarding
+di Remote-SSH (pannello Ports di Cursor), non dalla LAN.
+`next dev` senza `--hostname` ascolta su `0.0.0.0`: sul server passa sempre
+`--hostname 127.0.0.1`.
+
+| Porta | Ruolo                | Comportamento                                                                                                                                                                    |
+| ----- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 3000  | sessione interattiva | Resta libera dopo `scripts/dev/up.sh`. È la porta di default di `npm run dev` quando lo avvii a mano nel terminale di Cursor: `npm run dev -- --hostname 127.0.0.1 --port 3000`. |
+| 3100  | app di sviluppo      | `scripts/dev/up.sh` avvia `next dev` su `http://127.0.0.1:3100` e lo lascia in background. È l'istanza da aprire nel browser. Il log è `.secrets/dev-app.log`.                   |
+| 5433  | Postgres             | Container `leonessa-dev-db`, utente `leonessa`, database `leonessa_dev`, volume nominato `leonessa-dev-pgdata`, limite RAM 1 GB, `restart: unless-stopped`.                      |
+
+Dopo un riavvio del server Postgres torna su da solo (`unless-stopped`).
+L'app sulla 3100 no: riesegui `scripts/dev/up.sh`. La 3000 resta libera finché
+non avvii un `next dev` a mano.
+
+### Comandi
+
+Dalla root del repo, con Docker utilizzabile dall'utente (senza sudo):
+
+```bash
+bash scripts/dev/up.sh       # Postgres + app su 127.0.0.1:3100
+bash scripts/dev/status.sh   # stato di container e porte, senza stampare segreti
+bash scripts/dev/down.sh     # ferma l'app e il container di dev, tiene il volume
+bash scripts/dev/reset.sh    # cancella solo leonessa-dev-pgdata e riparte da vuoto
+```
+
+Gli stessi ingressi sono `npm run dev:up`, `npm run dev:status`, `npm run dev:down`
+e `npm run dev:reset`.
+
+`up` crea la password se manca e aggiorna `.env.local` con una `DATABASE_URL`
+su `127.0.0.1:5433`. Se `.env.local` punta già a un host diverso da `localhost`
+o `127.0.0.1`, lo script si ferma e non modifica il file.
+`reset` elimina solo il volume dichiarato in `docker-compose.dev.yml`.
+
+Le migrazioni Prisma non fanno parte di questi script: il database appena
+creato è vuoto.
 
 ## Delivery
 

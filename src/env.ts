@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+import { assertDevelopmentDatabaseUrl } from "@/lib/dev-database-url";
+
+assertDevelopmentDatabaseUrl(process.env.DATABASE_URL ?? "");
+
 const envSchema = z.object({
   NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
   NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME: z.string().optional(),
