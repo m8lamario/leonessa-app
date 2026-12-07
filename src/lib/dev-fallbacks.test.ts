@@ -7,6 +7,7 @@ import {
   isDevFallbackContext,
   planEmailDelivery,
   shouldLogDevSecret,
+  shouldShowGoogleSignIn,
   shouldUseDevFallback,
 } from "./dev-fallbacks";
 
@@ -66,6 +67,79 @@ describe("shouldUseDevFallback", () => {
     expect(shouldUseDevFallback(testEnv, { credentialPresent: false, forceFlag: undefined })).toBe(
       true,
     );
+  });
+});
+
+describe("shouldShowGoogleSignIn", () => {
+  it("always shows the button in production even without keys", () => {
+    expect(
+      shouldShowGoogleSignIn({
+        nodeEnv: "production",
+        vercelEnv: undefined,
+        googleId: undefined,
+        googleSecret: undefined,
+      }),
+    ).toBe(true);
+  });
+
+  it("always shows the button when VERCEL_ENV is production even without keys", () => {
+    expect(
+      shouldShowGoogleSignIn({
+        nodeEnv: "development",
+        vercelEnv: "production",
+        googleId: undefined,
+        googleSecret: undefined,
+      }),
+    ).toBe(true);
+  });
+
+  it("hides the button in development when keys are missing", () => {
+    expect(
+      shouldShowGoogleSignIn({
+        nodeEnv: "development",
+        vercelEnv: undefined,
+        googleId: undefined,
+        googleSecret: undefined,
+      }),
+    ).toBe(false);
+  });
+
+  it("shows the button in development when both keys are present", () => {
+    expect(
+      shouldShowGoogleSignIn({
+        nodeEnv: "development",
+        vercelEnv: undefined,
+        googleId: "client-id",
+        googleSecret: "client-secret",
+      }),
+    ).toBe(true);
+  });
+
+  it("hides the button when only one key is present", () => {
+    expect(
+      shouldShowGoogleSignIn({
+        nodeEnv: "development",
+        vercelEnv: undefined,
+        googleId: "client-id",
+        googleSecret: undefined,
+      }),
+    ).toBe(false);
+    expect(
+      shouldShowGoogleSignIn({
+        nodeEnv: "development",
+        vercelEnv: undefined,
+        googleId: undefined,
+        googleSecret: "client-secret",
+      }),
+    ).toBe(false);
+    expect(
+      shouldShowGoogleSignIn({
+        nodeEnv: "development",
+        vercelEnv: undefined,
+        googleId: "  ",
+        googleSecret: "client-secret",
+      }),
+    ).toBe(false);
   });
 });
 
