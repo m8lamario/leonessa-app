@@ -1,5 +1,6 @@
 import { Prisma, type MatchStatus as PrismaMatchStatus } from "@prisma/client";
 
+import { env } from "@/env";
 import { settleDuePredictions } from "@/features/predictions/server";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
@@ -350,7 +351,10 @@ export type SyncResult = PersistedSync & {
 
 export async function syncLeonessaCup(): Promise<SyncResult> {
   logger.info("Sync Started");
-  const matches = await matchesService.getMatches({ useFallback: false });
+  const matches = await matchesService.getMatches({
+    useFallback: false,
+    useFixtureFlag: env.ESL_USE_FIXTURE,
+  });
   logger.info({ count: matches.length }, "Matches Retrieved");
   logger.info({ count: matches.length }, "Leonessa Matches Filtered");
 

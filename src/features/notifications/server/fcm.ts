@@ -3,6 +3,7 @@ import "server-only";
 import { createPrivateKey } from "node:crypto";
 
 import { env } from "@/env";
+import { shouldLogDevSecret, shouldUseDevFallback } from "@/lib/dev-fallbacks";
 import { logger } from "@/lib/logger";
 
 function hasFirebaseEnvVars() {
@@ -12,10 +13,7 @@ function hasFirebaseEnvVars() {
 /** PEM from Firebase JSON often arrives with literal \\n or wrapping quotes in .env files. */
 export function normalizeFirebasePrivateKey(raw: string): string {
   let key = raw.trim();
-  if (
-    (key.startsWith('"') && key.endsWith('"')) ||
-    (key.startsWith("'") && key.endsWith("'"))
-  ) {
+  if ((key.startsWith('"') && key.endsWith('"')) || (key.startsWith("'") && key.endsWith("'"))) {
     key = key.slice(1, -1);
   }
   return key.replace(/\\n/g, "\n");
@@ -32,13 +30,33 @@ function canParseFirebasePrivateKey(raw: string | undefined): boolean {
 }
 
 function hasFirebaseCredentials() {
-  return (
-    hasFirebaseEnvVars() &&
-    canParseFirebasePrivateKey(env.FIREBASE_PRIVATE_KEY)
+  return hasFirebaseEnvVars() && canParseFirebasePrivateKey(env.FIREBASE_PRIVATE_KEY);
+}
+
+function shouldDisableFcmInDevelopment() {
+  return shouldUseDevFallback(
+    { nodeEnv: process.env.NODE_ENV, vercelEnv: process.env.VERCEL_ENV },
+    {
+      credentialPresent: hasFirebaseCredentials(),
+      forceFlag: env.FCM_DISABLED,
+    },
   );
 }
 
+let fcmDisabledLogged = false;
+
+/** One log per process when FCM is skipped in local development. */
+export function logFcmDisabledInDevelopmentOnce(): void {
+  if (fcmDisabledLogged) return;
+  if (!shouldLogDevSecret(process.env.NODE_ENV)) return;
+  if (!shouldDisableFcmInDevelopment()) return;
+  fcmDisabledLogged = true;
+  logger.info("FCM disattivato in sviluppo");
+}
+
 export function isPushProviderConfigured() {
+  logFcmDisabledInDevelopmentOnce();
+  if (shouldDisableFcmInDevelopment()) return false;
   return hasFirebaseCredentials();
 }
 
