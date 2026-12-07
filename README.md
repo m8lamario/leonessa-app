@@ -185,7 +185,7 @@ o `127.0.0.1`, lo script si ferma e non modifica il file.
 Le migrazioni Prisma non fanno parte di questi script: il database appena
 creato è vuoto.
 
-`npm run db:verify` applica le migrazioni e i tre seed su un database
+`npm run db:verify` applica le migrazioni e i quattro seed su un database
 usa-e-getta (`leonessa_verify_<timestamp>`). Serve `leonessa-dev-db` già
 acceso e la password in `.secrets/dev-db-password` oppure in
 `DEV_DB_PASSWORD_FILE`. A fine corsa il database viene eliminato.
@@ -200,6 +200,32 @@ VERIFY_DB_NAME=leonessa_test npm run db:verify
 ```
 
 `leonessa_dev` è rifiutato: lo script non lo tocca.
+
+### Account di test
+
+`npm run dev:seed` esegue in sequenza `prisma:seed`, `dev:accounts` e
+`economy:seed`. Gli account sotto servono solo allo sviluppo locale: lo script
+rifiuta `NODE_ENV`/`VERCEL_ENV` di produzione e qualsiasi `DATABASE_URL` che
+non punti a `localhost` o `127.0.0.1` (anche se compare solo in `.env`).
+
+La password è unica per tutti. Non è nel repo: sta in
+`.secrets/dev-accounts-password` (creato allo script se manca) oppure in
+`DEV_ACCOUNTS_PASSWORD`. Non stamparla e non committarla.
+
+`dev-unverified` entra comunque: `authorize()` non legge `emailVerified`, e in
+dashboard compare il banner di verifica.
+
+| Email                          | Ruolo                            | Scope                        | Scopo                                      |
+| ------------------------------ | -------------------------------- | ---------------------------- | ------------------------------------------ |
+| `dev-user@leonessa.test`       | USER                             | —                            | Contesto unico «Utente»                    |
+| `dev-player@leonessa.test`     | PLAYER                           | CASTELLI                     | Giocatore, Fanta e storico LP/XP           |
+| `dev-staff@leonessa.test`      | STAFF                            | Leonessa Cup 2026            | Staff di competition                       |
+| `dev-school-rep@leonessa.test` | SCHOOL_REP                       | CASTELLI                     | Rappresentante di scuola                   |
+| `dev-organizer@leonessa.test`  | ORGANIZER                        | Leonessa Cup 2026            | Organizzatore                              |
+| `dev-admin@leonessa.test`      | ADMIN                            | —                            | Amministratore                             |
+| `dev-multi@leonessa.test`      | PLAYER (primary), STAFF          | COPERNICO; Leonessa Cup 2026 | Menu «Visualizza come» (due contesti)      |
+| `dev-revoked@leonessa.test`    | USER attivo; SCHOOL_REP revocato | —                            | `GET /api/account/contexts` vede solo USER |
+| `dev-unverified@leonessa.test` | USER                             | —                            | Login ok, banner di verifica email         |
 
 Le due migrazioni `add_referral_program` (`20260825095057`, solo
 `DROP DEFAULT` su `PushDevice`; `20260825120000`, crea `ReferralCode`)
