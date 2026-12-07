@@ -47,3 +47,9 @@ next-env.d.ts
 # Sentry Config File
 .env.sentry-build-plugin
 android/app/google-services.json
+.cursor/mcp.json
+.cursor/rules/contextstream.mdc
+.vscode/mcp.json
+.contextstream/
+*.contextstream.bak
+.idea/
