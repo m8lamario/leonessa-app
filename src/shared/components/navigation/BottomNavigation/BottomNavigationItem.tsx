@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { selection as hapticSelection } from "@/shared/lib/haptics";
 
+import { NavIcon } from "../nav-icons";
 import type { BottomNavigationItemConfig } from "./navigation.config";
 import styles from "./BottomNavigation.module.css";
 
@@ -11,8 +12,6 @@ type BottomNavigationItemProps = {
 };
 
 export function BottomNavigationItem({ item, isActive }: BottomNavigationItemProps) {
-  const Icon = item.icon;
-
   return (
     <Link
       aria-current={isActive ? "page" : undefined}
@@ -25,7 +24,7 @@ export function BottomNavigationItem({ item, isActive }: BottomNavigationItemPro
       }}
     >
       <span className={styles.icon}>
-        <Icon aria-hidden="true" size={22} strokeWidth={2} />
+        <NavIcon name={item.icon} />
         {item.badge !== undefined && <span className={styles.badge}>{item.badge}</span>}
       </span>
       <span>{item.label}</span>

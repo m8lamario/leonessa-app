@@ -25,10 +25,42 @@ describe("workspace navigation", () => {
   it("returns exactly one task bar configuration", () => {
     const userBar = resolveTaskBarItems("USER", new Set());
     const adminBar = resolveTaskBarItems("ADMIN", new Set(ROLE_PERMISSION_GRANTS.ADMIN));
-    const playerBar = resolveTaskBarItems("PLAYER", mergeAssignmentPermissions(ROLE_PERMISSION_GRANTS.PLAYER));
+    const playerBar = resolveTaskBarItems(
+      "PLAYER",
+      mergeAssignmentPermissions(ROLE_PERMISSION_GRANTS.PLAYER),
+    );
     expect(userBar).toEqual(consumerNavigationItems);
     expect(adminBar).toBeNull();
     expect(playerBar).toHaveLength(4);
+  });
+
+  it("exposes serializable icon keys instead of Lucide components", () => {
+    const userBar = resolveTaskBarItems("USER", new Set());
+    const playerBar = resolveTaskBarItems(
+      "PLAYER",
+      mergeAssignmentPermissions(ROLE_PERMISSION_GRANTS.PLAYER),
+    );
+    const representativeBar = resolveTaskBarItems(
+      "SCHOOL_REP",
+      mergeAssignmentPermissions(ROLE_PERMISSION_GRANTS.SCHOOL_REP),
+    );
+    const staffBar = resolveTaskBarItems(
+      "STAFF",
+      mergeAssignmentPermissions(ROLE_PERMISSION_GRANTS.STAFF),
+    );
+
+    for (const item of consumerNavigationItems) {
+      expect(typeof item.icon).toBe("string");
+      expect(typeof item.icon).not.toBe("function");
+    }
+
+    for (const items of [userBar, playerBar, representativeBar, staffBar]) {
+      expect(items).not.toBeNull();
+      for (const item of items ?? []) {
+        expect(typeof item.icon).toBe("string");
+        expect(typeof item.icon).not.toBe("function");
+      }
+    }
   });
 
   it("hides consumer nav on Fanta team builder", () => {
