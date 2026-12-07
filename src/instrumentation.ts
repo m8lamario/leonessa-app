@@ -102,6 +102,8 @@ export async function register() {
     // Validate before schedulers so a remote dev DATABASE_URL stops the process.
     await import("./env");
     await import("../sentry.server.config");
+    const { logFcmDisabledInDevelopmentOnce } = await import("@/features/notifications/server/fcm");
+    logFcmDisabledInDevelopmentOnce();
     await startNodeSchedulers();
   }
 
@@ -110,4 +112,7 @@ export async function register() {
   }
 }
 
-export const onRequestError = Sentry.captureRequestError;
+export const onRequestError: typeof Sentry.captureRequestError = (...args) => {
+  if (!Sentry.getClient()) return;
+  Sentry.captureRequestError(...args);
+};

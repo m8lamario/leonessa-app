@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { Resend } from "resend";
 
 import { env } from "@/env";
+import { planEmailDelivery, type AccountEmailKind } from "@/lib/dev-fallbacks";
+import { logger } from "@/lib/logger";
 import { AppError } from "@/utils/errors";
 
 function getResendClient() {
@@ -53,7 +55,35 @@ async function sendEmail(input: {
   body: string;
   actionLabel: string;
   actionUrl: string;
+  kind: AccountEmailKind;
+  token: string;
 }) {
+  const plan = planEmailDelivery({
+    nodeEnv: process.env.NODE_ENV,
+    vercelEnv: process.env.VERCEL_ENV,
+    hasCredentials: Boolean(env.RESEND_API_KEY && env.RESEND_FROM_EMAIL),
+    forceFlag: env.DEV_LOG_EMAILS,
+    kind: input.kind,
+    to: input.to,
+    token: input.token,
+    appUrl: env.NEXT_PUBLIC_APP_URL,
+  });
+
+  if (plan.action === "fallback") {
+    if (plan.logLink) {
+      logger.info(plan.fields, "Email non inviata: fallback di sviluppo");
+    }
+    return;
+  }
+
+  if (plan.action === "unavailable") {
+    throw new AppError(
+      "SERVICE_UNAVAILABLE",
+      "Il servizio email non è configurato. Riprova più tardi.",
+      503,
+    );
+  }
+
   const logo = await readFile(join(process.cwd(), "public", "logo", "logo leonessa bianco.png"));
   const response = await getResendClient().emails.send({
     from: env.RESEND_FROM_EMAIL!,
@@ -94,6 +124,8 @@ export function sendVerificationEmail(email: string, token: string) {
     body: "Verifica il tuo account per completare la registrazione e ottenere 25 LP.",
     actionLabel: "Verifica Account",
     actionUrl: getVerificationUrl(token),
+    kind: "verification",
+    token,
   });
 }
 
@@ -105,5 +137,7 @@ export function sendPasswordResetEmail(email: string, token: string) {
     body: "Hai richiesto di reimpostare la password del tuo account Leonessa Cup.",
     actionLabel: "Reimposta Password",
     actionUrl: getPasswordResetUrl(token),
+    kind: "reset",
+    token,
   });
 }

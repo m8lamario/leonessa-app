@@ -7,7 +7,7 @@ import { DELIVERY_STATUS, MATCH_START_NOTIFICATION_TYPE } from "../constants";
 import { liveDeepLinkForMatch, livePathForMatch } from "../lib/deep-link";
 import { buildMatchStartIdempotencyKeyForDevice } from "../lib/idempotency";
 import { disablePushDeviceById, listEnabledDevicesForUsers } from "./device-service";
-import { isPushProviderConfigured, sendPushToToken } from "./fcm";
+import { isPushProviderConfigured, logFcmDisabledInDevelopmentOnce, sendPushToToken } from "./fcm";
 
 export type MatchStartPayload = {
   matchId: string;
@@ -27,7 +27,12 @@ function buildMatchStartCopy(match: MatchStartPayload) {
   };
 }
 
-async function recordInAppNotification(userId: string, title: string, body: string, linkUrl: string) {
+async function recordInAppNotification(
+  userId: string,
+  title: string,
+  body: string,
+  linkUrl: string,
+) {
   await prisma.notification.create({
     data: {
       userId,
@@ -63,6 +68,7 @@ export async function notifyMatchStarted(
 
   const copy = buildMatchStartCopy(match);
   const devices = await listEnabledDevicesForUsers(uniqueUserIds);
+  logFcmDisabledInDevelopmentOnce();
   const dryRun = options?.dryRun ?? !isPushProviderConfigured();
 
   let sent = 0;

@@ -5,13 +5,13 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   typedRoutes: true,
-  allowedDevOrigins: ["192.168.1.75"],
+  allowedDevOrigins: ["192.168.1.175", "m8laserver.tail001a7e.ts.net"],
   // Prevent Turbopack from bundling multiple @opentelemetry/api copies (Sentry OTel
   // instrumentation otherwise stacks close listeners on ServerResponse).
   serverExternalPackages: ["@opentelemetry/api"],
 };
 
-export default withSentryConfig(nextConfig, {
+const sentryBuildOptions = {
   // For all available options, see:
   // https://www.npmjs.com/package/@sentry/webpack-plugin#options
 
@@ -47,4 +47,14 @@ export default withSentryConfig(nextConfig, {
       removeDebugLogging: true,
     },
   },
+};
+
+export default withSentryConfig(nextConfig, {
+  ...sentryBuildOptions,
+  ...(process.env.SENTRY_AUTH_TOKEN
+    ? {}
+    : {
+        sourcemaps: { disable: true },
+        telemetry: false,
+      }),
 });

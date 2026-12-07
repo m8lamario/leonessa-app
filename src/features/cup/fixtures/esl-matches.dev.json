@@ -1,0 +1,74 @@
+[
+  {
+    "id": "dev-fixture-fermi-volta",
+    "datetime": "2027-09-12T16:00:00.000Z",
+    "status": "SCHEDULED",
+    "finished": false,
+    "isLive": false,
+    "stage": "Gironi",
+    "score_text": null,
+    "stadium": {
+      "name": "Campo Dev Fermi"
+    },
+    "teams": [
+      {
+        "is_home": true,
+        "score": null,
+        "team": {
+          "id": "dev-fixture-team-fermi",
+          "local_league": "leonessa-cup",
+          "slug": "liceo-fermi",
+          "name": "Liceo Fermi",
+          "short_name": "FER"
+        }
+      },
+      {
+        "is_home": false,
+        "score": null,
+        "team": {
+          "id": "dev-fixture-team-volta",
+          "local_league": "leonessa-cup",
+          "slug": "liceo-volta",
+          "name": "Liceo Volta",
+          "short_name": "VOL"
+        }
+      }
+    ]
+  },
+  {
+    "id": "dev-fixture-galilei-manzoni",
+    "datetime": "2027-09-19T16:00:00.000Z",
+    "status": "SCHEDULED",
+    "finished": false,
+    "isLive": false,
+    "stage": "Gironi",
+    "score_text": null,
+    "stadium": {
+      "name": "Campo Dev Galilei"
+    },
+    "teams": [
+      {
+        "is_home": true,
+        "score": null,
+        "team": {
+          "id": "dev-fixture-team-galilei",
+          "local_league": "leonessa-cup",
+          "slug": "liceo-galilei",
+          "name": "Liceo Galilei",
+          "short_name": "GAL"
+        }
+      },
+      {
+        "is_home": false,
+        "score": null,
+        "team": {
+          "id": "dev-fixture-team-manzoni",
+          "local_league": "leonessa-cup",
+          "slug": "istituto-manzoni",
+          "name": "Istituto Manzoni",
+          "short_name": "MAN"
+        }
+      }
+    ]
+  }
+]
