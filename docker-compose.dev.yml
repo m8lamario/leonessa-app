@@ -1,0 +1,33 @@
+# Local development database only. Never point this file at Neon or any other host.
+name: leonessa-dev
+
+services:
+  db:
+    image: postgres:16
+    container_name: leonessa-dev-db
+    restart: unless-stopped
+    mem_limit: 1g
+    ports:
+      - "127.0.0.1:5433:5432"
+    environment:
+      POSTGRES_USER: leonessa
+      POSTGRES_DB: leonessa_dev
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_password
+    volumes:
+      - leonessa-dev-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U leonessa -d leonessa_dev"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+secrets:
+  db_password:
+    file: ./.secrets/dev-db-password
+
+volumes:
+  leonessa-dev-pgdata:
+    name: leonessa-dev-pgdata
