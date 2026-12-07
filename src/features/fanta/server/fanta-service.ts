@@ -6,6 +6,7 @@ import { awardFromSourceInTransaction } from "@/features/rewards/server";
 import { prisma } from "@/lib/prisma";
 import { AppError } from "@/utils/errors";
 import { INITIAL_BUDGET, MIN_BENCH_SIZE, MAX_BENCH_SIZE, STARTER_SIZE, STARTER_LIMITS, BENCH_LIMITS } from "../constants/fanta";
+import { getLatestValueHistoryOldValues } from "./latest-value-history";
 import { grantAchievement, recordActivity } from "./social-service";
 import type { FantasyRole } from "../types";
 
@@ -81,7 +82,6 @@ export async function getFantasyDashboardData(userId: string) {
         id: true,
         fantasyValue: true,
         fantasyStat: { select: { totalPoints: true } },
-        valueHistory: { orderBy: { createdAt: "desc" }, take: 1, select: { oldValue: true } },
         _count: { select: { fantasySelections: true } },
         user: { select: { name: true, surname: true } },
         team: { select: { school: { select: { shortName: true } } } },
@@ -128,12 +128,17 @@ export async function getFantasyDashboardData(userId: string) {
     .filter((player) => player.status === "BENCH")
     .sort((a, b) => (a.benchOrder ?? 99) - (b.benchOrder ?? 99));
 
+  const latestOldValues = await getLatestValueHistoryOldValues(
+    featuredPlayers.map((player) => player.id),
+  );
   const mostSelected = [...featuredPlayers].sort(
     (a, b) => b._count.fantasySelections - a._count.fantasySelections,
   )[0];
   const fastestRising = [...featuredPlayers].sort((a, b) => {
-    const aChange = a.valueHistory[0] ? a.fantasyValue - a.valueHistory[0].oldValue : 0;
-    const bChange = b.valueHistory[0] ? b.fantasyValue - b.valueHistory[0].oldValue : 0;
+    const aOld = latestOldValues.get(a.id);
+    const bOld = latestOldValues.get(b.id);
+    const aChange = aOld !== undefined ? a.fantasyValue - aOld : 0;
+    const bChange = bOld !== undefined ? b.fantasyValue - bOld : 0;
     return bChange - aChange;
   })[0];
   const currentMvp = [...featuredPlayers].sort(
