@@ -134,7 +134,7 @@ non interattiva sul server, non solo via Remote-SSH.
 I container di questo progetto si chiamano `leonessa-dev-*`.
 I comandi sotto usano solo `docker-compose.dev.yml` (progetto `leonessa-dev`).
 
-Node è la 22, da nvm (`.nvmrc`). Gli script eseguono `nvm use` prima di ogni
+Node è la 26, da nvm (`.nvmrc`). Gli script eseguono `nvm use` prima di ogni
 comando. Il Node di sistema è la 18.
 
 In sviluppo l'app non parte se `DATABASE_URL` non ha come host `localhost` o
