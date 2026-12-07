@@ -708,7 +708,7 @@ Update, in the same change as the code:
 2. `DECISIONS.md` — only if a real architecture choice was made or a provisional item was resolved.
 3. The assigned Execution Plan — only if tasks/acceptance need a factual correction (do not rewrite history to hide incomplete work).
 
-Do not create new markdown plans, parallel ADRs, or README product claims. Do not treat ContextStream or chat summaries as a substitute for CURRENT-STATE / DECISIONS.
+Do not create new markdown plans, parallel ADRs, or README product claims. Do not treat chat summaries as a substitute for CURRENT-STATE / DECISIONS.
 
 ---
 
