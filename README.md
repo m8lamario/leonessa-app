@@ -106,12 +106,12 @@ application. Never commit environment files. On m8laserver, follow
 «Sviluppo su m8laserver»: the dev database is Postgres on `127.0.0.1:5433`,
 and `scripts/dev/up.sh` writes `.env.local` for you.
 
-Email verification and password recovery require `RESEND_API_KEY` and
-`RESEND_FROM_EMAIL` (a verified Resend sender). Native HTTPS deep links additionally
-require `APPLE_TEAM_ID`, `ANDROID_APP_LINK_SHA256`, and the production domain in
-`APP_LINK_HOST` for the Android/iOS native projects. The generated association
-endpoints are `/.well-known/apple-app-site-association` and
-`/.well-known/assetlinks.json`.
+Local development does not need Resend, Firebase, Sentry, Cloudinary or
+PostHog keys (see «Dev senza servizi esterni»). Native HTTPS deep links
+additionally require `APPLE_TEAM_ID`, `ANDROID_APP_LINK_SHA256`, and the
+production domain in `APP_LINK_HOST` for the Android/iOS native projects. The
+generated association endpoints are `/.well-known/apple-app-site-association`
+and `/.well-known/assetlinks.json`.
 
 ```bash
 npm run dev
@@ -226,6 +226,28 @@ dashboard compare il banner di verifica.
 | `dev-multi@leonessa.test`      | PLAYER (primary), STAFF          | COPERNICO; Leonessa Cup 2026 | Menu «Visualizza come» (due contesti)      |
 | `dev-revoked@leonessa.test`    | USER attivo; SCHOOL_REP revocato | —                            | `GET /api/account/contexts` vede solo USER |
 | `dev-unverified@leonessa.test` | USER                             | —                            | Login ok, banner di verifica email         |
+
+### Dev senza servizi esterni
+
+In `development` (e non in produzione / `VERCEL_ENV=production`) l'app parte
+senza chiavi dei provider. Un valore fittizio non vuoto in `.env.local`
+disattiva il fallback: lascia commentate le chiavi in `.env.example`.
+
+| Servizio                          | Senza chiavi                                                                                                                                                        |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Resend                            | Nessuna email in uscita. Il link di verifica o reset è in un log pino (`link`, non `token`). La registrazione risponde `verificationEmailSent: true`.               |
+| FCM                               | Dry-run come oggi: notifica in-app sì, zero rete. Una riga `FCM disattivato in sviluppo` per processo.                                                              |
+| ESL                               | Se `ESL_USE_FIXTURE=true` salta la rete; altrimenti, dopo un errore o timeout (5s), usa `src/features/cup/fixtures/esl-matches.dev.json` (due partite `SCHEDULED`). |
+| Sentry                            | In sviluppo, senza DSN, niente init né richieste a `ingest.sentry.io`. Il reporting browser in produzione resta sul DSN già configurato.                            |
+| Google OAuth, Cloudinary, PostHog | Non servono per avviare. Il bottone «Continua con Google» non funziona senza `AUTH_GOOGLE_*`.                                                                       |
+
+I link di verifica e reset si leggono in `.secrets/dev-app.log` se usi
+`scripts/dev/up.sh`, altrimenti nel terminale di `next dev`. Il log del link
+parte solo con `NODE_ENV=development`.
+
+Flag (ignorati in produzione): `DEV_LOG_EMAILS=true` (log del link anche con
+Resend configurato), `FCM_DISABLED=true` (dry-run FCM in sviluppo),
+`ESL_USE_FIXTURE=true` (niente fetch ESL).
 
 Le due migrazioni `add_referral_program` (`20260825095057`, solo
 `DROP DEFAULT` su `PushDevice`; `20260825120000`, crea `ReferralCode`)
