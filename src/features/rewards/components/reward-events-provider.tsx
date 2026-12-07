@@ -33,8 +33,10 @@ async function markEventsRead(ids: string[]) {
 
 export function RewardEventsProvider() {
   const [queue, setQueue] = useState<RewardEventPayload[]>([]);
-  const [current, setCurrent] = useState<RewardEventPayload | null>(null);
   const seenRef = useRef(new Set<string>());
+  // Head of the queue is the toast on screen. Deriving it here keeps XP/LP and
+  // level-up copy on the same 2.8s cadence without setting state inside an effect.
+  const current = queue[0] ?? null;
 
   const enqueue = useCallback((events: RewardEventPayload[]) => {
     const fresh = events.filter((event) => !seenRef.current.has(event.id));
@@ -68,16 +70,15 @@ export function RewardEventsProvider() {
   }, [poll]);
 
   useEffect(() => {
-    if (current || queue.length === 0) return;
-    const next = queue[0];
-    setCurrent(next);
-    setQueue((remaining) => remaining.slice(1));
-    void markEventsRead([next.id]);
-  }, [current, queue]);
+    if (!current) return;
+    void markEventsRead([current.id]);
+  }, [current]);
 
   useEffect(() => {
     if (!current) return;
-    const timer = window.setTimeout(() => setCurrent(null), DISPLAY_MS);
+    const timer = window.setTimeout(() => {
+      setQueue((remaining) => remaining.slice(1));
+    }, DISPLAY_MS);
     return () => window.clearTimeout(timer);
   }, [current]);
 
