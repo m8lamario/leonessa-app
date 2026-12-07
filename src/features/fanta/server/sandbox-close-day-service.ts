@@ -2,15 +2,15 @@ import "server-only";
 
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import {
-  getMatchdayRound,
-  getPlayerBasePoints,
-  type ScorableMatch,
-} from "../lib/scoring-engine";
+import { AppError } from "@/utils/errors";
+import { getMatchdayRound, getPlayerBasePoints, type ScorableMatch } from "../lib/scoring-engine";
 import { assertControlCenterEnabled } from "./control-center-service";
 import { applyMatchdayValueAdjustments, valueDeltaFromPoints } from "./value-engine";
-
-const SANDBOX_SLUG = "leonessa-cup-sandbox";
+import {
+  SANDBOX_SLUG,
+  assertSandboxMatch,
+  attachSandboxMatchday,
+} from "@/features/sandbox/server/sandbox-scope";
 
 function toScorableMatch(match: {
   homeTeamId: string;
@@ -31,8 +31,9 @@ function toScorableMatch(match: {
   };
 }
 
-export async function closeSandboxMatchday(matchId: string) {
+export async function closeSandboxMatchday(matchId: string, adminId: string) {
   assertControlCenterEnabled();
+  await assertSandboxMatch(matchId);
   const result = await prisma.$transaction(
     async (tx) => {
       const match = await tx.match.findFirst({
@@ -44,7 +45,9 @@ export async function closeSandboxMatchday(matchId: string) {
         },
         select: { id: true, startAt: true },
       });
-      if (!match) throw new Error("Partita Sandbox non trovata o non completata.");
+      if (!match) {
+        throw new AppError("NOT_FOUND", "Partita Sandbox non trovata o non completata.", 404);
+      }
       const start = new Date(match.startAt);
       start.setUTCHours(0, 0, 0, 0);
       const end = new Date(start);
@@ -59,16 +62,15 @@ export async function closeSandboxMatchday(matchId: string) {
         include: { events: true },
       });
       const round = getMatchdayRound(start);
-      const matchday = await tx.fantasyMatchday.upsert({
-        where: { round },
-        update: { completedAt: new Date() },
-        create: {
-          round,
-          startedAt: start,
-          completedAt: new Date(),
-        },
+      const closeEntityId = `close-day:${round}`;
+      const alreadyClosed = await tx.sandboxAuditLog.findFirst({
+        where: { action: "close-day", entityId: closeEntityId },
+        select: { id: true },
       });
-      if (matchday.valueUpdatedAt) throw new Error("Questa giornata è già stata chiusa.");
+      if (alreadyClosed) {
+        throw new AppError("BAD_REQUEST", "Questa giornata è già stata chiusa.", 400);
+      }
+      const matchdayId = await attachSandboxMatchday(tx, round);
       const players = await tx.teamMember.findMany({
         where: { team: { competition: { slug: SANDBOX_SLUG } }, role: "PLAYER", leftAt: null },
         select: {
@@ -97,11 +99,20 @@ export async function closeSandboxMatchday(matchId: string) {
       const changed = await applyMatchdayValueAdjustments(
         tx,
         adjustments,
-        matchday.id,
+        matchdayId,
         "Chiusura giornata",
+        { stampMatchday: false },
       );
+      await tx.sandboxAuditLog.create({
+        data: {
+          adminId,
+          action: "close-day",
+          entityType: "matchday",
+          entityId: closeEntityId,
+        },
+      });
       return {
-        matchdayId: matchday.id,
+        matchdayId,
         matches: matches.length,
         changed,
         breakdown: adjustments.map((item) => ({
@@ -113,7 +124,7 @@ export async function closeSandboxMatchday(matchId: string) {
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
   );
-  const { settleDuePredictions } = await import("@/features/predictions/server");
-  await settleDuePredictions();
+  // Do not call settleDuePredictions: it would settle OPEN predictions (and LP)
+  // of real users on any FINISHED/CANCELLED match, including production sentinels.
   return result;
 }

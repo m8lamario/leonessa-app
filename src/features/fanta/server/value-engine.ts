@@ -26,8 +26,10 @@ export async function applyMatchdayValueAdjustments(
   adjustments: ValueAdjustment[],
   matchdayId: string,
   reason = "Prestazione giornata",
+  options?: { stampMatchday?: boolean },
 ) {
   let changed = 0;
+  const stampMatchday = options?.stampMatchday ?? true;
 
   for (const adjustment of adjustments) {
     const clamped = Math.max(MIN_VALUE, Math.min(MAX_VALUE, adjustment.newValue));
@@ -48,7 +50,7 @@ export async function applyMatchdayValueAdjustments(
     changed += 1;
   }
 
-  if (changed > 0) {
+  if (changed > 0 && stampMatchday) {
     await transaction.fantasyMatchday.update({
       where: { id: matchdayId },
       data: { valueUpdatedAt: new Date() },
