@@ -24,7 +24,13 @@ Non cancellarli e non stamparne il contenuto. Pulizia = issue #8 (chiave già re
 ## Perimetro
 
 - Solo `~/dev/leonessa-app` e `~/dev/wt/*`.
+- `~/dev/leonessa-app` può essere in uso da Mario nell'IDE. Gli agenti CLI lavorano in un
+  worktree `~/dev/wt/issue-<n>` creato da `origin/main` (`git fetch` poi
+  `git worktree add -b <branch> ...`) e non modificano l'albero di Mario né fanno checkout lì.
 - Solo progetto Docker `leonessa-dev` e nomi `leonessa-dev-*`.
+- `docker ps`, `docker inspect`, `scripts/dev/status.sh` sono ok in lettura su qualsiasi
+  container. `docker compose` solo con `-f docker-compose.dev.yml --project-name leonessa-dev`
+  (o via `scripts/dev/*`).
 - Solo `127.0.0.1` porte 3000, 3100, 5433.
 
 ## Divieti
@@ -43,7 +49,7 @@ Non cancellarli e non stamparne il contenuto. Pulizia = issue #8 (chiave già re
   `127.0.0.1:5433`, db `leonessa_dev`.
 - App di `up.sh` su 3100; 3000 libera per `npm run dev -- --hostname 127.0.0.1 --port 3000`.
 
-## Da PR #1, ancora validi
+## Note operative
 
 - `.env.local` è gitignored e scritto da `up.sh`: non ricrearlo a mano. Scartare systemd,
   `pg_ctlcluster`, Postgres su 5432 e la password in chiaro.
@@ -65,6 +71,12 @@ Non cancellarli e non stamparne il contenuto. Pulizia = issue #8 (chiave già re
 - Review: `gh pr view N --comments` e `gh pr checks N`; fix sullo stesso branch e push. Se la CI è
   rossa per cause non tue, dirlo nella PR senza «aggiustare» file estranei alla issue.
 - Mai merge. Mai chiudere PR o issue altrui. Decisione di prodotto: fermarsi e scriverla nella PR.
+- Vietati `push --force` / `--force-with-lease`, push diretto su `main`, `git reset --hard` /
+  `git clean -fd` sull'albero di Mario, `--no-verify`, riscrittura della cronologia già
+  pubblicata.
+- `origin` è HTTPS senza credenziali: per il push usare
+  `git -c credential.helper='!gh auth git-credential' push -u origin <branch>` senza toccare
+  la config globale (no `gh auth setup-git`).
 
 ## Stato
 
