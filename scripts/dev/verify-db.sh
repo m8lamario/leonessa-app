@@ -247,6 +247,7 @@ if [[ "$actual_migrations" != "$expected_migrations" ]]; then
 fi
 
 run_seed_pair "prisma:seed" npm run prisma:seed
+run_seed_pair "dev-accounts" npm run dev:accounts
 run_seed_pair "sandbox:seed" env APP_SANDBOX_MODE=true npm run sandbox:seed
 run_seed_pair "economy:seed" npm run economy:seed
 
