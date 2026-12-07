@@ -16,9 +16,9 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 | Navigation shell | IN PROGRESS | Logo+XP+LP+Avatar, account menu with context switch, permission-filtered task bar (one bar per workspace), `/fanta/team` hide, duplicate Account item removed, Dashboard identity/Profilo uses `/u/[userId]` | remaining workspace pages (later plans), Control Center dedicated shell (Plan 06) |
 | Design system | IN PROGRESS | tokens, shared primitives/states, typography, responsive CSS, haptics, reduced-motion global CSS | systematic reuse/a11y/visual audits |
 | API architecture | IN PROGRESS | 71 Route Handlers, Zod in some boundaries, AppError type | consistent envelope/request id, validation, origin/CSRF, pagination/rate limits |
-| Test platform | IN PROGRESS | 30 Vitest unit files | DB integration, components/E2E/mobile; CI currently omits test |
+| Test platform | IN PROGRESS | 30 Vitest unit files; CI runs lint and unit tests | DB integration, components/E2E/mobile |
 | Audit/logging | IN PROGRESS | Pino, Sentry, AuditLog writes in auth/economy/referral; SandboxAuditLog | one audit service/schema, wider coverage, viewer, retention/redaction |
-| Deployment | IN PROGRESS | CI lint/typecheck/Prisma/build; Vercel/managed PostgreSQL docs; Capacitor remote server | CI test, scheduled jobs, backup/restore/runbook, clean Edge imports |
+| Deployment | IN PROGRESS | CI lint/typecheck/Prisma/build/migrate/test; Vercel/managed PostgreSQL docs; Capacitor remote server | scheduled jobs, backup/restore/runbook, clean Edge imports |
 
 ## Product/domain status
 
@@ -115,7 +115,6 @@ Verified against the working tree; no application code was changed.
 - `src/features/staff/index.ts` is `export {}`.
 - README still claims the repo is “infrastructure only”; canonical product truth is this `ProjectPlan/` set, not README.
 - User ranking already uses XP (`getLevelForXP`); SponsorLeague scoring rule in code is `LP_EARNED_DURING_LEAGUE`.
-- Lint failure in `reward-events-provider.tsx` remains a release gate, not a Foundation blocker.
 
 ## Foundation (Plan 01) — 2026-09-15
 
@@ -148,7 +147,8 @@ Deferred: Player/Staff/Representative/Sponsor pages (nav placeholders 404), CHEC
 
 An agent starting work changes an item to IN PROGRESS and links its execution plan/change. It may mark COMPLETE only after acceptance criteria, tests, migration, authorization, states, mobile/desktop, accessibility, docs, and final UX review pass. A discovered contradiction or destructive dependency becomes BLOCKED with evidence and owner decision needed.
 
-2026-12-07 — Issue #7 note. Server rules for Cursor agents (perimeter,
-prohibitions, GitHub flow) live in `AGENTS.md`. ContextStream files stay
-until issue #8 removes them. Product state is unchanged; tables above
-were not edited.
+2026-12-07 — Fase 0 sul server (issues chiuse, prodotto invariato): #3 stack
+dev, #7 regole in `AGENTS.md`, #8 file ContextStream/MCP rimossi, #9 lint e
+test in CI, #4 migrazioni e seed. Restano aperte #5, #6, #10. Le tabelle
+prodotto sopra non sono state rivedute; corretti solo i riferimenti CI/lint
+superati da #9.

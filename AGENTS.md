@@ -14,13 +14,6 @@ Questa sezione è solo il server. Stack: Next.js 16, Prisma, Auth.js. Comandi in
 `package.json`. Esecuzione prodotto: [ProjectPlan/execution/AGENT-INSTRUCTIONS.md](ProjectPlan/execution/AGENT-INSTRUCTIONS.md)
 (ADR-042, [DECISIONS.md](ProjectPlan/execution/DECISIONS.md)).
 
-## ContextStream
-
-Non usare ContextStream: niente `init`, `search`, `memory`, `plan`. Ignorare
-`.cursor/rules/contextstream.mdc` (iniettato a ogni turno finché issue #8 non lo toglie), il `.bak`,
-`.github/skills/contextstream-workflow`, `.contextstream/`, `.cursor/mcp.json`, `.vscode/mcp.json`.
-Non cancellarli e non stamparne il contenuto. Pulizia = issue #8 (chiave già revocata).
-
 ## Perimetro
 
 - Solo `~/dev/leonessa-app` e `~/dev/wt/*`.
