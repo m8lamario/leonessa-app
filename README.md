@@ -185,6 +185,37 @@ o `127.0.0.1`, lo script si ferma e non modifica il file.
 Le migrazioni Prisma non fanno parte di questi script: il database appena
 creato è vuoto.
 
+`npm run db:verify` applica le migrazioni e i tre seed su un database
+usa-e-getta (`leonessa_verify_<timestamp>`). Serve `leonessa-dev-db` già
+acceso e la password in `.secrets/dev-db-password` oppure in
+`DEV_DB_PASSWORD_FILE`. A fine corsa il database viene eliminato.
+
+Per creare `leonessa_test` (sempre usa-e-getta, cancellato alla fine):
+
+```bash
+VERIFY_DB_NAME=leonessa_test npm run db:verify
+```
+
+`leonessa_dev` è rifiutato: lo script non lo tocca.
+
+Le due migrazioni `add_referral_program` (`20260825095057`, solo
+`DROP DEFAULT` su `PushDevice`; `20260825120000`, crea `ReferralCode`)
+funzionano. Non rinominarle: romperebbero `_prisma_migrations` su Neon/prod.
+
+Gli slug `leonessa-cup` e `leonessa-cup-2026` restano come oggi; nessuna
+decisione di prodotto.
+
+Tempi misurati sull'N100 il 2026-12-07, Node 22 via nvm, con `time -p`
+(stesso formato POSIX di `/usr/bin/time -p`; il binario GNU `time` non è
+installato). Una misura. Misurato mentre l'app di dev gira.
+
+| Comando             | real (s) | user (s) | sys (s) |
+| ------------------- | -------- | -------- | ------- |
+| `npm ci`            | 20.56    | 26.21    | 8.37    |
+| `npm run typecheck` | 16.87    | 27.85    | 0.89    |
+| `npm run build`     | 48.23    | 114.36   | 5.63    |
+| `npm test`          | 9.37     | 11.81    | 2.17    |
+
 ## Delivery
 
 GitHub Actions runs lint, type checking, Prisma validation and the production
