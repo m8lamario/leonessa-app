@@ -37,7 +37,7 @@ Questa sezione è solo il server. Stack: Next.js 16, Prisma, Auth.js. Comandi in
 
 ## Ambiente
 
-- Node 22: `nvm use` (`.nvmrc` = 22); il Node di sistema è 18.
+- Node 26: `nvm use` (`.nvmrc` = 26); il Node di sistema è 18.
 - DB solo via `scripts/dev/*.sh` (`dev:up|status|down|reset`): Postgres `leonessa-dev-db` su
   `127.0.0.1:5433`, db `leonessa_dev`.
 - App di `up.sh` su 3100; 3000 libera per `npm run dev -- --hostname 127.0.0.1 --port 3000`.
