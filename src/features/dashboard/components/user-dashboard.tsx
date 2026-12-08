@@ -2,9 +2,7 @@
 
 import Link from "next/link";
 import type { Route } from "next";
-import { useRouter } from "next/navigation";
 import { m } from "framer-motion";
-import { useEffect } from "react";
 import {
   CalendarDays,
   ChartNoAxesColumn,
@@ -65,24 +63,11 @@ function fantaCtaLabel(kind: DashboardData["fanta"]["kind"]) {
 }
 
 export function UserDashboard({ data, verificationStatus }: UserDashboardProps) {
-  const router = useRouter();
   const { personal, fanta, prediction, todayActions, activity, followingAnyone, school, news, events } =
     data;
   const hasSecondary = news.length > 0 || events.length > 0;
   const friendsHref = "/altro/esplora?categoria=persone" as Route;
   const showcaseHref = `/u/${personal.userId}` as Route;
-
-  useEffect(() => {
-    router.prefetch("/ranking");
-    router.prefetch(showcaseHref);
-    router.prefetch("/fanta");
-    router.prefetch("/fanta/market");
-    router.prefetch(friendsHref);
-    router.prefetch(showcaseHref);
-    if (school.teamId) {
-      router.prefetch(`/team/${school.teamId}`);
-    }
-  }, [router, school.teamId, friendsHref, showcaseHref]);
 
   return (
     <PageContainer className={`${styles.dashboard} ${skeletonStyles.fadeIn}`}>

@@ -1,9 +1,11 @@
 import { Coins } from "lucide-react";
 import type { Route } from "next";
+import Link from "next/link";
 
 import { Logo } from "@/shared/components/common/Logo/Logo";
 import { formatEconomyAmount } from "@/features/rewards/format";
 
+import { NavPendingBeacon } from "../nav-progress";
 import { AccountMenu } from "./AccountMenu";
 import type { AccountContextOption } from "./account-menu.model";
 import styles from "./AppTopNav.module.css";
@@ -40,15 +42,17 @@ export function AppTopNav({
           <span className={styles.xpCompact}>{compactXp}</span>
           <span className={styles.xpUnit}>XP</span>
         </span>
-        <a
+        <Link
           aria-label={`Saldo ${formattedLp} LP`}
           className={styles.lpBalance}
           href={"/altro/premi" as Route}
+          transitionTypes={["nav-forward"]}
         >
+          <NavPendingBeacon />
           <Coins aria-hidden="true" size={16} strokeWidth={2} />
           <span className={styles.lpAmount}>{formattedLp}</span>
           <span className={styles.lpUnit}>LP</span>
-        </a>
+        </Link>
         <AccountMenu
           controlCenterHref={controlCenterHref}
           contexts={contexts}

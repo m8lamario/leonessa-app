@@ -137,6 +137,7 @@
 
 .item,
 .logout {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -156,7 +157,8 @@
 }
 
 .item:hover,
-.logout:hover {
+.logout:hover,
+.item:has([data-pending]) {
   background: rgb(48 92 255 / 14%);
 }
 

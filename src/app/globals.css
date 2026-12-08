@@ -163,6 +163,46 @@ select:focus-visible {
   outline-offset: 3px;
 }
 
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(app-top-nav),
+::view-transition-group(app-bottom-nav) {
+  z-index: 100;
+  animation: none;
+}
+
+::view-transition-old(app-top-nav),
+::view-transition-old(app-bottom-nav) {
+  display: none;
+}
+
+::view-transition-new(app-top-nav),
+::view-transition-new(app-bottom-nav) {
+  animation: none;
+}
+
+::view-transition-old(.nav-forward),
+::view-transition-old(.nav-back) {
+  animation: 150ms ease-in both nav-fade reverse;
+}
+
+::view-transition-new(.nav-forward),
+::view-transition-new(.nav-back) {
+  animation: 150ms ease-out both nav-fade;
+}
+
+@keyframes nav-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -170,5 +210,12 @@ select:focus-visible {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
   }
 }

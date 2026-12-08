@@ -3,6 +3,7 @@ import Link from "next/link";
 import { selection as hapticSelection } from "@/shared/lib/haptics";
 
 import { NavIcon } from "../nav-icons";
+import { NavPendingBeacon } from "../nav-progress";
 import type { BottomNavigationItemConfig } from "./navigation.config";
 import styles from "./BottomNavigation.module.css";
 
@@ -22,7 +23,9 @@ export function BottomNavigationItem({ item, isActive }: BottomNavigationItemPro
           void hapticSelection();
         }
       }}
+      transitionTypes={["nav-forward"]}
     >
+      <NavPendingBeacon />
       <span className={styles.icon}>
         <NavIcon name={item.icon} />
         {item.badge !== undefined && <span className={styles.badge}>{item.badge}</span>}

@@ -6,6 +6,12 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   typedRoutes: true,
   allowedDevOrigins: ["192.168.1.175", "m8laserver.tail001a7e.ts.net"],
+  experimental: {
+    staleTimes: {
+      dynamic: 30,
+      static: 180,
+    },
+  },
   // Prevent Turbopack from bundling multiple @opentelemetry/api copies (Sentry OTel
   // instrumentation otherwise stacks close listeners on ServerResponse).
   serverExternalPackages: ["@opentelemetry/api"],

@@ -7,6 +7,10 @@ import { signOut } from "next-auth/react";
 import { Bell, ClipboardList, LayoutDashboard, LogOut, Settings, UserRound } from "lucide-react";
 import type { Route } from "next";
 
+import { markRouteStale } from "@/shared/lib/route-bust";
+
+import { NavPendingBeacon } from "../nav-progress";
+
 import styles from "./AccountMenu.module.css";
 import {
   contextOptionLabel,
@@ -45,6 +49,11 @@ export function AccountMenu({
     setError(null);
     triggerRef.current?.focus();
   }
+
+  useEffect(() => {
+    if (!open) return;
+    router.refresh();
+  }, [open, router]);
 
   useEffect(() => {
     if (!open) return;
@@ -100,7 +109,9 @@ export function AccountMenu({
         return;
       }
       closeMenu();
-      router.push((body.data?.homePath ?? option.homePath) as Route);
+      const homePath = body.data?.homePath ?? option.homePath;
+      markRouteStale(homePath);
+      router.push(homePath as Route);
       router.refresh();
     } catch {
       setError("Impossibile cambiare contesto.");
@@ -162,6 +173,7 @@ export function AccountMenu({
             onClick={() => closeMenu()}
             role="menuitem"
           >
+            <NavPendingBeacon />
             <UserRound aria-hidden="true" size={16} />
             Profilo
           </Link>
@@ -172,6 +184,7 @@ export function AccountMenu({
             onClick={() => closeMenu()}
             role="menuitem"
           >
+            <NavPendingBeacon />
             <Bell aria-hidden="true" size={16} />
             Notifiche
             {unreadCount > 0 ? <span className={styles.itemBadge}>{badge}</span> : null}
@@ -183,6 +196,7 @@ export function AccountMenu({
             onClick={() => closeMenu()}
             role="menuitem"
           >
+            <NavPendingBeacon />
             <ClipboardList aria-hidden="true" size={16} />
             Candidature
           </Link>
@@ -193,6 +207,7 @@ export function AccountMenu({
             onClick={() => closeMenu()}
             role="menuitem"
           >
+            <NavPendingBeacon />
             <Settings aria-hidden="true" size={16} />
             Impostazioni
           </Link>
@@ -204,6 +219,7 @@ export function AccountMenu({
               onClick={() => closeMenu()}
               role="menuitem"
             >
+              <NavPendingBeacon />
               <LayoutDashboard aria-hidden="true" size={16} />
               Control Center
             </Link>

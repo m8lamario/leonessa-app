@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence } from "framer-motion";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { shouldShowRewardEvent, type RewardEventToastInput } from "../lib/reward-event-copy";
@@ -32,18 +33,23 @@ async function markEventsRead(ids: string[]) {
 }
 
 export function RewardEventsProvider() {
+  const router = useRouter();
   const [queue, setQueue] = useState<RewardEventPayload[]>([]);
   const seenRef = useRef(new Set<string>());
   // Head of the queue is the toast on screen. Deriving it here keeps XP/LP and
   // level-up copy on the same 2.8s cadence without setting state inside an effect.
   const current = queue[0] ?? null;
 
-  const enqueue = useCallback((events: RewardEventPayload[]) => {
-    const fresh = events.filter((event) => !seenRef.current.has(event.id));
-    if (fresh.length === 0) return;
-    for (const event of fresh) seenRef.current.add(event.id);
-    setQueue((currentQueue) => [...currentQueue, ...fresh]);
-  }, []);
+  const enqueue = useCallback(
+    (events: RewardEventPayload[]) => {
+      const fresh = events.filter((event) => !seenRef.current.has(event.id));
+      if (fresh.length === 0) return;
+      for (const event of fresh) seenRef.current.add(event.id);
+      setQueue((currentQueue) => [...currentQueue, ...fresh]);
+      router.refresh();
+    },
+    [router],
+  );
 
   const poll = useCallback(async () => {
     if (typeof document !== "undefined" && document.visibilityState === "hidden") return;

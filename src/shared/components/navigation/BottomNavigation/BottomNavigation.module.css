@@ -1,6 +1,7 @@
 .navigation {
   position: fixed;
   z-index: 10;
+  view-transition-name: app-bottom-nav;
   right: max(16px, calc((100vw - 720px) / 2 + 16px));
   bottom: max(16px, env(safe-area-inset-bottom));
   left: max(16px, calc((100vw - 720px) / 2 + 16px));
@@ -20,6 +21,7 @@
 
 .item,
 .activeItem {
+  position: relative;
   display: flex;
   min-width: 44px;
   min-height: 64px;
@@ -48,6 +50,12 @@
   background: var(--color-primary-light);
   color: var(--color-text);
   font-weight: 700;
+}
+
+.item:has([data-pending]),
+.activeItem:has([data-pending]) {
+  background: var(--color-primary-light);
+  color: var(--color-text);
 }
 
 .icon {
