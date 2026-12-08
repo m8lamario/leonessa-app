@@ -3,6 +3,7 @@
 import { ClipboardList, type LucideIcon, Medal, Rocket } from "lucide-react";
 import Link from "next/link";
 import type { Route } from "next";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { PageContainer } from "@/shared/components";
@@ -61,6 +62,7 @@ function apiKind(kind: ApplicationKind) {
 }
 
 export function ApplicationsPage({ candidature }: ApplicationsPageProps) {
+  const router = useRouter();
   const [applications, setApplications] = useState<ProfileApplication[]>(candidature.applications);
   const [pendingKind, setPendingKind] = useState<ApplicationKind | null>(null);
   const [applyError, setApplyError] = useState<string | null>(null);
@@ -96,6 +98,7 @@ export function ApplicationsPage({ candidature }: ApplicationsPageProps) {
         ];
       });
       void hapticSuccess();
+      router.refresh();
     } catch {
       setApplyError("Non è stato possibile inviare la candidatura. Riprova.");
       void hapticError();

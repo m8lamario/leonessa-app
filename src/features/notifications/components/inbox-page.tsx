@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Bell, CheckCheck, Trophy, UserRound } from "lucide-react";
 import type { Route } from "next";
 
@@ -29,6 +29,10 @@ export function InboxPage({ initialNotifications, initialUnreadCount }: InboxPag
   const [items, setItems] = useState(initialNotifications);
   const [unreadCount, setUnreadCount] = useState(initialUnreadCount);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    router.refresh();
+  }, [router]);
 
   async function markRead(payload: { id?: string; all?: boolean }) {
     const response = await fetch("/api/notifications/read", {

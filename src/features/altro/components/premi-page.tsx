@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable react/no-unescaped-entities */
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Coins, Gift, Info, Loader2, Sparkles, Tag } from "lucide-react";
 import { EmptyState, Modal, PageContainer } from "@/shared/components";
@@ -40,6 +41,7 @@ type RedemptionItem = {
 };
 
 export function PremiPage() {
+  const router = useRouter();
   const [balance, setBalance] = useState<number | null>(null);
   const [rewards, setRewards] = useState<RewardCatalogItem[]>([]);
   const [redemptions, setRedemptions] = useState<RedemptionItem[]>([]);
@@ -139,6 +141,7 @@ export function PremiPage() {
       }
 
       await loadData();
+      router.refresh();
     } catch (e) {
       setErrorMsg(e instanceof Error ? e.message : "Errore durante il riscatto.");
     } finally {

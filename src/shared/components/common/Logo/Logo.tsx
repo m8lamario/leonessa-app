@@ -1,11 +1,19 @@
 import Image from "next/image";
 import Link from "next/link";
 
+import { NavPendingBeacon } from "@/shared/components/navigation/nav-progress";
+
 import styles from "./Logo.module.css";
 
 export function Logo() {
   return (
-    <Link aria-label="Leonessa Cup" className={styles.logo} href="/dashboard">
+    <Link
+      aria-label="Leonessa Cup"
+      className={styles.logo}
+      href="/dashboard"
+      transitionTypes={["nav-forward"]}
+    >
+      <NavPendingBeacon />
       <Image
         alt=""
         className={styles.mark}

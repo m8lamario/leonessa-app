@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { UserCheck, UserPlus } from "lucide-react";
 
 import { nextFollowCounts } from "../lib/follow-domain";
@@ -14,6 +14,11 @@ type FollowButtonProps = {
   onStateChange?: (state: { following: boolean; followerCount: number }) => void;
 };
 
+type FollowState = {
+  following: boolean;
+  followerCount: number;
+};
+
 export function FollowButton({
   profileId,
   initialFollowing,
@@ -21,72 +26,68 @@ export function FollowButton({
   onStateChange,
 }: FollowButtonProps) {
   const router = useRouter();
-  const [following, setFollowing] = useState(initialFollowing);
-  const [followerCount, setFollowerCount] = useState(initialFollowerCount);
-  const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [state, setState] = useState<FollowState>({
+    following: initialFollowing,
+    followerCount: initialFollowerCount,
+  });
+  const [optimistic, setOptimistic] = useOptimistic(state, (_current, next: FollowState) => next);
+  const [pending, startTransition] = useTransition();
 
-  async function toggleFollow() {
+  function toggleFollow() {
     if (pending) return;
-    setPending(true);
     setError(null);
-    const previousFollowing = following;
-    const previousCount = followerCount;
-    const nextFollowing = !following;
+    const base = state;
+    const nextFollowing = !base.following;
     const nextCount = nextFollowCounts({
-      followerCount,
-      following: previousFollowing,
+      followerCount: base.followerCount,
+      following: base.following,
       nextFollowing,
     });
-    setFollowing(nextFollowing);
-    setFollowerCount(nextCount);
-    onStateChange?.({ following: nextFollowing, followerCount: nextCount });
+    const nextState = { following: nextFollowing, followerCount: nextCount };
 
-    try {
-      const response = await fetch(`/api/users/${profileId}/follow`, {
-        method: nextFollowing ? "POST" : "DELETE",
-        credentials: "same-origin",
-      });
-      const body = (await response.json()) as {
-        result?: { following?: boolean; followerCount?: number };
-        message?: string;
-      };
-      if (!response.ok) {
-        setFollowing(previousFollowing);
-        setFollowerCount(previousCount);
-        onStateChange?.({ following: previousFollowing, followerCount: previousCount });
-        setError(body.message ?? "Operazione non riuscita. Riprova.");
-        return;
+    startTransition(async () => {
+      setOptimistic(nextState);
+      onStateChange?.(nextState);
+      try {
+        const response = await fetch(`/api/users/${profileId}/follow`, {
+          method: nextFollowing ? "POST" : "DELETE",
+          credentials: "same-origin",
+        });
+        const body = (await response.json()) as {
+          result?: { following?: boolean; followerCount?: number };
+          message?: string;
+        };
+        if (!response.ok) {
+          onStateChange?.(base);
+          setError(body.message ?? "Operazione non riuscita. Riprova.");
+          return;
+        }
+        const confirmed: FollowState = {
+          following: typeof body.result?.following === "boolean" ? body.result.following : nextFollowing,
+          followerCount: typeof body.result?.followerCount === "number" ? body.result.followerCount : nextCount,
+        };
+        setState(confirmed);
+        onStateChange?.(confirmed);
+        router.refresh();
+      } catch {
+        onStateChange?.(base);
+        setError("Errore di rete. Riprova.");
       }
-      const confirmedFollowing =
-        typeof body.result?.following === "boolean" ? body.result.following : nextFollowing;
-      const confirmedCount =
-        typeof body.result?.followerCount === "number" ? body.result.followerCount : nextCount;
-      setFollowing(confirmedFollowing);
-      setFollowerCount(confirmedCount);
-      onStateChange?.({ following: confirmedFollowing, followerCount: confirmedCount });
-      router.refresh();
-    } catch {
-      setFollowing(previousFollowing);
-      setFollowerCount(previousCount);
-      onStateChange?.({ following: previousFollowing, followerCount: previousCount });
-      setError("Errore di rete. Riprova.");
-    } finally {
-      setPending(false);
-    }
+    });
   }
 
   return (
     <div className={styles.followActions}>
       <button
-        aria-pressed={following}
-        className={following ? styles.followButtonActive : styles.followButton}
+        aria-pressed={optimistic.following}
+        className={optimistic.following ? styles.followButtonActive : styles.followButton}
         disabled={pending}
-        onClick={() => void toggleFollow()}
+        onClick={toggleFollow}
         type="button"
       >
-        {following ? <UserCheck aria-hidden="true" size={16} /> : <UserPlus aria-hidden="true" size={16} />}
-        {following ? "Segui già" : "Segui"}
+        {optimistic.following ? <UserCheck aria-hidden="true" size={16} /> : <UserPlus aria-hidden="true" size={16} />}
+        {optimistic.following ? "Segui già" : "Segui"}
       </button>
       {error ? (
         <p className={styles.formError} role="alert">

@@ -1,6 +1,7 @@
 .nav {
   position: fixed;
   z-index: 20;
+  view-transition-name: app-top-nav;
   top: 0;
   right: max(0px, calc((100vw - 720px) / 2));
   left: max(0px, calc((100vw - 720px) / 2));
@@ -54,11 +55,16 @@
 }
 
 .lpBalance {
+  position: relative;
   grid-auto-flow: column;
   gap: 6px;
   min-width: 40px;
   padding: 0 12px 0 10px;
   color: var(--color-primary-light);
+}
+
+.lpBalance:has([data-pending]) {
+  opacity: 0.72;
 }
 
 .xpFull,

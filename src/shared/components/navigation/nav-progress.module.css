@@ -1,0 +1,44 @@
+.bar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 40;
+  height: 2px;
+  pointer-events: none;
+  background: var(--color-primary-light);
+  opacity: 0;
+}
+
+.bar[data-pending] {
+  animation-name: navProgressIn;
+  animation-duration: 200ms;
+  animation-delay: 100ms;
+  animation-timing-function: ease;
+  animation-fill-mode: forwards;
+}
+
+.beacon {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+@keyframes navProgressIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar[data-pending] {
+    animation: none !important;
+    opacity: 1;
+  }
+}

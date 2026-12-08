@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { ArrowLeft, Radio } from "lucide-react";
 
 import { PageContainer } from "@/shared/components";
@@ -16,11 +18,21 @@ const statusLabel: Record<LiveMatchView["status"], string> = {
 
 export function LiveMatchPage({ match }: { match: LiveMatchView }) {
   const isLive = match.status === "LIVE";
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!isLive) return;
+    router.refresh();
+    const timer = window.setInterval(() => {
+      router.refresh();
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [isLive, router]);
 
   return (
     <PageContainer className={styles.page}>
       <header className={styles.header}>
-        <Link className={styles.back} href="/dashboard">
+        <Link className={styles.back} href="/dashboard" transitionTypes={["nav-back"]}>
           <ArrowLeft size={18} aria-hidden="true" /> Dashboard
         </Link>
         <span className={isLive ? styles.liveBadge : styles.statusBadge}>

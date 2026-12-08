@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useSyncExternalStore, useState, useTransition } from "react";
+import { useOptimistic, useState, useSyncExternalStore, useTransition } from "react";
 
 import { ensurePushPermissionAndRegister } from "../lib/push-client";
 import styles from "./match-follow-button.module.css";
@@ -53,6 +53,7 @@ export function MatchFollowButton({
 }: MatchFollowButtonProps) {
   const router = useRouter();
   const [following, setFollowing] = useState(initialFollowing);
+  const [optimisticFollowing, setOptimisticFollowing] = useOptimistic(following);
   const [notice, setNotice] = useState<Notice>(null);
   const [pending, startTransition] = useTransition();
   const started = useKickoffPassed(startAt, status);
@@ -62,6 +63,7 @@ export function MatchFollowButton({
       <Link
         className={[styles.liveAction, className].filter(Boolean).join(" ")}
         href={`/live/${matchId}` as never}
+        prefetch={false}
       >
         🔴 Vedi Live
       </Link>
@@ -73,56 +75,63 @@ export function MatchFollowButton({
       <Link
         className={[styles.liveAction, className].filter(Boolean).join(" ")}
         href={`/live/${matchId}` as never}
+        prefetch={false}
       >
         🔴 LIVE
       </Link>
     );
   }
 
-  async function toggleFollow() {
+  function toggleFollow() {
+    if (pending) return;
     setNotice(null);
-    const method = following ? "DELETE" : "POST";
-    try {
-      const response = await fetch(`/api/matches/${matchId}/follow`, { method });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        setNotice({
-          kind: "error",
-          text:
-            typeof payload.message === "string"
-              ? payload.message
-              : "Operazione non riuscita. Riprova.",
-        });
-        return;
-      }
+    const method = optimisticFollowing ? "DELETE" : "POST";
+    const nextFollowing = !optimisticFollowing;
 
-      const nextFollowing = Boolean(payload.result?.following ?? !following);
-      setFollowing(nextFollowing);
-
-      if (nextFollowing && method === "POST") {
-        const push = await ensurePushPermissionAndRegister();
-        if (push.status === "prompt_needed") {
+    startTransition(async () => {
+      setOptimisticFollowing(nextFollowing);
+      try {
+        const response = await fetch(`/api/matches/${matchId}/follow`, { method });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) {
           setNotice({
-            kind: "info",
-            text: "Vuoi ricevere aggiornamenti sulle partite che segui?",
+            kind: "error",
+            text:
+              typeof payload.message === "string"
+                ? payload.message
+                : "Operazione non riuscita. Riprova.",
           });
-        } else if (push.status === "denied") {
-          setNotice({
-            kind: "info",
-            text: "Partita seguita comunque.\nLe notifiche push sono disattivate.",
-          });
-        } else if (push.status === "error") {
-          setNotice({
-            kind: "info",
-            text: "Partita seguita. Errore registrazione device: puoi riprovare dalle impostazioni.",
-          });
+          return;
         }
-      }
 
-      startTransition(() => router.refresh());
-    } catch {
-      setNotice({ kind: "error", text: "Errore di rete. Riprova." });
-    }
+        const confirmedFollowing = Boolean(payload.result?.following ?? nextFollowing);
+        setFollowing(confirmedFollowing);
+
+        if (confirmedFollowing && method === "POST") {
+          const push = await ensurePushPermissionAndRegister();
+          if (push.status === "prompt_needed") {
+            setNotice({
+              kind: "info",
+              text: "Vuoi ricevere aggiornamenti sulle partite che segui?",
+            });
+          } else if (push.status === "denied") {
+            setNotice({
+              kind: "info",
+              text: "Partita seguita comunque.\nLe notifiche push sono disattivate.",
+            });
+          } else if (push.status === "error") {
+            setNotice({
+              kind: "info",
+              text: "Partita seguita. Errore registrazione device: puoi riprovare dalle impostazioni.",
+            });
+          }
+        }
+
+        router.refresh();
+      } catch {
+        setNotice({ kind: "error", text: "Errore di rete. Riprova." });
+      }
+    });
   }
 
   async function enableNotifications() {
@@ -142,14 +151,14 @@ export function MatchFollowButton({
   return (
     <div className={[styles.wrap, className].filter(Boolean).join(" ")}>
       <button
-        className={[following ? styles.followed : styles.follow, compact ? styles.compact : undefined]
+        className={[optimisticFollowing ? styles.followed : styles.follow, compact ? styles.compact : undefined]
           .filter(Boolean)
           .join(" ")}
         disabled={pending}
-        onClick={() => void toggleFollow()}
+        onClick={toggleFollow}
         type="button"
       >
-        {following ? "✓ Partita seguita" : "Segui partita"}
+        {optimisticFollowing ? "✓ Partita seguita" : "Segui partita"}
       </button>
       {notice && (
         <div className={notice.kind === "error" ? styles.noticeError : styles.notice} role="status">

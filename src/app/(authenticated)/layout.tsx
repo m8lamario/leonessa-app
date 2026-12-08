@@ -5,6 +5,8 @@ import { ReferralDeviceBootstrap } from "@/features/referral/components/referral
 import { RewardEventsProvider } from "@/features/rewards/components/reward-events-provider";
 import { getUserLPProfile } from "@/features/rewards/server";
 import { AppTopNav, BottomNavigation, ScreenLayout } from "@/shared/components";
+import { NavProgressProvider } from "@/shared/components/navigation/nav-progress";
+import { RouteCacheBust } from "@/shared/components/navigation/route-cache-bust";
 import { firstControlCenterHref, resolveTaskBarItems } from "@/shared/components/navigation/workspace-nav.config";
 
 import styles from "./authenticated-layout.module.css";
@@ -37,19 +39,22 @@ export default async function AuthenticatedLayout({
 
   return (
     <ScreenLayout>
-      <ReferralDeviceBootstrap />
-      <RewardEventsProvider />
-      <AppTopNav
-        controlCenterHref={firstControlCenterHref(granted)}
-        contexts={contexts?.contexts ?? []}
-        lpBalance={lpProfile.balance}
-        unreadCount={unreadCount}
-        userId={principal.userId}
-        userInitials={buildUserInitials(principal.user.name, principal.user.surname)}
-        xp={lpProfile.xp}
-      />
-      <div className={styles.content}>{children}</div>
-      <BottomNavigation activeRole={principal.activeAssignment.role} items={taskBar} />
+      <NavProgressProvider>
+        <ReferralDeviceBootstrap />
+        <RewardEventsProvider />
+        <RouteCacheBust />
+        <AppTopNav
+          controlCenterHref={firstControlCenterHref(granted)}
+          contexts={contexts?.contexts ?? []}
+          lpBalance={lpProfile.balance}
+          unreadCount={unreadCount}
+          userId={principal.userId}
+          userInitials={buildUserInitials(principal.user.name, principal.user.surname)}
+          xp={lpProfile.xp}
+        />
+        <div className={styles.content}>{children}</div>
+        <BottomNavigation activeRole={principal.activeAssignment.role} items={taskBar} />
+      </NavProgressProvider>
     </ScreenLayout>
   );
 }
