@@ -416,7 +416,9 @@ async function cleanupSandboxData() {
   await prisma.matchEvent.deleteMany({ where: { matchId: { in: sandboxMatchIds } } });
   await prisma.match.deleteMany({ where: { id: { in: sandboxMatchIds } } });
   await prisma.event.deleteMany({ where: { competition: { slug: LEONESSA_SLUG } } });
-  await prisma.newsArticle.deleteMany({ where: { slug: { startsWith: "sandbox-" } } });
+  await prisma.newsArticle.deleteMany({
+    where: { slug: { startsWith: "sandbox-" }, competition: { slug: LEONESSA_SLUG } },
+  });
   await prisma.notification.deleteMany({ where: { userId: { in: sandboxUserIds } } });
   // Player users/team members may be referenced by non-sandbox fantasy teams; keep them for isolation.
   await prisma.user.deleteMany({ where: { email: { startsWith: "sandbox-user-" } } });

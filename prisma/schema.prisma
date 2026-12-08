@@ -204,6 +204,7 @@ model FantasyPlayerValueHistory {
   player    TeamMember @relation(fields: [playerId], references: [id], onDelete: Cascade)
 
   @@index([playerId, createdAt])
+  @@index([createdAt])
 }
 
 model FantasyScore {
