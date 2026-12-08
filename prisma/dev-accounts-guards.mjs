@@ -1,4 +1,6 @@
 const LOCAL_DATABASE_HOSTS = new Set(["localhost", "127.0.0.1"]);
+const NEON_HOST_SUFFIX = ".neon.tech";
+const PRODUCTION_NEON_ENDPOINT_PREFIX = "ep-wispy-resonance-bgynceqm";
 
 export const LOCAL_DATABASE_REFUSAL = "Rifiuto: DATABASE_URL deve puntare a localhost o 127.0.0.1.";
 
@@ -10,13 +12,41 @@ export const SHORT_PASSWORD_REFUSAL =
 
 const MIN_PASSWORD_LENGTH = 12;
 
-function assertLocalHost(hostname) {
-  if (!LOCAL_DATABASE_HOSTS.has(hostname.toLowerCase())) {
-    throw new Error(LOCAL_DATABASE_REFUSAL);
-  }
+function firstLabel(hostname) {
+  const dot = hostname.indexOf(".");
+  return dot === -1 ? hostname : hostname.slice(0, dot);
 }
 
-function assertLocalHostList(value, allowLocalhostName) {
+function isForbiddenProductionNeonHost(hostname) {
+  return firstLabel(hostname).startsWith(PRODUCTION_NEON_ENDPOINT_PREFIX);
+}
+
+function resolveAllowedNeonHost(allowedDbHost) {
+  if (typeof allowedDbHost !== "string") return null;
+  const normalized = allowedDbHost.trim().toLowerCase();
+  if (!normalized.endsWith(NEON_HOST_SUFFIX)) return null;
+  return normalized;
+}
+
+function assertAllowedHost(hostname, allowedNeonHost, allowLocalhostName) {
+  const normalized = hostname.toLowerCase();
+
+  if (isForbiddenProductionNeonHost(normalized)) {
+    throw new Error(LOCAL_DATABASE_REFUSAL);
+  }
+
+  if (LOCAL_DATABASE_HOSTS.has(normalized)) {
+    if (normalized === "127.0.0.1") return;
+    if (allowLocalhostName) return;
+    throw new Error(LOCAL_DATABASE_REFUSAL);
+  }
+
+  if (allowedNeonHost !== null && normalized === allowedNeonHost) return;
+
+  throw new Error(LOCAL_DATABASE_REFUSAL);
+}
+
+function assertAllowedHostList(value, allowedNeonHost, allowLocalhostName) {
   if (value === null) return;
 
   const hosts = value
@@ -29,10 +59,7 @@ function assertLocalHostList(value, allowLocalhostName) {
   }
 
   for (const host of hosts) {
-    const normalized = host.toLowerCase();
-    if (normalized === "127.0.0.1") continue;
-    if (allowLocalhostName && normalized === "localhost") continue;
-    throw new Error(LOCAL_DATABASE_REFUSAL);
+    assertAllowedHost(host, allowedNeonHost, allowLocalhostName);
   }
 }
 
@@ -52,7 +79,15 @@ export function assertNotProduction(nodeEnv, vercelEnv) {
   }
 }
 
-export function assertLocalDatabaseUrl(url) {
+/**
+ * Accepts loopback hosts always. A non-local host is accepted only when it
+ * matches `allowedDbHost` exactly (case-insensitive) and that value ends with
+ * `.neon.tech`. Defaults to `process.env.DEV_ACCOUNTS_ALLOWED_DB_HOST`.
+ */
+export function assertLocalDatabaseUrl(
+  url,
+  allowedDbHost = process.env.DEV_ACCOUNTS_ALLOWED_DB_HOST,
+) {
   if (typeof url !== "string" || url.trim() === "") {
     throw new Error(LOCAL_DATABASE_REFUSAL);
   }
@@ -64,9 +99,10 @@ export function assertLocalDatabaseUrl(url) {
     throw new Error(LOCAL_DATABASE_REFUSAL);
   }
 
-  assertLocalHost(parsed.hostname);
-  assertLocalHostList(parsed.searchParams.get("host"), true);
-  assertLocalHostList(parsed.searchParams.get("hostaddr"), false);
+  const allowedNeonHost = resolveAllowedNeonHost(allowedDbHost);
+  assertAllowedHost(parsed.hostname, allowedNeonHost, true);
+  assertAllowedHostList(parsed.searchParams.get("host"), allowedNeonHost, true);
+  assertAllowedHostList(parsed.searchParams.get("hostaddr"), allowedNeonHost, false);
 }
 
 export function assertPasswordLength(password) {
