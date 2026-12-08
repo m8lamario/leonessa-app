@@ -1,6 +1,6 @@
 # Current State
 
-Last verified: 2026-09-15 (Foundation / Plan 01 implementation)  
+Last verified: 2026-12-08 (Fase 1 chiusura #23/#24/#25; Plan 01 still IN PROGRESS)  
 Allowed statuses: `COMPLETE`, `IN PROGRESS`, `BLOCKED`, `NOT STARTED`  
 Policy: code existence is insufficient for COMPLETE; global Definition of Done and the owning execution plan must pass.
 
@@ -11,12 +11,12 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 | Stack/foundation | IN PROGRESS | Next 16 App Router, React 19, TS strict, CSS Modules, Prisma/PostgreSQL, Auth.js, Capacitor, Sentry/Pino | clean runtime boundaries, integration/E2E coverage, deployment scheduler |
 | Authentication | IN PROGRESS | Google/Credentials, bcrypt, JWT session, Prisma adapter, registration, onboarding, verification, password recovery/change | broad rate limiting, consistent errors, security/E2E audit |
 | Roles | IN PROGRESS | multi-row UserRole with nullable scope FKs, assignment/revocation timestamps, primary role | SPONSOR role, CHECK constraints after data validation, scoped backfill |
-| Permissions/RBAC | IN PROGRESS | Permission catalog, RolePermission defaults, UserRolePermission ALLOW/DENY, `requireCapability`/`can`/principal resolver; inventoried admin/internal/dev guards migrated | remaining non-inventoried surfaces, Control Center permission admin UI |
-| Active workspace | IN PROGRESS | per-account `ActiveContextPreference`, GET/POST `/api/account/contexts`+`/context`, AccountMenu Visualizza come | deep-link auto-switch UX, device-specific preference |
+| Permissions/RBAC | IN PROGRESS | Catalog + DENY/scope/revocation Postgres tests; route/page guard inventory + allowlist; `guardAdminSandbox` authz before sandbox-off; ORGANIZER exclusions include reward catalog/redemption (partner + kickoff still granted). HTTP matrix is local-only (`scripts/dev/authz-matrix.mjs`) | Control Center permission admin UI; ORGANIZER `/admin` deep-link vs `sponsor.initiative.manage` (nav frozen); no mass migrate of consumer `requireUser` |
+| Active workspace | IN PROGRESS | Preference → primary → USER fallback unit-tested; HTTP matrix checks `dev-multi` (PLAYER+STAFF) and `dev-revoked` (USER only). One task bar: existing `workspace-nav.config.test.ts` (file frozen) | deep-link auto-switch UX; device-specific preference excluded by ADR-P02 |
 | Navigation shell | IN PROGRESS | Logo+XP+LP+Avatar, account menu with context switch, permission-filtered task bar (one bar per workspace), `/fanta/team` hide, duplicate Account item removed, Dashboard identity/Profilo uses `/u/[userId]` | remaining workspace pages (later plans), Control Center dedicated shell (Plan 06) |
 | Design system | IN PROGRESS | tokens, shared primitives/states, typography, responsive CSS, haptics, reduced-motion global CSS | systematic reuse/a11y/visual audits |
 | API architecture | IN PROGRESS | 71 Route Handlers, Zod in some boundaries, AppError type | consistent envelope/request id, validation, origin/CSRF, pagination/rate limits |
-| Test platform | IN PROGRESS | 30 Vitest unit files; CI runs lint and unit tests | DB integration, components/E2E/mobile |
+| Test platform | IN PROGRESS | Vitest unit + Postgres integration (CI migrate deploy + test; slug/authz/social/sandbox snapshot). Local `db:verify` + optional `authz-matrix.mjs` | components/E2E/mobile; HTTP matrix not in CI |
 | Audit/logging | IN PROGRESS | Pino, Sentry, AuditLog writes in auth/economy/referral; SandboxAuditLog | one audit service/schema, wider coverage, viewer, retention/redaction |
 | Deployment | IN PROGRESS | CI lint/typecheck/Prisma/build/migrate/test; Vercel/managed PostgreSQL docs; Capacitor remote server | scheduled jobs, backup/restore/runbook, clean Edge imports |
 
@@ -35,7 +35,7 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 | Staff | NOT STARTED | Shift/Assignment/CheckIn schema only; feature index empty | full services/API/UI/security/rewards |
 | Staff Manager | NOT STARTED | no capability model | capability bundle on STAFF |
 | Sponsors/Partners | IN PROGRESS | Partner + SponsorLeague models/admin/user ranking | SPONSOR role/scope/workspace, published benefits/report privacy |
-| Competitions | IN PROGRESS | Competition model and ESL upsert/status | Control Center lifecycle, multi-competition policies |
+| Competitions | IN PROGRESS | Distinct edition slugs (`leonessa-cup` runtime vs `leonessa-cup-2026` seed); no read alias (ADR-044). Seed keeps teams on the seed row | Which slug is the past edition (ask Mario); archive UI (#32); Control Center lifecycle |
 | Matches/events | IN PROGRESS | ESL sync, Match/MatchEvent, live/follow/prediction/Fanta hooks | approved-result revision/replay across ranking, predictions, Fanta and Economy |
 | School ranking | IN PROGRESS | idempotent finished-match processing | hardcoded rule governance/correction/reconciliation |
 | Missions | IN PROGRESS | schema and read UI; email verification mission integration | general creation/progress/claim engine and Economy adapter |
@@ -70,8 +70,8 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 | Market/Budget | IN PROGRESS | transactional market, transfers, window, value history | Competition-scoped cutoff rechecked in transaction, Fanta Budget naming, retry/reconciliation |
 | Scoring | BLOCKED | one pure scoring engine and unit tests exist, but production reads editable current roster and incomplete participation input | immutable lineup/participation/rule snapshots and versioned match facts |
 | Matchdays/lineup | BLOCKED | confirmation stores timestamp but not immutable formation; vacancies/substitutions/close-day exist | snapshot formation valid at kickoff and prove delayed scoring determinism |
-| Ranking/social/profile | IN PROGRESS | total points, social activity, player profiles, dashboard | privacy/performance/reconciliation |
-| Fanta Control Center | IN PROGRESS | Sandbox writes guarded in services (`assertSandbox*` 403/404); overview/matchdays/anomalies/inspectors scoped where cheap; `FantasyMatchday` still globally unique (TODO FA4) | remaining global reads, FA4 recalc snapshot test, prove no production row can change |
+| Ranking/social/profile | IN PROGRESS | `getSocialDashboard` / GET `/fanta/social` are read-only; KING/COMPETITIVE/TOP10/TALENT_SCOUT/TRADER grant on scoring/market writes (FOUNDER on team create) | privacy/performance/reconciliation |
+| Fanta Control Center | IN PROGRESS | Matchday list/count only rows with sandbox user scores or lineup selections; recalc snapshot test is self-fixture; seed news delete scoped to sandbox competition | `FantasyMatchday` still globally unique (no `competitionId`); remaining global reads |
 
 ## Known blockers and warnings
 
@@ -82,15 +82,17 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 | Accreditation rules | BLOCKED | Entitlement types, transferability, validity, and reward eligibility are not defined. |
 | Production Fanta corrections | BLOCKED | Reversal/replay product and audit policy is not approved. |
 | Fanta lineup determinism | BLOCKED | Production scoring can use `FantasyTeam.players` after kickoff because `FantasyLineupConfirmation` has no player snapshot. |
-| Sandbox data isolation | IN PROGRESS | Write paths scoped to `sandbox-` + `@leonessacup.test` and competition `leonessa-cup-sandbox`; production `processMatch` default unchanged. Remaining: FA4 snapshot test, some Control Center reads, seed news delete by slug. |
-| Seed/runtime Cup slug drift | IN PROGRESS | Canonical slug `leonessa-cup` with dual-read alias `leonessa-cup-2026` (ADR-043). Existing UserRole rows remain global. | Merge/backfill scoped competitionId only after product confirms a single row. |
-| ORGANIZER vs ADMIN call sites | IN PROGRESS | Inventoried routes mapped to named capabilities. Default ORGANIZER seed excludes Sandbox manage and Economy mutation (ADR-038). Scoring is ADMIN default / ORGANIZER optional grant. | Optional ORGANIZER grants via assignment overrides when operations need them. |
+| Sandbox data isolation | IN PROGRESS | Write paths scoped to `sandbox-` + `@leonessacup.test` and competition `leonessa-cup-sandbox`; production `processMatch` default unchanged. Snapshot recalc test no longer needs `sandbox:seed`. Seed news delete uses slug + sandbox competition. Isolation of `FantasyMatchday` remains approximate until a later additive schema change. |
+| Seed/runtime Cup slug drift | IN PROGRESS | ADR-044: two edition rows, no alias. Product reads stay on `leonessa-cup`; seed teams stay on `leonessa-cup-2026`. Dev role scopes unchanged. Confirm with Mario which slug is the past edition before moving roles/data. Archive of past editions is backlog (#32). |
+| ORGANIZER vs ADMIN call sites | IN PROGRESS | Catalog + Postgres + local HTTP matrix: ORGANIZER denied economy mutation/sandbox/scoring/leghe; granted `partner.manage` and `communication.global.publish`. `guardAdminSandbox` returns 401/403 before sandbox-off. Optional ORGANIZER grants via assignment overrides. Frozen nav: ORGANIZER with only `partner.manage` can be sent to `/admin/leghe`. |
 | Public technical surfaces | IN PROGRESS | `/cup/dev` and `src/app/sentry-example-page` are routable; `/api/dev/*` exists (most gated by sandbox+ADMIN\|ORGANIZER). Production gating is Plan 08. |
 | Build runtime warning | IN PROGRESS | Build succeeds but Edge instrumentation import traces include Node `crypto` from FCM and reward catalog modules. |
 | Scheduler reliability | IN PROGRESS | instrumentation uses process-local `setInterval`, unsuitable as sole production scheduler on serverless/multi-instance deployments. |
 | Prisma config deprecation | IN PROGRESS | Schema validation passes, but Prisma warns that `package.json#prisma` must move to `prisma.config.ts` before Prisma 7. |
 
 ## Verification baseline
+
+Executed on 2026-12-08 after Fase 1 chiusura (#23/#24/#25): unit + integration tests, `prisma:validate`, `db:verify` (one Competition row per known slug), local HTTP matrix script present but not in CI. Plan 01 remains IN PROGRESS.
 
 Executed on 2026-09-15 after Foundation (Plan 01):
 
@@ -129,6 +131,8 @@ Implemented:
 
 Deferred: Player/Staff/Representative/Sponsor pages (nav placeholders 404), CHECK/partial-unique enforcement, SPONSOR enum, Control Center shell (Plan 06), EconomyOperation (01B), Fanta snapshots (01C).
 
+Plan 01 remains **IN PROGRESS**. DoD not met: keyboard/320px/focus UI (navigation owned by another worker); CHECK constraints not applied; Control Center role/permission admin UI absent; deep-link auto-switch absent; per-device preference excluded by ADR-P02; `FantasyMatchday` still globally unique; `cup/dev`, cup APIs, school ranking API, sentry examples stay public until a product decision.
+
 ## Evidence index
 
 - stack/scripts: `package.json`
@@ -158,3 +162,12 @@ superati da #9.
 servizio; `processMatch` di produzione invariato. Non COMPLETE: restano FA4
 (test snapshot recalc), letture `FantasyMatchday` senza `competitionId`, e il
 delete news dello seed per solo slug.
+
+2026-12-08 — Fase 1 chiusura (#23/#24/#25). Prove: resolver edizioni (unit +
+Postgres upsert due slug → due id); inventario guard/allowlist; catalogo
+ORGANIZER; DENY/scope/revoca Postgres; snapshot recalc autosufficiente;
+social GET senza INSERT; matchday produzione escluso dal Control Center;
+`db:verify` una riga Competition per slug; script `authz-matrix.mjs` (non CI).
+Non provato in questo branch: UI tastiera/320px/focus (nav congelata); CHECK
+di scope; UI admin ruoli/permessi; deep-link auto-switch; quale slug sia
+l’edizione passata. Plan 01 resta IN PROGRESS.
