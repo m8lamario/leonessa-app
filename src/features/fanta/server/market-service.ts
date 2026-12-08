@@ -6,6 +6,7 @@ import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { AppError } from "@/utils/errors";
 import { getMatchdayRound } from "../lib/scoring-engine";
+import { getLatestValueHistoryOldValues } from "./latest-value-history";
 import { recordActivity } from "./social-service";
 import { MARKET, STARTER_LIMITS } from "../constants/fanta";
 import { validateRosterPlayers } from "../lib/lineup-validation";
@@ -625,9 +626,41 @@ export async function changeCaptain(userId: string, playerId: string) {
 }
 
 export async function getMarketDashboard(userId: string): Promise<MarketDashboardDto> {
-  const status = await getMarketStatus();
+  const [status, openPool, history] = await Promise.all([
+    getMarketStatus(),
+    prisma.teamMember.findMany({
+      where: { role: "PLAYER", leftAt: null, user: { deletedAt: null } },
+      select: {
+        id: true,
+        fantasyValue: true,
+        fantasyRole: true,
+        _count: { select: { fantasySelections: true } },
+        user: { select: { name: true, surname: true } },
+        team: { select: { school: { select: { shortName: true } } } },
+      },
+    }),
+    prisma.fantasyPlayerValueHistory.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 12,
+      select: {
+        playerId: true,
+        oldValue: true,
+        newValue: true,
+        createdAt: true,
+        player: {
+          select: {
+            user: { select: { name: true, surname: true } },
+            team: { select: { school: { select: { shortName: true } } } },
+          },
+        },
+      },
+    }),
+  ]);
   const round = getMatchdayRound(status.nextKickoff ?? new Date());
-  const team = await getFantasyTeamWithSquad(userId, round);
+  const [team, latestOldValues] = await Promise.all([
+    getFantasyTeamWithSquad(userId, round),
+    getLatestValueHistoryOldValues(openPool.map((player) => player.id)),
+  ]);
   const confirmation = team
     ? await prisma.fantasyLineupConfirmation.findFirst({
         where: { fantasyTeamId: team.id, matchday: { round } },
@@ -635,44 +668,31 @@ export async function getMarketDashboard(userId: string): Promise<MarketDashboar
       })
     : null;
 
-  const openPool = await prisma.teamMember.findMany({
-    where: { role: "PLAYER", leftAt: null, user: { deletedAt: null } },
-    select: {
-      id: true,
-      fantasyValue: true,
-      fantasyRole: true,
-      valueHistory: { orderBy: { createdAt: "desc" }, take: 1, select: { oldValue: true } },
-      _count: { select: { fantasySelections: true } },
-      user: { select: { name: true, surname: true } },
-      team: { select: { school: { select: { shortName: true } } } },
-    },
-  });
-
   const ownedIds = new Set(team?.squad.map((entry) => entry.playerId) ?? []);
-  const toDto = (player: (typeof openPool)[number]): PlayerMarketDto => ({
-    id: player.id,
-    name: [player.user.name, player.user.surname].filter(Boolean).join(" ") || "Giocatore",
-    school: player.team.school.shortName,
-    role: (fantasyRoles.includes(player.fantasyRole as FantasyRole)
-      ? player.fantasyRole
-      : "CENTROCAMPISTA") as FantasyRole,
-    fantasyValue: player.fantasyValue,
-    change: player.valueHistory[0] ? player.fantasyValue - player.valueHistory[0].oldValue : 0,
-    trend: trendOf({
+  const toDto = (player: (typeof openPool)[number]): PlayerMarketDto => {
+    const oldValue = latestOldValues.get(player.id);
+    const change = oldValue !== undefined ? player.fantasyValue - oldValue : 0;
+    return {
+      id: player.id,
+      name: [player.user.name, player.user.surname].filter(Boolean).join(" ") || "Giocatore",
+      school: player.team.school.shortName,
+      role: (fantasyRoles.includes(player.fantasyRole as FantasyRole)
+        ? player.fantasyRole
+        : "CENTROCAMPISTA") as FantasyRole,
       fantasyValue: player.fantasyValue,
-      _marketChange: player.valueHistory[0]
-        ? player.fantasyValue - player.valueHistory[0].oldValue
-        : 0,
-    }),
-    owned: ownedIds.has(player.id),
-    badge: badgeOf({
-      fantasyValue: player.fantasyValue,
-      _marketChange: player.valueHistory[0]
-        ? player.fantasyValue - player.valueHistory[0].oldValue
-        : 0,
-      _squadCount: player._count.fantasySelections,
-    }),
-  });
+      change,
+      trend: trendOf({
+        fantasyValue: player.fantasyValue,
+        _marketChange: change,
+      }),
+      owned: ownedIds.has(player.id),
+      badge: badgeOf({
+        fantasyValue: player.fantasyValue,
+        _marketChange: change,
+        _squadCount: player._count.fantasySelections,
+      }),
+    };
+  };
 
   const all = openPool.map(toDto);
   const rising = all
@@ -683,23 +703,6 @@ export async function getMarketDashboard(userId: string): Promise<MarketDashboar
     .filter((player) => !player.owned && player.change < 0)
     .sort((a, b) => a.change - b.change)
     .slice(0, 6);
-
-  const history = await prisma.fantasyPlayerValueHistory.findMany({
-    orderBy: { createdAt: "desc" },
-    take: 12,
-    select: {
-      playerId: true,
-      oldValue: true,
-      newValue: true,
-      createdAt: true,
-      player: {
-        select: {
-          user: { select: { name: true, surname: true } },
-          team: { select: { school: { select: { shortName: true } } } },
-        },
-      },
-    },
-  });
 
   return {
     status: {
