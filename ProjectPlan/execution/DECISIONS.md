@@ -47,7 +47,8 @@ Change policy: an agent may not silently contradict an ACCEPTED decision. It mus
 | ADR-040 | ACCEPTED | `/u/[userId]` remains behind the authenticated shell until a separate product decision makes Leonessa profiles anonymously public. `/player/[teamMemberId]` is already a public sporting/Fanta profile and stays outside that shell. |
 | ADR-041 | ACCEPTED | The Player workspace must not be mounted under `src/app/player/`. That tree is the public TeamMember profile. Private player routes use `/player-workspace`. |
 | ADR-042 | ACCEPTED | `execution/AGENT-INSTRUCTIONS.md` is the canonical operating contract for coding agents. It does not replace architecture documents; it defines how to execute them. Status tokens remain the spaced CURRENT-STATE values. |
-| ADR-043 | ACCEPTED | Canonical Leonessa Cup slug is runtime `leonessa-cup`. Seed slug `leonessa-cup-2026` is an alias. Reads may dual-lookup both rows. Existing `UserRole` assignments remain global (`competitionId` null) until a later scoped backfill. Do not merge or delete either Competition row in Foundation. |
+| ADR-043 | SUPERSEDED | Canonical Leonessa Cup slug is runtime `leonessa-cup`. Seed slug `leonessa-cup-2026` is an alias. Reads may dual-lookup both rows. Existing `UserRole` assignments remain global (`competitionId` null) until a later scoped backfill. Do not merge or delete either Competition row in Foundation. Superseded by ADR-044. |
+| ADR-044 | ACCEPTED | D13: `leonessa-cup` and `leonessa-cup-2026` are distinct Competition editions. No read alias, merge, or global `UserRole.competitionId` backfill. Past-edition archive is backlog (#32). Which slug is the past edition is unconfirmed — ask Mario before moving role scope or data. |
 
 ## Provisional decisions requiring validation during execution
 
@@ -93,14 +94,25 @@ Supersedes:
 Evidence:
 ```
 
+ID: ADR-044
+Date: 2026-12-08
+Status: ACCEPTED
+Context: Seed upserts both `leonessa-cup` and `leonessa-cup-2026` with the same season dates. Product reads used `leonessa-cup`; teams/rosters stay on `leonessa-cup-2026`. ADR-043 treated the seed slug as a dual-read alias. Mario resolved D13 on 8 Dec 2026: they are distinct editions.
+Decision: Each slug resolves only to its own Competition row. No merge, no read alias, no global `UserRole.competitionId` backfill. Product reads keep `leonessa-cup` (runtime constant). Teams/rosters remain on `leonessa-cup-2026` for now. Archive of a past edition is backlog (issue “Archivio edizioni passate Leonessa Cup”, #32), not a new table in this work. OPEN: which slug is the past edition is not confirmed — ask Mario before changing role scope or moving data.
+Consequences: Dashboards that filter `leonessa-cup` do not see the seeded roster on `leonessa-cup-2026`. Dev STAFF/ORGANIZER assignments stay on the seed row until a later, confirmed move. Dual-read helpers are removed.
+Migration/rollback: Identifier helpers only; no Competition delete/merge. Restore ADR-043 dual-read comments if product reverses D13.
+Supersedes: ADR-043
+Evidence: `src/features/cup/lib/competition-identifiers.ts`, `prisma/seed.mjs`, issue #32
+
 ID: ADR-043
 Date: 2026-09-15
-Status: ACCEPTED
+Status: SUPERSEDED
 Context: Seed used `leonessa-cup-2026` while runtime ESL/Cup helpers use `leonessa-cup`. Foundation must not attach `UserRole.competitionId` until identifiers are reconciled.
 Decision: Canonical slug is `leonessa-cup`. `leonessa-cup-2026` remains a dual-read alias. Existing role assignments stay global/null-scoped. Rows are not merged.
 Consequences: Scoped ORGANIZER/STAFF assignments can later point at either id after an explicit backfill. Product reads should dual-lookup when resolving the Cup.
 Migration/rollback: Additive seed upsert of the canonical slug; no row deletion.
 Supersedes: none
+Superseded-by: ADR-044
 Evidence: `src/features/cup/lib/competition-identifiers.ts`, `prisma/seed.mjs`
 
 ID: ADR-P02

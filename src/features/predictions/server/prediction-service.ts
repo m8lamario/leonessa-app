@@ -2,6 +2,7 @@ import "server-only";
 
 import { Prisma, type MatchPredictionChoice, type MatchStatus } from "@prisma/client";
 
+import { slugForLeonessaCupEdition } from "@/features/cup/lib/competition-identifiers";
 import { prisma } from "@/lib/prisma";
 import {
   awardLPInTransaction,
@@ -24,12 +25,11 @@ import {
   resolvePenaltyAmount,
   type MatchStatusForPrediction,
 } from "../lib/prediction-domain";
+import type { DashboardPrediction } from "../types";
 
 type TransactionClient = Prisma.TransactionClient;
 
-const LEONESSA_CUP_SLUG = "leonessa-cup";
-
-import type { DashboardPrediction } from "../types";
+const LEONESSA_CUP_SLUG = slugForLeonessaCupEdition("runtime");
 
 function toMatchStatus(status: MatchStatus): MatchStatusForPrediction {
   return status;
@@ -212,7 +212,11 @@ async function settleOnePrediction(
             ? awarded.pointTransaction
             : null;
       if (!transactionRow) {
-        throw new AppError("INTERNAL_ERROR", "Impossibile registrare la ricompensa del pronostico.", 500);
+        throw new AppError(
+          "INTERNAL_ERROR",
+          "Impossibile registrare la ricompensa del pronostico.",
+          500,
+        );
       }
       rewardAmount = transactionRow.amount;
       pointTransactionId = transactionRow.id;
@@ -233,7 +237,11 @@ async function settleOnePrediction(
     }
   }
 
-  if (outcome.status === "SETTLED_WRONG" && input.rewards.incorrectEnabled && input.rewards.incorrectLp > 0) {
+  if (
+    outcome.status === "SETTLED_WRONG" &&
+    input.rewards.incorrectEnabled &&
+    input.rewards.incorrectLp > 0
+  ) {
     const balance = await transaction.userLPBalance.findUnique({
       where: { userId: input.prediction.userId },
       select: { balance: true },
@@ -273,7 +281,8 @@ async function settleOnePrediction(
       xpDelta: xpAwarded,
       lpDelta,
       title: outcome.status === "SETTLED_CORRECT" ? "Pronostico corretto" : "Pronostico errato",
-      sourceKey: outcome.status === "SETTLED_CORRECT" ? "prediction.correct" : "prediction.incorrect",
+      sourceKey:
+        outcome.status === "SETTLED_CORRECT" ? "prediction.correct" : "prediction.incorrect",
       idempotencyKey: eventKey,
     });
   }

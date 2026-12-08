@@ -1,6 +1,7 @@
+import { slugForLeonessaCupEdition } from "../lib/competition-identifiers";
 import type { Match, MatchStatus, MatchVenue, Team } from "../types";
 
-const LEONESSA_CUP_SLUG = "leonessa-cup";
+const LEONESSA_CUP_SLUG = slugForLeonessaCupEdition("runtime");
 
 type EslTeam = {
   id: number | string;

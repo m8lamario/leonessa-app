@@ -48,6 +48,9 @@ async function main() {
     });
   }
 
+  // Distinct editions (D13). Product reads use `leonessa-cup` (runtime slug).
+  // Teams and rosters stay on `leonessa-cup-2026` so a re-run does not duplicate squads.
+  // Which slug is the past edition is not confirmed — do not move roles or data between them.
   const competition = await prisma.competition.upsert({
     where: { slug: "leonessa-cup-2026" },
     update: { deletedAt: null },

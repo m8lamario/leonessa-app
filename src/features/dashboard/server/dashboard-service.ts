@@ -2,6 +2,7 @@ import "server-only";
 
 import type { Prisma } from "@prisma/client";
 
+import { slugForLeonessaCupEdition } from "@/features/cup/lib/competition-identifiers";
 import { prisma } from "@/lib/prisma";
 import { ACHIEVEMENTS } from "@/features/fanta/achievements";
 import { getMarketStatus } from "@/features/fanta/server";
@@ -23,7 +24,7 @@ import type {
   DashboardNewsArticle,
 } from "../types";
 
-const LEONESSA_CUP_SLUG = "leonessa-cup";
+const LEONESSA_CUP_SLUG = slugForLeonessaCupEdition("runtime");
 
 const dateFormatter = new Intl.DateTimeFormat("it-IT", {
   day: "2-digit",
@@ -98,14 +99,12 @@ function mapEvent(event: DashboardEventRow): DashboardEvent {
   };
 }
 
-function mapMission(
-  userMission: {
-    id: string;
-    progress: number;
-    status: keyof typeof missionStatusLabels;
-    mission: { title: string; description: string; rewardPoints: number; rewardLp: number };
-  },
-): DashboardMission {
+function mapMission(userMission: {
+  id: string;
+  progress: number;
+  status: keyof typeof missionStatusLabels;
+  mission: { title: string; description: string; rewardPoints: number; rewardLp: number };
+}): DashboardMission {
   return {
     id: userMission.id,
     title: userMission.mission.title,
@@ -456,20 +455,22 @@ async function getDashboardActivity(
     ];
   });
 
-  const achievements: DashboardActivity[] = [...achievementRows, ...followedAchievementRows].map((row) => {
-    const catalog = ACHIEVEMENTS[row.code as keyof typeof ACHIEVEMENTS];
-    return {
-      id: `achievement-${row.id}`,
-      kind: "achievement" as const,
-      title: `${formatUserName(row.user)} ha sbloccato ${catalog?.title ?? "un achievement Fanta"}`,
-      detail: catalog?.description ?? null,
-      occurredAt: row.unlockedAt.toISOString(),
-      icon: catalog?.icon ?? "sparkles",
-      actorUserId: row.userId,
-      href: `/u/${row.userId}`,
-      fromFollowed: fromFollowed(row.userId),
-    };
-  });
+  const achievements: DashboardActivity[] = [...achievementRows, ...followedAchievementRows].map(
+    (row) => {
+      const catalog = ACHIEVEMENTS[row.code as keyof typeof ACHIEVEMENTS];
+      return {
+        id: `achievement-${row.id}`,
+        kind: "achievement" as const,
+        title: `${formatUserName(row.user)} ha sbloccato ${catalog?.title ?? "un achievement Fanta"}`,
+        detail: catalog?.description ?? null,
+        occurredAt: row.unlockedAt.toISOString(),
+        icon: catalog?.icon ?? "sparkles",
+        actorUserId: row.userId,
+        href: `/u/${row.userId}`,
+        fromFollowed: fromFollowed(row.userId),
+      };
+    },
+  );
 
   const scores: DashboardActivity[] = [...scoreRows, ...followedScoreRows].map((row) => ({
     id: `score-${row.id}`,
@@ -547,7 +548,9 @@ export async function getDashboardData(
           id: true,
           progress: true,
           status: true,
-          mission: { select: { title: true, description: true, rewardPoints: true, rewardLp: true } },
+          mission: {
+            select: { title: true, description: true, rewardPoints: true, rewardLp: true },
+          },
         },
         orderBy: { createdAt: "asc" },
         take: 3,
@@ -562,7 +565,12 @@ export async function getDashboardData(
               draws: true,
               losses: true,
             },
-            orderBy: [{ totalPoints: "desc" }, { wins: "desc" }, { draws: "desc" }, { losses: "asc" }],
+            orderBy: [
+              { totalPoints: "desc" },
+              { wins: "desc" },
+              { draws: "desc" },
+              { losses: "asc" },
+            ],
           })
         : [],
       competitionId

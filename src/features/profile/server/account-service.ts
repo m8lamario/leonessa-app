@@ -2,6 +2,7 @@ import "server-only";
 
 import type { TeamApplicationKind, TeamApplicationStatus } from "@prisma/client";
 
+import { slugForLeonessaCupEdition } from "@/features/cup/lib/competition-identifiers";
 import { prisma } from "@/lib/prisma";
 
 import { formatUserName } from "../lib/identity";
@@ -12,7 +13,7 @@ import type {
   ProfileApplication,
 } from "../types/profile";
 
-const LEONESSA_CUP_SLUG = "leonessa-cup";
+const LEONESSA_CUP_SLUG = slugForLeonessaCupEdition("runtime");
 
 const dateFormatter = new Intl.DateTimeFormat("it-IT", {
   day: "2-digit",
