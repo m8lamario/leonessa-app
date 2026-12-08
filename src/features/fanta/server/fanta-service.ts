@@ -2,10 +2,18 @@ import "server-only";
 
 import { Prisma } from "@prisma/client";
 
+import { slugForLeonessaCupEdition } from "@/features/cup/lib/competition-identifiers";
 import { awardFromSourceInTransaction } from "@/features/rewards/server";
 import { prisma } from "@/lib/prisma";
 import { AppError } from "@/utils/errors";
-import { INITIAL_BUDGET, MIN_BENCH_SIZE, MAX_BENCH_SIZE, STARTER_SIZE, STARTER_LIMITS, BENCH_LIMITS } from "../constants/fanta";
+import {
+  INITIAL_BUDGET,
+  MIN_BENCH_SIZE,
+  MAX_BENCH_SIZE,
+  STARTER_SIZE,
+  STARTER_LIMITS,
+  BENCH_LIMITS,
+} from "../constants/fanta";
 import { getLatestValueHistoryOldValues } from "./latest-value-history";
 import { grantAchievement, recordActivity } from "./social-service";
 import type { FantasyRole } from "../types";
@@ -65,7 +73,7 @@ export async function getFantasyDashboardData(userId: string) {
         deletedAt: null,
         status: { in: ["SCHEDULED", "LIVE"] },
         startAt: { gte: new Date() },
-        competition: { slug: "leonessa-cup" },
+        competition: { slug: slugForLeonessaCupEdition("runtime") },
       },
       select: {
         id: true,
@@ -254,7 +262,11 @@ function validateInput(
   }
   const allIds = [...input.starterIds, ...input.benchIds];
   if (new Set(allIds).size !== allIds.length) {
-    throw new AppError("BAD_REQUEST", "Non ci possono essere duplicati tra titolari e riserve.", 400);
+    throw new AppError(
+      "BAD_REQUEST",
+      "Non ci possono essere duplicati tra titolari e riserve.",
+      400,
+    );
   }
   if (!input.captainId || !input.starterIds.includes(input.captainId)) {
     throw new AppError("BAD_REQUEST", "Il capitano deve essere uno degli 11 titolari.", 400);

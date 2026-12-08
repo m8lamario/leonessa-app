@@ -1,6 +1,7 @@
 import { Prisma, type MatchStatus as PrismaMatchStatus } from "@prisma/client";
 
 import { env } from "@/env";
+import { slugForLeonessaCupEdition } from "@/features/cup/lib/competition-identifiers";
 import { settleDuePredictions } from "@/features/predictions/server";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
@@ -9,7 +10,7 @@ import { LeonessaMatchesService } from "../services/LeonessaMatchesService";
 import type { Match, Team } from "../types";
 import { processFinishedMatches } from "./ranking-engine";
 
-export const LEONESSA_CUP_SLUG = "leonessa-cup";
+export const LEONESSA_CUP_SLUG = slugForLeonessaCupEdition("runtime");
 export const LEONESSA_CUP_NAME = "Leonessa Cup";
 
 const matchesService = new LeonessaMatchesService();

@@ -153,6 +153,9 @@ export async function requireCapabilityForPage(permission: PermissionKey, resour
     if (error instanceof AppError && error.code === "UNAUTHORIZED") {
       redirect("/login");
     }
+    if (error instanceof AppError && error.code === "FORBIDDEN") {
+      redirect("/dashboard");
+    }
 
     throw error;
   }

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { slugForLeonessaCupEdition } from "@/features/cup/lib/competition-identifiers";
 import { getLevelProgress } from "@/features/rewards/levels";
 import { getActiveLevelThresholds } from "@/features/rewards/server/economy-levels";
 import { prisma } from "@/lib/prisma";
@@ -7,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { partitionBadges, partitionMissions } from "../lib/hub-collections";
 import { MISSION_STATUS_LABELS, type HubBadge, type HubData, type HubMission } from "../types";
 
-const LEONESSA_CUP_SLUG = "leonessa-cup";
+const LEONESSA_CUP_SLUG = slugForLeonessaCupEdition("runtime");
 
 const dateFormatter = new Intl.DateTimeFormat("it-IT", {
   day: "2-digit",
@@ -55,7 +56,15 @@ export async function getHubData(userId: string, schoolId: string | null): Promi
         progress: true,
         status: true,
         completedAt: true,
-        mission: { select: { title: true, description: true, rewardPoints: true, rewardLp: true, rewardXp: true } },
+        mission: {
+          select: {
+            title: true,
+            description: true,
+            rewardPoints: true,
+            rewardLp: true,
+            rewardXp: true,
+          },
+        },
       },
       orderBy: { createdAt: "asc" },
     }),

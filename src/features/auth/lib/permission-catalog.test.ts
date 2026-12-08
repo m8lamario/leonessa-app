@@ -50,7 +50,11 @@ describe("permission seed matrix (PERMISSIONS.md §4 / ADR-038)", () => {
       expect(organizer.has(key)).toBe(false);
     }
     expect(organizer.has("communication.global.publish")).toBe(true);
+    expect(organizer.has("partner.manage")).toBe(true);
     expect(organizer.has("fanta.self.manage")).toBe(true);
+    expect(organizer.has("sponsor.initiative.manage")).toBe(false);
+    expect(organizer.has("reward.catalog.manage")).toBe(false);
+    expect(organizer.has("reward.redemption.manage")).toBe(false);
   });
 
   it("gives ADMIN every catalog permission including ORGANIZER exclusions", () => {
@@ -97,7 +101,12 @@ describe("active context fallback", () => {
 
   it("skips revoked and invalid PLAYER membership", () => {
     const user = assignment({ id: "user", role: "USER" });
-    const revoked = assignment({ id: "revoked", role: "ADMIN", revokedAt: new Date(), isPrimary: true });
+    const revoked = assignment({
+      id: "revoked",
+      role: "ADMIN",
+      revokedAt: new Date(),
+      isPrimary: true,
+    });
     const stalePlayer = assignment({ id: "player", role: "PLAYER", teamMemberActive: false });
 
     expect(resolveActiveAssignment([revoked, stalePlayer, user], "revoked")?.id).toBe("user");

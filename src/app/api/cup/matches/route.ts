@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { slugForLeonessaCupEdition } from "@/features/cup/lib/competition-identifiers";
 import { prisma } from "@/lib/prisma";
 import { toMatchDto } from "@/features/cup/server/dto";
 
@@ -7,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   const competition = await prisma.competition.findUnique({
-    where: { slug: "leonessa-cup" },
+    where: { slug: slugForLeonessaCupEdition("runtime") },
   });
 
   if (!competition) {

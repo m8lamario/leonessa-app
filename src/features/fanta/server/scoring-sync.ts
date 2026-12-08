@@ -13,6 +13,7 @@ import { prisma } from "@/lib/prisma";
 import { resolveEffectiveLineup } from "../lib/lineup-resolver";
 import { computeMatchScoring, getMatchdayRound, type ScorableMatch } from "../lib/scoring-engine";
 import { getPlayedPlayerIdsForMatch } from "./participation-provider";
+import { evaluateScoringAchievementsSafely } from "./social-service";
 
 type ScoringMatch = Prisma.MatchGetPayload<{
   include: { events: true };
@@ -192,6 +193,7 @@ export async function processMatch(
     matchId: claim.matchId,
     events: match.events.length,
     pointsAssigned,
+    affectedUserIds: [...new Set(fantasyTeams.map((team) => team.userId))],
     matchdayId,
     substitutions: teamsForScoring.reduce(
       (total, item) => total + item.resolved.substitutions.length,
@@ -225,6 +227,7 @@ export async function syncFantasyScoring(): Promise<FantasyScoringSyncResult> {
   let eventsProcessed = 0;
   let pointsAssigned = 0;
 
+  const scoredUserIds: string[] = [];
   for (const match of matches) {
     try {
       const result = await prisma.$transaction((transaction) => processMatch(transaction, match), {
@@ -233,6 +236,7 @@ export async function syncFantasyScoring(): Promise<FantasyScoringSyncResult> {
       matchesProcessed += 1;
       eventsProcessed += result.events;
       pointsAssigned += result.pointsAssigned;
+      scoredUserIds.push(...result.affectedUserIds);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
         continue;
@@ -240,6 +244,7 @@ export async function syncFantasyScoring(): Promise<FantasyScoringSyncResult> {
       throw error;
     }
   }
+  await evaluateScoringAchievementsSafely(scoredUserIds);
 
   const result = {
     matchesRetrieved: cupSync.matchesRetrieved,

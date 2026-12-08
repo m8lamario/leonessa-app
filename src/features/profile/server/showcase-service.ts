@@ -1,5 +1,6 @@
 import "server-only";
 
+import { slugForLeonessaCupEdition } from "@/features/cup/lib/competition-identifiers";
 import { prisma } from "@/lib/prisma";
 import { ACHIEVEMENTS } from "@/features/fanta/achievements";
 import { getLevelProgress } from "@/features/rewards/levels";
@@ -10,7 +11,7 @@ import { AppError } from "@/utils/errors";
 import { formatUserInitials, formatUserName } from "../lib/identity";
 import type { UserShowcase } from "../types/profile";
 
-const LEONESSA_CUP_SLUG = "leonessa-cup";
+const LEONESSA_CUP_SLUG = slugForLeonessaCupEdition("runtime");
 
 const dateFormatter = new Intl.DateTimeFormat("it-IT", {
   day: "2-digit",
@@ -127,7 +128,12 @@ export async function getUserShowcase(userId: string): Promise<UserShowcase | nu
       ? prisma.schoolRanking.findMany({
           where: { competitionId: competition.id },
           select: { schoolId: true, totalPoints: true, wins: true, draws: true, losses: true },
-          orderBy: [{ totalPoints: "desc" }, { wins: "desc" }, { draws: "desc" }, { losses: "asc" }],
+          orderBy: [
+            { totalPoints: "desc" },
+            { wins: "desc" },
+            { draws: "desc" },
+            { losses: "asc" },
+          ],
         })
       : Promise.resolve([]),
     prisma.userFollow.count({ where: { followingId: user.id, follower: { deletedAt: null } } }),
@@ -202,7 +208,9 @@ export async function getUserShowcase(userId: string): Promise<UserShowcase | nu
       ];
     }),
   ]
-    .sort((left, right) => new Date(right.occurredAt).getTime() - new Date(left.occurredAt).getTime())
+    .sort(
+      (left, right) => new Date(right.occurredAt).getTime() - new Date(left.occurredAt).getTime(),
+    )
     .slice(0, 4);
 
   return {

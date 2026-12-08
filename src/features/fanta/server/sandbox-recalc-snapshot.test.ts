@@ -1,6 +1,9 @@
-import { readFileSync, existsSync } from "node:fs";
-import { afterAll, describe, expect, it } from "vitest";
+import { existsSync, readFileSync } from "node:fs";
+
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaClient } from "@prisma/client";
+
+const SANDBOX_SLUG = "leonessa-cup-sandbox";
 
 function loadEnvFiles() {
   for (const file of [".env.local", ".env"]) {
@@ -24,63 +27,142 @@ function loadEnvFiles() {
 }
 
 loadEnvFiles();
-process.env.APP_SANDBOX_MODE = "true";
 
-const prisma = new PrismaClient();
-
-async function sandboxReady() {
-  if (!process.env.DATABASE_URL) return false;
+function isAllowedIsolationDatabaseUrl(databaseUrl: string | undefined): boolean {
+  if (!databaseUrl) return false;
   try {
-    const competition = await prisma.competition.findUnique({
-      where: { slug: "leonessa-cup-sandbox" },
-      select: { id: true },
-    });
-    if (!competition) return false;
-    const teams = await prisma.fantasyTeam.count({
-      where: { user: { email: { startsWith: "sandbox-user-" } } },
-    });
-    return teams > 0;
+    const parsed = new URL(databaseUrl);
+    const host = parsed.hostname.toLowerCase();
+    if (host !== "localhost" && host !== "127.0.0.1") return false;
+    const dbName = decodeURIComponent(parsed.pathname.replace(/^\//, "").split("/")[0] ?? "");
+    return Boolean(process.env.CI) || dbName.toLowerCase().includes("test");
   } catch {
     return false;
   }
 }
 
-const ready = await sandboxReady();
+const shouldRun = isAllowedIsolationDatabaseUrl(process.env.DATABASE_URL);
+const prisma = new PrismaClient();
+const previousSandboxMode = process.env.APP_SANDBOX_MODE;
 
-describe.skipIf(!ready)("recalculateSandbox transaction-aware snapshots", () => {
-  afterAll(async () => {
-    await prisma.$disconnect();
-  });
+type Fixture = {
+  suffix: string;
+  createdSandboxCompetition: boolean;
+  schoolId?: string;
+  sandboxCompetitionId?: string;
+  sandboxUserId?: string;
+  playerUserId?: string;
+  teamIds: string[];
+  playerId?: string;
+  fantasyTeamId?: string;
+  matchId?: string;
+};
 
-  it("returns AFTER that matches committed FantasyPlayerStat and stays idempotent", async () => {
-    const { recalculateSandbox } = await import("../server/sandbox-recalc-service");
+const fixture: Fixture = { suffix: "", createdSandboxCompetition: false, teamIds: [] };
 
-    const competition = await prisma.competition.findUniqueOrThrow({
-      where: { slug: "leonessa-cup-sandbox" },
-      select: { id: true },
-    });
-    const teams = await prisma.team.findMany({
-      where: { competitionId: competition.id, deletedAt: null },
-      take: 2,
-      orderBy: { name: "asc" },
-    });
-    expect(teams.length).toBeGreaterThanOrEqual(2);
+describe.skipIf(!shouldRun)("recalculateSandbox transaction-aware snapshots", () => {
+  beforeAll(async () => {
+    process.env.APP_SANDBOX_MODE = "true";
+    const suffix = `${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
+    fixture.suffix = suffix;
 
-    const home = teams[0]!;
-    const away = teams[1]!;
-    const scorer = await prisma.teamMember.findFirstOrThrow({
-      where: {
-        teamId: home.id,
-        role: "PLAYER",
-        leftAt: null,
-        fantasySelections: { some: { fantasyTeam: { user: { email: { startsWith: "sandbox-user-" } } } } },
+    const school = await prisma.school.create({
+      data: {
+        name: `Recalc Snap ${suffix}`,
+        shortName: `RS${suffix.slice(0, 10)}`,
       },
+    });
+    fixture.schoolId = school.id;
+
+    const existingSandbox = await prisma.competition.findUnique({
+      where: { slug: SANDBOX_SLUG },
       select: { id: true },
+    });
+    if (existingSandbox) {
+      fixture.sandboxCompetitionId = existingSandbox.id;
+      fixture.createdSandboxCompetition = false;
+    } else {
+      const created = await prisma.competition.create({
+        data: {
+          name: "Leonessa Cup Sandbox",
+          slug: SANDBOX_SLUG,
+          season: "2026",
+          status: "ACTIVE",
+          startDate: new Date("2026-01-01T00:00:00.000Z"),
+          endDate: new Date("2026-12-31T00:00:00.000Z"),
+        },
+      });
+      fixture.sandboxCompetitionId = created.id;
+      fixture.createdSandboxCompetition = true;
+    }
+
+    const home = await prisma.team.create({
+      data: {
+        competitionId: fixture.sandboxCompetitionId,
+        schoolId: school.id,
+        name: `Snap Home ${suffix}`,
+      },
+    });
+    const away = await prisma.team.create({
+      data: {
+        competitionId: fixture.sandboxCompetitionId,
+        schoolId: school.id,
+        name: `Snap Away ${suffix}`,
+      },
+    });
+    fixture.teamIds = [home.id, away.id];
+
+    const sandboxUser = await prisma.user.create({
+      data: {
+        email: `sandbox-snap-${suffix}@leonessacup.test`,
+        name: "Sandbox",
+        surname: "Snap",
+      },
+    });
+    const playerUser = await prisma.user.create({
+      data: {
+        email: `sandbox-snap-player-${suffix}@leonessacup.test`,
+        name: "Sandbox",
+        surname: "Scorer",
+      },
+    });
+    fixture.sandboxUserId = sandboxUser.id;
+    fixture.playerUserId = playerUser.id;
+
+    const scorer = await prisma.teamMember.create({
+      data: {
+        teamId: home.id,
+        userId: playerUser.id,
+        role: "PLAYER",
+        fantasyRole: "ATTACCANTE",
+        fantasyValue: 25,
+      },
+    });
+    fixture.playerId = scorer.id;
+
+    const fantasyTeam = await prisma.fantasyTeam.create({
+      data: {
+        userId: sandboxUser.id,
+        name: `Snap XI ${suffix}`,
+        totalPoints: 0,
+        budgetLp: 500,
+      },
+    });
+    fixture.fantasyTeamId = fantasyTeam.id;
+    await prisma.fantasyTeamPlayer.create({
+      data: {
+        fantasyTeamId: fantasyTeam.id,
+        playerId: scorer.id,
+        role: "ATTACCANTE",
+        status: "STARTER",
+        isCaptain: true,
+        purchaseCost: 25,
+      },
     });
 
     const match = await prisma.match.create({
       data: {
-        competitionId: competition.id,
+        competitionId: fixture.sandboxCompetitionId,
         homeTeamId: home.id,
         awayTeamId: away.id,
         startAt: new Date("2099-12-15T15:00:00.000Z"),
@@ -89,43 +171,83 @@ describe.skipIf(!ready)("recalculateSandbox transaction-aware snapshots", () => 
         awayScore: 0,
       },
     });
+    fixture.matchId = match.id;
     await prisma.matchEvent.create({
       data: { matchId: match.id, type: "GOAL", minute: 12, playerId: scorer.id },
     });
+  });
 
-    const first = await recalculateSandbox(match.id);
+  afterAll(async () => {
+    process.env.APP_SANDBOX_MODE = previousSandboxMode;
+    const ids = fixture;
+    try {
+      if (ids.matchId) {
+        await prisma.matchEvent.deleteMany({ where: { matchId: ids.matchId } });
+        await prisma.fantasySubstitution.deleteMany({ where: { matchId: ids.matchId } });
+        await prisma.fantasyProcessedMatch.deleteMany({ where: { matchId: ids.matchId } });
+        await prisma.match.deleteMany({ where: { id: ids.matchId } });
+      }
+      if (ids.fantasyTeamId) {
+        await prisma.fantasyTeamPlayer.deleteMany({ where: { fantasyTeamId: ids.fantasyTeamId } });
+        await prisma.fantasyScore.deleteMany({ where: { fantasyTeamId: ids.fantasyTeamId } });
+        await prisma.fantasyTeam.deleteMany({ where: { id: ids.fantasyTeamId } });
+      }
+      if (ids.playerId) {
+        await prisma.fantasyPlayerStat.deleteMany({ where: { playerId: ids.playerId } });
+        await prisma.fantasyPlayerValueHistory.deleteMany({ where: { playerId: ids.playerId } });
+        await prisma.teamMember.deleteMany({ where: { id: ids.playerId } });
+      }
+      if (ids.teamIds.length) {
+        await prisma.team.deleteMany({ where: { id: { in: ids.teamIds } } });
+      }
+      if (ids.createdSandboxCompetition && ids.sandboxCompetitionId) {
+        await prisma.competition.deleteMany({ where: { id: ids.sandboxCompetitionId } });
+      }
+      const userIds = [ids.sandboxUserId, ids.playerUserId].filter(Boolean) as string[];
+      if (userIds.length) await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+      if (ids.schoolId) await prisma.school.deleteMany({ where: { id: ids.schoolId } });
+    } finally {
+      await prisma.$disconnect();
+    }
+  });
+
+  it("returns AFTER that matches committed FantasyPlayerStat and stays idempotent", async () => {
+    const { recalculateSandbox } = await import("./sandbox-recalc-service");
+    const scorerId = fixture.playerId!;
+    const matchId = fixture.matchId!;
+
+    const first = await recalculateSandbox(matchId);
     const firstPersisted = await prisma.fantasyPlayerStat.findUniqueOrThrow({
-      where: { playerId: scorer.id },
+      where: { playerId: scorerId },
       select: { totalPoints: true },
     });
-    expect(first.after.playerPoints[scorer.id]).toBe(firstPersisted.totalPoints);
+    expect(first.after.playerPoints[scorerId]).toBe(firstPersisted.totalPoints);
 
     await prisma.matchEvent.create({
-      data: { matchId: match.id, type: "ASSIST", minute: 13, playerId: scorer.id },
+      data: { matchId, type: "ASSIST", minute: 13, playerId: scorerId },
     });
 
-    const second = await recalculateSandbox(match.id);
+    const second = await recalculateSandbox(matchId);
     const secondPersisted = await prisma.fantasyPlayerStat.findUniqueOrThrow({
-      where: { playerId: scorer.id },
+      where: { playerId: scorerId },
       select: { totalPoints: true },
     });
 
-    // AFTER must see in-transaction writes (regression for global-prisma snapshot).
-    expect(second.after.playerPoints[scorer.id]).toBe(secondPersisted.totalPoints);
-    expect(second.after.playerPoints[scorer.id]).toBeGreaterThan(
-      second.before.playerPoints[scorer.id] ?? 0,
+    expect(second.after.playerPoints[scorerId]).toBe(secondPersisted.totalPoints);
+    expect(second.after.playerPoints[scorerId]).toBeGreaterThan(
+      second.before.playerPoints[scorerId] ?? 0,
     );
-    expect(second.after.playerPoints[scorer.id]).toBeGreaterThan(
-      first.after.playerPoints[scorer.id] ?? 0,
+    expect(second.after.playerPoints[scorerId]).toBeGreaterThan(
+      first.after.playerPoints[scorerId] ?? 0,
     );
 
-    const third = await recalculateSandbox(match.id);
+    const third = await recalculateSandbox(matchId);
     const thirdPersisted = await prisma.fantasyPlayerStat.findUniqueOrThrow({
-      where: { playerId: scorer.id },
+      where: { playerId: scorerId },
       select: { totalPoints: true },
     });
-    expect(third.after.playerPoints[scorer.id]).toBe(thirdPersisted.totalPoints);
-    expect(third.after.playerPoints[scorer.id]).toBe(second.after.playerPoints[scorer.id]);
-    expect(third.before.playerPoints[scorer.id]).toBe(second.after.playerPoints[scorer.id]);
+    expect(third.after.playerPoints[scorerId]).toBe(thirdPersisted.totalPoints);
+    expect(third.after.playerPoints[scorerId]).toBe(second.after.playerPoints[scorerId]);
+    expect(third.before.playerPoints[scorerId]).toBe(second.after.playerPoints[scorerId]);
   }, 60_000);
 });

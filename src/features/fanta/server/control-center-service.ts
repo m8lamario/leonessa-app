@@ -14,12 +14,13 @@ import {
 import { validateRosterPlayers } from "../lib/lineup-validation";
 import { SCORING_RULES, getPlayerMatchBreakdown, type ScorableMatch } from "../lib/scoring-engine";
 
-/** FantasyMatchday has no competitionId (FA4). Approximate sandbox rows. */
+/** FantasyMatchday has no competitionId (FA4). Keep rows touched by sandbox users only. */
 function sandboxMatchdayWhere() {
+  const sandboxUser = sandboxUserEmailWhere();
   return {
     OR: [
-      { scores: { some: { fantasyTeam: { user: sandboxUserEmailWhere() } } } },
-      { AND: [{ startedAt: null }, { completedAt: null }, { valueUpdatedAt: null }] },
+      { scores: { some: { fantasyTeam: { user: sandboxUser } } } },
+      { lineupConfirmations: { some: { fantasyTeam: { user: sandboxUser } } } },
     ],
   };
 }

@@ -247,6 +247,17 @@ if [[ "$actual_migrations" != "$expected_migrations" ]]; then
 fi
 
 run_seed_pair "prisma:seed" npm run prisma:seed
+
+echo "==> una riga Competition per slug noto"
+runtime_slug_count="$(psql_exec "$VERIFY_DB_NAME" -tAc "SELECT count(*) FROM \"Competition\" WHERE slug = 'leonessa-cup';" | tr -d '[:space:]')"
+seed_slug_count="$(psql_exec "$VERIFY_DB_NAME" -tAc "SELECT count(*) FROM \"Competition\" WHERE slug = 'leonessa-cup-2026';" | tr -d '[:space:]')"
+echo "Competition leonessa-cup: ${runtime_slug_count} (attesa 1)."
+echo "Competition leonessa-cup-2026: ${seed_slug_count} (attesa 1)."
+if [[ "$runtime_slug_count" != "1" || "$seed_slug_count" != "1" ]]; then
+  echo "Attesa esattamente una riga Competition per ciascuno slug leonessa-cup e leonessa-cup-2026." >&2
+  exit 1
+fi
+
 run_seed_pair "dev-accounts" npm run dev:accounts
 run_seed_pair "sandbox:seed" env APP_SANDBOX_MODE=true npm run sandbox:seed
 run_seed_pair "economy:seed" npm run economy:seed

@@ -212,6 +212,8 @@ export const ORGANIZER_EXCLUDED_PERMISSIONS: PermissionKey[] = [
   "economy.level.manage",
   "economy.adjust",
   "economy.fanta-reward.manage",
+  "reward.catalog.manage",
+  "reward.redemption.manage",
   "fanta.sandbox.manage",
   "fanta.replay.execute",
 ];
