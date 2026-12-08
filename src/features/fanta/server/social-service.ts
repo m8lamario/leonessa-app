@@ -1,5 +1,6 @@
 import "server-only";
 
+import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { ACHIEVEMENTS, type AchievementCode } from "../achievements";
 
@@ -120,12 +121,6 @@ export async function getSocialDashboard(userId: string): Promise<SocialDashboar
     buildTopScorers(),
     buildBestBuyers(),
   ]);
-  if (mvp) await recordIfMissing("MATCHDAY_MVP", `MVP della giornata: ${mvp.name}`);
-  if (bestBuyers[0])
-    await recordIfMissing(
-      "PLAYER_MOST_SELECTED",
-      `Giocatore più acquistato: ${bestBuyers[0].name}`,
-    );
 
   return {
     activity: activityRows.map((row) => ({
@@ -248,38 +243,6 @@ async function findWeeklyDuel(myTeamId: string, rivalUserId: string): Promise<We
 }
 
 async function getAchievements(userId: string): Promise<AchievementDto[]> {
-  const team = await prisma.fantasyTeam.findUnique({
-    where: { userId },
-    select: { id: true, totalPoints: true },
-  });
-  const higherTeams = team
-    ? await prisma.fantasyTeam.count({ where: { totalPoints: { gt: team.totalPoints } } })
-    : 999;
-  if (team && higherTeams === 0) await grantAchievement(userId, "KING");
-  if (team && higherTeams < 3) await grantAchievement(userId, "COMPETITIVE");
-  if (team && higherTeams < 10) await grantAchievement(userId, "TOP10");
-
-  const ownedPlayers = team
-    ? await prisma.fantasyTeamPlayer.findMany({
-        where: { fantasyTeamId: team.id },
-        select: { playerId: true },
-      })
-    : [];
-  if (ownedPlayers.length > 0) {
-    const goals = await prisma.fantasyPlayerStat.count({
-      where: { playerId: { in: ownedPlayers.map((player) => player.playerId) }, goals: { gt: 0 } },
-    });
-    if (goals > 0) await grantAchievement(userId, "TALENT_SCOUT");
-    const growth = await prisma.fantasyPlayerValueHistory.findFirst({
-      where: {
-        playerId: { in: ownedPlayers.map((player) => player.playerId) },
-        newValue: { gt: 0 },
-      },
-      orderBy: { newValue: "desc" },
-    });
-    if (growth && growth.newValue - growth.oldValue >= 20) await grantAchievement(userId, "TRADER");
-  }
-
   const unlockedRows = await prisma.fantasyAchievement.findMany({
     where: { userId },
     select: { code: true, unlockedAt: true },
@@ -296,12 +259,83 @@ async function getAchievements(userId: string): Promise<AchievementDto[]> {
   }));
 }
 
-export async function grantAchievement(userId: string, code: AchievementCode) {
-  try {
-    await prisma.fantasyAchievement.create({ data: { userId, code } });
-  } catch {
-    // idempotent (unique userId+code)
+async function evaluateOwnerAchievements(userId: string) {
+  const team = await prisma.fantasyTeam.findUnique({
+    where: { userId },
+    select: { id: true, totalPoints: true },
+  });
+  if (!team) return;
+
+  const higherTeams = await prisma.fantasyTeam.count({
+    where: { totalPoints: { gt: team.totalPoints } },
+  });
+  if (higherTeams === 0) await grantAchievement(userId, "KING");
+  if (higherTeams < 3) await grantAchievement(userId, "COMPETITIVE");
+  if (higherTeams < 10) await grantAchievement(userId, "TOP10");
+
+  const ownedPlayers = await prisma.fantasyTeamPlayer.findMany({
+    where: { fantasyTeamId: team.id },
+    select: { playerId: true },
+  });
+  if (ownedPlayers.length === 0) return;
+
+  const playerIds = ownedPlayers.map((player) => player.playerId);
+  const goals = await prisma.fantasyPlayerStat.count({
+    where: { playerId: { in: playerIds }, goals: { gt: 0 } },
+  });
+  if (goals > 0) await grantAchievement(userId, "TALENT_SCOUT");
+
+  const growth = await prisma.fantasyPlayerValueHistory.findFirst({
+    where: { playerId: { in: playerIds } },
+    orderBy: { newValue: "desc" },
+  });
+  if (growth && growth.newValue - growth.oldValue >= 20) await grantAchievement(userId, "TRADER");
+}
+
+async function recordMatchdayHighlights() {
+  const latestMatchday = await prisma.fantasyMatchday.findFirst({ orderBy: { round: "desc" } });
+  const mvp = latestMatchday ? await findMvp(latestMatchday) : null;
+  if (mvp) await recordIfMissing("MATCHDAY_MVP", `MVP della giornata: ${mvp.name}`);
+  const bestBuyers = await buildBestBuyers();
+  if (bestBuyers[0]) {
+    await recordIfMissing(
+      "PLAYER_MOST_SELECTED",
+      `Giocatore più acquistato: ${bestBuyers[0].name}`,
+    );
   }
+}
+
+async function runAchievementSideEffect(label: string, work: () => Promise<void>) {
+  try {
+    await work();
+  } catch (error) {
+    logger.error(
+      { label, err: error instanceof Error ? error.message : "unknown" },
+      "Fantasy achievement side effect failed",
+    );
+  }
+}
+
+export async function evaluateOwnerAchievementsSafely(userId: string) {
+  await runAchievementSideEffect("owner-achievements", () => evaluateOwnerAchievements(userId));
+}
+
+export async function recordMatchdayHighlightsSafely() {
+  await runAchievementSideEffect("matchday-highlights", () => recordMatchdayHighlights());
+}
+
+export async function evaluateScoringAchievementsSafely(userIds: string[]) {
+  const unique = [...new Set(userIds)];
+  await Promise.all(unique.map((userId) => evaluateOwnerAchievementsSafely(userId)));
+  await recordMatchdayHighlightsSafely();
+}
+
+export async function grantAchievement(userId: string, code: AchievementCode) {
+  await prisma.fantasyAchievement.upsert({
+    where: { userId_code: { userId, code } },
+    create: { userId, code },
+    update: {},
+  });
 }
 
 export async function recordActivity(input: { type: string; title: string; description?: string }) {

@@ -5,11 +5,13 @@ import { prisma } from "@/lib/prisma";
 import { AppError } from "@/utils/errors";
 import { getMatchdayRound, getPlayerBasePoints, type ScorableMatch } from "../lib/scoring-engine";
 import { assertControlCenterEnabled } from "./control-center-service";
+import { evaluateOwnerAchievementsSafely } from "./social-service";
 import { applyMatchdayValueAdjustments, valueDeltaFromPoints } from "./value-engine";
 import {
   SANDBOX_SLUG,
   assertSandboxMatch,
   attachSandboxMatchday,
+  sandboxUserEmailWhere,
 } from "@/features/sandbox/server/sandbox-scope";
 
 function toScorableMatch(match: {
@@ -124,6 +126,11 @@ export async function closeSandboxMatchday(matchId: string, adminId: string) {
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
   );
+  const sandboxOwners = await prisma.fantasyTeam.findMany({
+    where: { user: sandboxUserEmailWhere() },
+    select: { userId: true },
+  });
+  await Promise.all(sandboxOwners.map((team) => evaluateOwnerAchievementsSafely(team.userId)));
   // Do not call settleDuePredictions: it would settle OPEN predictions (and LP)
   // of real users on any FINISHED/CANCELLED match, including production sentinels.
   return result;

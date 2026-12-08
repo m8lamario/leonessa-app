@@ -19,7 +19,14 @@ export {
 export type { MarketDashboardDto, MarketStatusDto, PlayerMarketDto } from "./market-service";
 export { getMyPlayerProfile, getPlayerProfile } from "./player-profile-service";
 export type { PlayerProfileDto } from "./player-profile-service";
-export { getSocialDashboard, grantAchievement, recordActivity } from "./social-service";
+export {
+  evaluateOwnerAchievementsSafely,
+  evaluateScoringAchievementsSafely,
+  getSocialDashboard,
+  grantAchievement,
+  recordActivity,
+  recordMatchdayHighlightsSafely,
+} from "./social-service";
 export {
   assertControlCenterEnabled,
   createMatchEvent,

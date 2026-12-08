@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { AppError } from "@/utils/errors";
 import { getMatchdayRound } from "../lib/scoring-engine";
 import { getLatestValueHistoryOldValues } from "./latest-value-history";
-import { recordActivity } from "./social-service";
+import { evaluateOwnerAchievementsSafely, recordActivity } from "./social-service";
 import { MARKET, STARTER_LIMITS } from "../constants/fanta";
 import { validateRosterPlayers } from "../lib/lineup-validation";
 import {
@@ -111,9 +111,7 @@ function badgeOf(player: { fantasyValue: number; _marketChange?: number; _squadC
   return "deal";
 }
 
-export async function getMarketStatus(
-  now = new Date(),
-): Promise<MarketStatusDto> {
+export async function getMarketStatus(now = new Date()): Promise<MarketStatusDto> {
   const blockingMatch = await prisma.match.findFirst({
     where: {
       deletedAt: null,
@@ -137,8 +135,7 @@ export async function getMarketStatus(
   return {
     open: false,
     closesAt: new Date(
-      blockingMatch.startAt.getTime() -
-        MARKET.marketClosesBeforeKickoffMinutes * 60_000,
+      blockingMatch.startAt.getTime() - MARKET.marketClosesBeforeKickoffMinutes * 60_000,
     ),
     nextKickoff: blockingMatch.startAt,
   };
@@ -223,7 +220,7 @@ export async function buyPlayer(userId: string, playerId: string, replacementPla
   await assertMarketOpen();
 
   try {
-    return await prisma.$transaction(
+    const result = await prisma.$transaction(
       async (transaction) => {
         const team = await transaction.fantasyTeam.findUnique({
           where: { userId },
@@ -264,21 +261,22 @@ export async function buyPlayer(userId: string, playerId: string, replacementPla
           where: { fantasyTeamId: team.id, matchdayId: matchday.id },
         });
         const transferCount = getTransfersUsed(transfers.freeTransfers, transfers.paidTransfers);
-        const { total: cost, fee: transferFee, isFree } = getRealTransferCost(
-          player.fantasyValue,
-          transferCount,
-        );
+        const {
+          total: cost,
+          fee: transferFee,
+          isFree,
+        } = getRealTransferCost(player.fantasyValue, transferCount);
         const saleCredit = replacement.player.fantasyValue;
         const budgetDelta = cost - saleCredit;
 
         if (team.budgetLp < budgetDelta) {
           throw new AppError(
-          "BAD_REQUEST",
-          transferFee > 0
-            ? `Budget LP insufficiente. Costo reale: ${cost} LP (valore ${player.fantasyValue} + commissione ${transferFee}).`
-            : "Budget LP insufficiente.",
-          400,
-        );
+            "BAD_REQUEST",
+            transferFee > 0
+              ? `Budget LP insufficiente. Costo reale: ${cost} LP (valore ${player.fantasyValue} + commissione ${transferFee}).`
+              : "Budget LP insufficiente.",
+            400,
+          );
         }
 
         if (replacement.role !== role) {
@@ -320,6 +318,8 @@ export async function buyPlayer(userId: string, playerId: string, replacementPla
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
+    await evaluateOwnerAchievementsSafely(userId);
+    return result;
   } catch (error) {
     if (error instanceof AppError) throw error;
     throw error;
@@ -329,7 +329,7 @@ export async function buyPlayer(userId: string, playerId: string, replacementPla
 export async function sellPlayer(userId: string, playerId: string, replacementPlayerId: string) {
   await assertMarketOpen();
 
-  return prisma.$transaction(
+  const result = await prisma.$transaction(
     async (transaction) => {
       const team = await transaction.fantasyTeam.findUnique({
         where: { userId },
@@ -423,6 +423,8 @@ export async function sellPlayer(userId: string, playerId: string, replacementPl
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
   );
+  await evaluateOwnerAchievementsSafely(userId);
+  return result;
 }
 
 /**
@@ -432,7 +434,7 @@ export async function sellPlayer(userId: string, playerId: string, replacementPl
 export async function sellPlayerToVacancy(userId: string, playerId: string) {
   await assertMarketOpen();
 
-  return prisma.$transaction(
+  const result = await prisma.$transaction(
     async (transaction) => {
       const team = await transaction.fantasyTeam.findUnique({
         where: { userId },
@@ -510,12 +512,14 @@ export async function sellPlayerToVacancy(userId: string, playerId: string) {
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
   );
+  await evaluateOwnerAchievementsSafely(userId);
+  return result;
 }
 
 export async function buyPlayerIntoVacancy(userId: string, playerId: string, vacancyId: string) {
   await assertMarketOpen();
 
-  return prisma.$transaction(
+  const result = await prisma.$transaction(
     async (transaction) => {
       const team = await transaction.fantasyTeam.findUnique({
         where: { userId },
@@ -541,10 +545,11 @@ export async function buyPlayerIntoVacancy(userId: string, playerId: string, vac
       const matchday = await ensureCurrentMatchday(transaction);
       const transfers = await ensureTransfers(transaction, team.id, matchday.id);
       const transferCount = getTransfersUsed(transfers.freeTransfers, transfers.paidTransfers);
-      const { total: cost, fee: transferFee, isFree } = getRealTransferCost(
-        player.fantasyValue,
-        transferCount,
-      );
+      const {
+        total: cost,
+        fee: transferFee,
+        isFree,
+      } = getRealTransferCost(player.fantasyValue, transferCount);
       if (team.budgetLp < cost) {
         throw new AppError(
           "BAD_REQUEST",
@@ -588,6 +593,8 @@ export async function buyPlayerIntoVacancy(userId: string, playerId: string, vac
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
   );
+  await evaluateOwnerAchievementsSafely(userId);
+  return result;
 }
 
 export async function changeCaptain(userId: string, playerId: string) {

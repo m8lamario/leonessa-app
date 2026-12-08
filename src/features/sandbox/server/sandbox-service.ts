@@ -5,7 +5,10 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { assertSandboxEnabled } from "@/lib/sandbox";
-import { grantAchievement } from "@/features/fanta/server/social-service";
+import {
+  evaluateOwnerAchievementsSafely,
+  grantAchievement,
+} from "@/features/fanta/server/social-service";
 import { processMatch } from "@/features/fanta/server/scoring-sync";
 import { ACHIEVEMENTS } from "@/features/fanta/achievements";
 import { AppError } from "@/utils/errors";
@@ -108,11 +111,14 @@ async function scoreSandboxMatches(matchIds: string[]) {
     if (!match || match.status !== "FINISHED") continue;
 
     try {
-      await prisma.$transaction(
+      const result = await prisma.$transaction(
         (transaction) => processMatch(transaction, match, { dataset: "sandbox" }),
         {
           isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
         },
+      );
+      await Promise.all(
+        result.affectedUserIds.map((userId) => evaluateOwnerAchievementsSafely(userId)),
       );
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
