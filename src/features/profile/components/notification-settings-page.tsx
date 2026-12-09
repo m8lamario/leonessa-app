@@ -5,9 +5,14 @@ import type { Route } from "next";
 import { useEffect, useState } from "react";
 
 import {
+  PUSH_DENIED_HINT,
   ensurePushPermissionAndRegister,
   getPushPermissionStatus,
+  isWebPushUnavailable,
+  pushPermissionAction,
+  pushPermissionLabel,
   registerWebPushSubscription,
+  useNativePushPlatform,
   type PushPermissionStatus,
 } from "@/features/notifications";
 import type { NotificationPreferenceValues } from "@/features/notifications/lib/preferences";
@@ -28,13 +33,6 @@ const TOGGLES: Array<{
   { key: "pushDeadlines", label: "Scadenze pronostico", description: "Quando sta per chiudersi un pronostico aperto." },
 ];
 
-function permissionLabel(status: PushPermissionStatus) {
-  if (status === "granted") return "Concesso";
-  if (status === "denied") return "Negato";
-  if (status === "prompt") return "Non richiesto";
-  return "Non supportato su questo dispositivo";
-}
-
 export function NotificationSettingsPage({
   initialPreferences,
   vapidPublicKey,
@@ -43,7 +41,8 @@ export function NotificationSettingsPage({
   vapidPublicKey: string | null;
 }) {
   const [preferences, setPreferences] = useState(initialPreferences);
-  const [permission, setPermission] = useState<PushPermissionStatus>("unsupported");
+  const [permission, setPermission] = useState<PushPermissionStatus>("prompt");
+  const nativePush = useNativePushPlatform();
   const [error, setError] = useState<string | null>(null);
   const [pendingKey, setPendingKey] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
@@ -51,6 +50,9 @@ export function NotificationSettingsPage({
   useEffect(() => {
     void getPushPermissionStatus().then(setPermission);
   }, []);
+
+  const unavailable = isWebPushUnavailable(nativePush, vapidPublicKey);
+  const action = pushPermissionAction(permission, unavailable);
 
   async function toggle(key: keyof NotificationPreferenceValues) {
     const next = !preferences[key];
@@ -82,7 +84,7 @@ export function NotificationSettingsPage({
     }
   }
 
-  async function retryPermission() {
+  async function enablePermission() {
     setRetrying(true);
     setError(null);
     let result = await ensurePushPermissionAndRegister({ requestPermission: true });
@@ -113,17 +115,25 @@ export function NotificationSettingsPage({
         <section className={styles.settings} aria-labelledby="push-permission-title">
           <p className={styles.kicker}>Permesso</p>
           <h2 id="push-permission-title">Stato del permesso</h2>
-          <p className={styles.settingsIntro}>{permissionLabel(permission)}</p>
-          {(permission === "denied" || permission === "prompt" || permission === "unsupported") && (
+          <p className={styles.settingsIntro}>
+            {pushPermissionLabel(permission, unavailable)}
+            {action === "retry" ? (
+              <>
+                <br />
+                {PUSH_DENIED_HINT}
+              </>
+            ) : null}
+          </p>
+          {action ? (
             <button
               className={styles.textButton}
               disabled={retrying}
-              onClick={() => void retryPermission()}
+              onClick={() => void enablePermission()}
               type="button"
             >
-              {retrying ? "Attivazione..." : "Riprova dalle impostazioni"}
+              {retrying ? "Attivazione..." : action === "enable" ? "Attiva le notifiche" : "Riprova"}
             </button>
-          )}
+          ) : null}
         </section>
 
         <section className={styles.settings} aria-labelledby="push-types-title">

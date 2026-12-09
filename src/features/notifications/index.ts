@@ -28,6 +28,14 @@ export {
   ensurePushPermissionAndRegister,
   getPushPermissionStatus,
   registerWebPushSubscription,
+  useNativePushPlatform,
   type PushPermissionStatus,
   type PushRegisterResult,
 } from "./lib/push-client";
+export {
+  PUSH_DENIED_HINT,
+  WEB_PUSH_UNAVAILABLE_COPY,
+  isWebPushUnavailable,
+  pushPermissionAction,
+  pushPermissionLabel,
+} from "./lib/push-ui";

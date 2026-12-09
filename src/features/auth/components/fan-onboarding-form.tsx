@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 
 import { Button } from "@/shared/components/ui";
 import {
+  WEB_PUSH_UNAVAILABLE_COPY,
   ensurePushPermissionAndRegister,
   registerWebPushSubscription,
+  useNativePushPlatform,
 } from "@/features/notifications";
 
 import styles from "../auth.module.css";
@@ -36,6 +38,9 @@ export function FanOnboardingForm({
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [pushMessage, setPushMessage] = useState<string | null>(null);
+  const nativePush = useNativePushPlatform();
+
+  const canEnablePush = nativePush || webPushAvailable || Boolean(vapidPublicKey);
 
   async function submit(payload: { favoriteTeamId?: string | null; skipped?: boolean }) {
     const response = await fetch("/api/account/fan-onboarding", {
@@ -77,7 +82,7 @@ export function FanOnboardingForm({
         setPushMessage(
           webPushAvailable
             ? "Puoi attivare le notifiche del browser dalle impostazioni."
-            : "Le notifiche push sul browser non sono disponibili. Puoi attivarle dal telefono con l'app.",
+            : WEB_PUSH_UNAVAILABLE_COPY,
         );
       } else if (result.status === "denied") {
         setPushMessage("Permesso negato. Puoi riprovare dalle impostazioni.");
@@ -137,6 +142,29 @@ export function FanOnboardingForm({
             setFavoriteTeamId(null);
             setStep("notifications");
           }}
+          type="button"
+        >
+          Salta
+        </button>
+      </div>
+    );
+  }
+
+  if (!canEnablePush) {
+    return (
+      <div className={styles.step}>
+        <h3>Attiva le notifiche</h3>
+        <p>{WEB_PUSH_UNAVAILABLE_COPY}</p>
+        {error && <p className={styles.error}>{error}</p>}
+        <div className={styles.stepActions}>
+          <Button className={styles.stepCta} disabled={pending} onClick={() => void finish(false)}>
+            {pending ? "Salvataggio..." : "Continua"}
+          </Button>
+        </div>
+        <button
+          className={styles.forgotPassword}
+          disabled={pending}
+          onClick={() => void finish(true)}
           type="button"
         >
           Salta

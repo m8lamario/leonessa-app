@@ -12,6 +12,18 @@ export type AdminHomeLink = {
 };
 
 export function AdminHome({ links }: { links: AdminHomeLink[] }) {
+  if (links.length === 0) {
+    return (
+      <PageContainer className={styles.page}>
+        <article className={styles.placeholder}>
+          <h1>Area organizzatore</h1>
+          <p>Gli strumenti per calendario, referti e punteggio live arrivano a breve.</p>
+          <Link href={"/dashboard" as Route}>Torna alla dashboard</Link>
+        </article>
+      </PageContainer>
+    );
+  }
+
   return (
     <PageContainer className={styles.page}>
       <PageHeader
@@ -19,23 +31,16 @@ export function AdminHome({ links }: { links: AdminHomeLink[] }) {
         title="Pannello organizzatore"
         description="Sezioni del Control Center a cui il tuo ruolo ha accesso."
       />
-      {links.length === 0 ? (
-        <p className={styles.empty}>
-          Non ci sono altre sezioni aperte per questo ruolo. Resta in questa pagina: non vieni
-          reindirizzato alla dashboard.
-        </p>
-      ) : (
-        <ul className={styles.list}>
-          {links.map((link) => (
-            <li key={link.href}>
-              <Link href={link.href}>
-                <strong>{link.label}</strong>
-                <span>{link.description}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className={styles.list}>
+        {links.map((link) => (
+          <li key={link.href}>
+            <Link href={link.href}>
+              <strong>{link.label}</strong>
+              <span>{link.description}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </PageContainer>
   );
 }

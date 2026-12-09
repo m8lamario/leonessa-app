@@ -2,6 +2,7 @@
 
 import { Capacitor } from "@capacitor/core";
 import { PushNotifications } from "@capacitor/push-notifications";
+import { useSyncExternalStore } from "react";
 
 import { ANDROID_MATCH_UPDATES_CHANNEL_ID } from "../constants";
 
@@ -13,6 +14,18 @@ export type PushRegisterResult =
   | { status: "error"; message: string };
 
 export type PushPermissionStatus = "granted" | "denied" | "prompt" | "unsupported";
+
+function subscribeNativePush() {
+  return () => undefined;
+}
+
+export function useNativePushPlatform() {
+  return useSyncExternalStore(
+    subscribeNativePush,
+    () => Capacitor.isNativePlatform(),
+    () => false,
+  );
+}
 
 async function ensureAndroidMatchUpdatesChannel() {
   if (Capacitor.getPlatform() !== "android") return;
