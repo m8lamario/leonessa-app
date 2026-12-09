@@ -1,26 +1,14 @@
-import { ImageResponse } from "next/og";
 import { NextResponse } from "next/server";
 
 import { requireUser } from "@/features/auth/server/guards";
-import {
-  FantaShareImage,
-  LevelShareImage,
-  MatchShareImage,
-} from "@/features/share/server/share-card-image";
+import { ShareCardImage } from "@/features/share/server/share-card-image";
+import { createShareCardImageResponse } from "@/features/share/server/share-card-response";
 import { getShareCardData, parseShareCardKind } from "@/features/share/server/share-card-service";
 import type { ShareCardData } from "@/features/share/lib/share-card-domain";
 import { AppError } from "@/utils/errors";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-
-const SIZE = { width: 1200, height: 630 };
-
-function renderShareCard(data: ShareCardData) {
-  if (data.kind === "match") return <MatchShareImage data={data} />;
-  if (data.kind === "fanta") return <FantaShareImage data={data} />;
-  return <LevelShareImage data={data} />;
-}
 
 export async function GET(request: Request) {
   let data: ShareCardData;
@@ -37,10 +25,7 @@ export async function GET(request: Request) {
     throw error;
   }
 
-  return new ImageResponse(renderShareCard(data), {
-    ...SIZE,
-    headers: {
-      "Cache-Control": "private, no-store",
-    },
+  return createShareCardImageResponse(<ShareCardImage data={data} />, {
+    "Cache-Control": "private, no-store",
   });
 }

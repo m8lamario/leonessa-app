@@ -1,6 +1,8 @@
 export const SHARE_CARD_KINDS = ["match", "fanta", "level"] as const;
 export type ShareCardKind = (typeof SHARE_CARD_KINDS)[number];
 
+export type MatchShareStatus = "SCHEDULED" | "LIVE" | "FINISHED" | "CANCELLED";
+
 export type MatchShareCardData = {
   kind: "match";
   homeTeam: string;
@@ -8,7 +10,8 @@ export type MatchShareCardData = {
   homeScore: number;
   awayScore: number;
   competition: string;
-  status: "SCHEDULED" | "LIVE" | "FINISHED" | "CANCELLED";
+  status: MatchShareStatus;
+  startAt: string;
 };
 
 export type FantaShareCardSlot = {
@@ -35,6 +38,15 @@ export type ShareCardData = MatchShareCardData | FantaShareCardData | LevelShare
 
 const PLAYER_NAME_KEYS = ["name", "surname", "firstName", "lastName", "playerName", "fullName"];
 
+const MATCH_SHARE_KICKOFF_FORMATTER = new Intl.DateTimeFormat("it-IT", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Europe/Rome",
+});
+
 export function shareCardContainsPlayerNames(data: ShareCardData): boolean {
   if (data.kind !== "fanta") return false;
   const serialized = JSON.stringify(data);
@@ -46,4 +58,64 @@ export function publicMatchContainsStudentPii(data: MatchShareCardData): boolean
   return ["surname", "email", "className", "playerName"].some((key) =>
     new RegExp(`"${key}"\\s*:`, "i").test(serialized),
   );
+}
+
+export function matchShareShowsScore(status: MatchShareStatus): boolean {
+  return status === "LIVE" || status === "FINISHED";
+}
+
+export function matchShareStatusLabel(status: MatchShareStatus): string {
+  if (status === "SCHEDULED") return "In programma";
+  if (status === "LIVE") return "In corso";
+  if (status === "FINISHED") return "Risultato ufficiale";
+  return "Annullata";
+}
+
+export function formatMatchShareKickoff(startAt: string): string {
+  return MATCH_SHARE_KICKOFF_FORMATTER.format(new Date(startAt)).replaceAll(".", "");
+}
+
+export function matchShareScoreText(data: MatchShareCardData): string {
+  return `${data.homeScore}–${data.awayScore}`;
+}
+
+export function matchShareHeadline(data: MatchShareCardData): string {
+  if (matchShareShowsScore(data.status)) {
+    return `${data.homeTeam} ${matchShareScoreText(data)} ${data.awayTeam}`;
+  }
+  return `${data.homeTeam} – ${data.awayTeam}`;
+}
+
+export function matchSharePageNote(data: MatchShareCardData): string {
+  if (data.status === "SCHEDULED") {
+    return `In programma · ${formatMatchShareKickoff(data.startAt)}`;
+  }
+  return matchShareStatusLabel(data.status);
+}
+
+export function matchShareMetaTitle(data: MatchShareCardData): string {
+  if (matchShareShowsScore(data.status)) {
+    return `${matchShareHeadline(data)} | ${data.competition}`;
+  }
+  return `${data.homeTeam}–${data.awayTeam} | ${matchShareStatusLabel(data.status)}`;
+}
+
+export function matchShareMetaDescription(data: MatchShareCardData): string {
+  if (data.status === "SCHEDULED") {
+    return `In programma · ${formatMatchShareKickoff(data.startAt)} · ${data.competition}`;
+  }
+  if (data.status === "LIVE") {
+    return `In corso ${matchShareScoreText(data)} · ${data.competition}`;
+  }
+  if (data.status === "FINISHED") {
+    return `Risultato ufficiale ${matchShareScoreText(data)} · ${data.competition}`;
+  }
+  return `Annullata · ${data.competition}`;
+}
+
+export function matchShareOgTitle(data: MatchShareCardData): string {
+  if (matchShareShowsScore(data.status)) {
+    return matchShareHeadline(data);
+  }
+  return `${data.homeTeam} – ${data.awayTeam}`;
 }

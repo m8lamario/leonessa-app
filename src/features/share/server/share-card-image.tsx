@@ -1,4 +1,12 @@
-import type { FantaShareCardData, LevelShareCardData, MatchShareCardData } from "../lib/share-card-domain";
+import {
+  formatMatchShareKickoff,
+  matchShareShowsScore,
+  matchShareStatusLabel,
+  type FantaShareCardData,
+  type LevelShareCardData,
+  type MatchShareCardData,
+  type ShareCardData,
+} from "../lib/share-card-domain";
 
 const frame = {
   width: "100%",
@@ -9,7 +17,7 @@ const frame = {
   padding: "64px",
   background: "linear-gradient(145deg, #131e52 0%, #071034 70%)",
   color: "#f4f7ff",
-  fontFamily: "sans-serif",
+  fontFamily: "geist",
 };
 
 const kicker = {
@@ -21,21 +29,27 @@ const kicker = {
 };
 
 export function MatchShareImage({ data }: { data: MatchShareCardData }) {
+  const showScore = matchShareShowsScore(data.status);
   return (
     <div style={frame}>
-      <p style={kicker}>{data.competition}</p>
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <p style={kicker}>{data.competition}</p>
+        <p style={{ ...kicker, letterSpacing: 2, color: "#c5d2ff" }}>{matchShareStatusLabel(data.status)}</p>
+      </div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 32 }}>
         <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
           <p style={{ fontSize: 40, margin: 0 }}>{data.homeTeam}</p>
         </div>
-        <p style={{ fontSize: 72, fontWeight: 800, margin: 0 }}>
-          {data.homeScore}–{data.awayScore}
+        <p style={{ fontSize: showScore ? 72 : 48, fontWeight: 400, margin: 0 }}>
+          {showScore ? `${data.homeScore}-${data.awayScore}` : "vs"}
         </p>
         <div style={{ display: "flex", flexDirection: "column", flex: 1, alignItems: "flex-end" }}>
           <p style={{ fontSize: 40, margin: 0 }}>{data.awayTeam}</p>
         </div>
       </div>
-      <p style={{ fontSize: 28, margin: 0, color: "#c5d2ff" }}>Leonessa Cup</p>
+      <p style={{ fontSize: 28, margin: 0, color: "#c5d2ff" }}>
+        {data.status === "SCHEDULED" ? formatMatchShareKickoff(data.startAt) : "Leonessa Cup"}
+      </p>
     </div>
   );
 }
@@ -45,7 +59,7 @@ export function FantaShareImage({ data }: { data: FantaShareCardData }) {
     <div style={frame}>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <p style={kicker}>Fanta Leonessa</p>
-        <p style={{ fontSize: 52, margin: 0, fontWeight: 800 }}>{data.teamName}</p>
+        <p style={{ fontSize: 52, margin: 0, fontWeight: 400 }}>{data.teamName}</p>
         <p style={{ fontSize: 32, margin: 0, color: "#9bb0ff" }}>{data.totalPoints} punti</p>
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
@@ -65,7 +79,7 @@ export function FantaShareImage({ data }: { data: FantaShareCardData }) {
               {slot.role}
               {slot.isCaptain ? " · C" : ""}
             </p>
-            <p style={{ margin: 0, fontSize: 28, fontWeight: 800 }}>{slot.points} pt</p>
+            <p style={{ margin: 0, fontSize: 28, fontWeight: 400 }}>{slot.points} pt</p>
           </div>
         ))}
       </div>
@@ -79,10 +93,16 @@ export function LevelShareImage({ data }: { data: LevelShareCardData }) {
       <p style={kicker}>Livello</p>
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <p style={{ fontSize: 48, margin: 0 }}>{data.displayName}</p>
-        <p style={{ fontSize: 96, margin: 0, fontWeight: 800 }}>{data.level}</p>
+        <p style={{ fontSize: 96, margin: 0, fontWeight: 400 }}>{data.level}</p>
         <p style={{ fontSize: 36, margin: 0, color: "#9bb0ff" }}>{data.levelName}</p>
       </div>
       <p style={{ fontSize: 28, margin: 0, color: "#c5d2ff" }}>Leonessa Cup</p>
     </div>
   );
+}
+
+export function ShareCardImage({ data }: { data: ShareCardData }) {
+  if (data.kind === "match") return <MatchShareImage data={data} />;
+  if (data.kind === "fanta") return <FantaShareImage data={data} />;
+  return <LevelShareImage data={data} />;
 }

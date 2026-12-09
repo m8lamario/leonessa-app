@@ -36,6 +36,7 @@ export async function getMatchShareCard(matchId: string): Promise<MatchShareCard
     where: { id: matchId, deletedAt: null },
     select: {
       status: true,
+      startAt: true,
       homeScore: true,
       awayScore: true,
       homeTeam: { select: { name: true } },
@@ -54,6 +55,7 @@ export async function getMatchShareCard(matchId: string): Promise<MatchShareCard
     awayScore: match.awayScore,
     competition: match.competition.name,
     status: match.status,
+    startAt: match.startAt.toISOString(),
   };
 }
 

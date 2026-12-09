@@ -1,6 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import {
+  matchShareHeadline,
+  matchShareMetaDescription,
+  matchShareMetaTitle,
+  matchShareOgTitle,
+  matchSharePageNote,
+  matchShareShowsScore,
+} from "@/features/share/lib/share-card-domain";
 import { getPublicMatchShare } from "@/features/share/server/share-card-service";
 
 import styles from "./public-match.module.css";
@@ -16,11 +24,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     return { title: "Partita | Leonessa Cup" };
   }
   return {
-    title: `${match.homeTeam}–${match.awayTeam} | ${match.competition}`,
-    description: `Risultato ${match.homeScore}–${match.awayScore} · ${match.competition}`,
+    title: matchShareMetaTitle(match),
+    description: matchShareMetaDescription(match),
     openGraph: {
-      title: `${match.homeTeam} ${match.homeScore}–${match.awayScore} ${match.awayTeam}`,
-      description: match.competition,
+      title: matchShareOgTitle(match),
+      description: matchShareMetaDescription(match),
     },
   };
 }
@@ -36,9 +44,15 @@ export default async function PublicMatchSharePage({ params }: PageProps) {
     <main className={styles.page}>
       <p className={styles.kicker}>{match.competition}</p>
       <h1>
-        {match.homeTeam} <span>{match.homeScore}</span>–<span>{match.awayScore}</span> {match.awayTeam}
+        {matchShareShowsScore(match.status) ? (
+          <>
+            {match.homeTeam} <span>{match.homeScore}</span>–<span>{match.awayScore}</span> {match.awayTeam}
+          </>
+        ) : (
+          matchShareHeadline(match)
+        )}
       </h1>
-      <p className={styles.note}>Leonessa Cup · risultato ufficiale</p>
+      <p className={styles.note}>{matchSharePageNote(match)}</p>
     </main>
   );
 }
