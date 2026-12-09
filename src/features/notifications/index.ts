@@ -26,5 +26,8 @@ export {
 } from "./lib/idempotency";
 export {
   ensurePushPermissionAndRegister,
+  getPushPermissionStatus,
+  registerWebPushSubscription,
+  type PushPermissionStatus,
   type PushRegisterResult,
 } from "./lib/push-client";

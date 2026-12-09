@@ -14,6 +14,7 @@ export type MatchFollowButtonProps = {
   initialFollowing?: boolean;
   className?: string;
   compact?: boolean;
+  onLivePage?: boolean;
 };
 
 type Notice = { kind: "info" | "error"; text: string } | null;
@@ -50,6 +51,7 @@ export function MatchFollowButton({
   initialFollowing = false,
   className,
   compact = false,
+  onLivePage = false,
 }: MatchFollowButtonProps) {
   const router = useRouter();
   const [following, setFollowing] = useState(initialFollowing);
@@ -58,7 +60,7 @@ export function MatchFollowButton({
   const [pending, startTransition] = useTransition();
   const started = useKickoffPassed(startAt, status);
 
-  if (status === "LIVE" || (started && status !== "SCHEDULED")) {
+  if (!onLivePage && (status === "LIVE" || (started && status !== "SCHEDULED"))) {
     return (
       <Link
         className={[styles.liveAction, className].filter(Boolean).join(" ")}
@@ -70,7 +72,7 @@ export function MatchFollowButton({
     );
   }
 
-  if (started) {
+  if (!onLivePage && started) {
     return (
       <Link
         className={[styles.liveAction, className].filter(Boolean).join(" ")}
@@ -80,6 +82,10 @@ export function MatchFollowButton({
         🔴 LIVE
       </Link>
     );
+  }
+
+  if (onLivePage && (started || status !== "SCHEDULED")) {
+    return null;
   }
 
   function toggleFollow() {

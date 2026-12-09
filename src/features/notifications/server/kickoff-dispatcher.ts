@@ -1,17 +1,20 @@
 import "server-only";
 
+import { slugForLeonessaCupEdition } from "@/features/cup/lib/competition-identifiers";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 
-import { listFollowersForMatch } from "./follow-service";
+import { PRODUCTION_FAN_USER_WHERE } from "../lib/fan-audience";
+import { listFanAudienceForMatch } from "./match-audience";
 import { notifyMatchStarted } from "./notification-service";
 
+const LEONESSA_CUP_SLUG = slugForLeonessaCupEdition("runtime");
 const KICKOFF_LOOKBACK_MS = 15 * 60 * 1000;
 const KICKOFF_AHEAD_MS = 30 * 1000;
 
 /**
- * Server-side poller: finds followed matches whose startAt has passed and
- * dispatches MATCH_START pushes (idempotent).
+ * Server-side poller: finds followed matches (or favorite-team matches) whose
+ * startAt has passed and dispatches MATCH_START pushes (idempotent).
  */
 export async function dispatchDueMatchStartNotifications(now = new Date()) {
   const from = new Date(now.getTime() - KICKOFF_LOOKBACK_MS);
@@ -22,12 +25,19 @@ export async function dispatchDueMatchStartNotifications(now = new Date()) {
       deletedAt: null,
       status: { in: ["SCHEDULED", "LIVE"] },
       startAt: { gte: from, lte: to },
-      followedBy: { some: {} },
+      competition: { slug: LEONESSA_CUP_SLUG, deletedAt: null },
+      OR: [
+        { followedBy: { some: { user: PRODUCTION_FAN_USER_WHERE } } },
+        { homeTeam: { favoritedBy: { some: PRODUCTION_FAN_USER_WHERE } } },
+        { awayTeam: { favoritedBy: { some: PRODUCTION_FAN_USER_WHERE } } },
+      ],
     },
     select: {
       id: true,
       startAt: true,
       status: true,
+      homeTeamId: true,
+      awayTeamId: true,
       homeTeam: { select: { name: true } },
       awayTeam: { select: { name: true } },
     },
@@ -40,8 +50,8 @@ export async function dispatchDueMatchStartNotifications(now = new Date()) {
   for (const match of matches) {
     if (match.startAt.getTime() > now.getTime()) continue;
 
-    const followers = await listFollowersForMatch(match.id);
-    if (followers.length === 0) continue;
+    const userIds = await listFanAudienceForMatch(match);
+    if (userIds.length === 0) continue;
 
     const result = await notifyMatchStarted(
       {
@@ -50,7 +60,8 @@ export async function dispatchDueMatchStartNotifications(now = new Date()) {
         homeTeam: match.homeTeam.name,
         awayTeam: match.awayTeam.name,
       },
-      followers.map((f) => f.userId),
+      userIds,
+      { now },
     );
 
     totals.sent += result.sent;

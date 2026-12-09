@@ -36,7 +36,10 @@ export default async function OnboardingPage() {
   }
 
   if (isOnboardingComplete(user)) {
-    redirect("/profile");
+    if (!user.fanOnboardingCompletedAt && !user.fanOnboardingSkippedAt) {
+      redirect("/onboarding/fan");
+    }
+    redirect("/dashboard");
   }
 
   return (

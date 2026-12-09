@@ -1,6 +1,10 @@
 import { redirect } from "next/navigation";
 
 import { getEmailVerificationStatus } from "@/features/auth/server/account-service";
+import {
+  getFanOnboardingState,
+  needsFanOnboarding,
+} from "@/features/auth/server/fan-onboarding-service";
 import { isOnboardingComplete, requireUserForPage } from "@/features/auth/server/guards";
 import { UserDashboard } from "@/features/dashboard";
 import { getDashboardData } from "@/features/dashboard/server/dashboard-service";
@@ -12,6 +16,11 @@ export default async function DashboardPage() {
 
   if (!isOnboardingComplete(user)) {
     redirect("/onboarding");
+  }
+
+  const fanState = await getFanOnboardingState(user.id);
+  if (needsFanOnboarding(fanState)) {
+    redirect("/onboarding/fan");
   }
 
   const dashboardData = await getDashboardData(user.id, user.schoolId, {

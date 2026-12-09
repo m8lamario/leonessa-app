@@ -9,7 +9,12 @@ export {
   unfollowMatch,
 } from "./follow-service";
 export { dispatchDueMatchStartNotifications } from "./kickoff-dispatcher";
-export { notifyMatchStarted } from "./notification-service";
+export { enqueueFanNotifications, notifyMatchStarted, processPendingDeliveries } from "./notification-service";
+export { runFanTick } from "./fan-tick";
+export {
+  getNotificationPreferences,
+  upsertNotificationPreferences,
+} from "./preference-service";
 export { recordSocialNotificationInTransaction } from "./social-notification-service";
 export {
   getInboxUnreadCount,

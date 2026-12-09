@@ -1,6 +1,6 @@
 # Current State
 
-Last verified: 2026-12-08 (Fase 1 chiusura #23/#24/#25; Plan 01 still IN PROGRESS)  
+Last verified: 2026-12-09 (#37 PR 1 fondamenta fan; Fase 1 chiusura #23/#24/#25; Plan 01 still IN PROGRESS)  
 Allowed statuses: `COMPLETE`, `IN PROGRESS`, `BLOCKED`, `NOT STARTED`  
 Policy: code existence is insufficient for COMPLETE; global Definition of Done and the owning execution plan must pass.
 
@@ -9,16 +9,16 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 | Area | Status | Verified implementation | Remaining gate |
 |---|---|---|---|
 | Stack/foundation | IN PROGRESS | Next 16 App Router, React 19, TS strict, CSS Modules, Prisma/PostgreSQL, Auth.js, Capacitor, Sentry/Pino | clean runtime boundaries, integration/E2E coverage, deployment scheduler |
-| Authentication | IN PROGRESS | Google/Credentials, bcrypt, JWT session, Prisma adapter, registration, onboarding, verification, password recovery/change | broad rate limiting, consistent errors, security/E2E audit |
+| Authentication | IN PROGRESS | Google/Credentials, bcrypt, JWT session, Prisma adapter, registration, onboarding, fan onboarding (`/onboarding/fan`, skippable), verification, password recovery/change | broad rate limiting, consistent errors, security/E2E audit |
 | Roles | IN PROGRESS | multi-row UserRole with nullable scope FKs, assignment/revocation timestamps, primary role | SPONSOR role, CHECK constraints after data validation, scoped backfill |
-| Permissions/RBAC | IN PROGRESS | Catalog + DENY/scope/revocation Postgres tests; route/page guard inventory + allowlist; `guardAdminSandbox` authz before sandbox-off; ORGANIZER exclusions include reward catalog/redemption (partner + kickoff still granted). HTTP matrix is local-only (`scripts/dev/authz-matrix.mjs`) | Control Center permission admin UI; ORGANIZER `/admin` deep-link vs `sponsor.initiative.manage` (nav frozen); no mass migrate of consumer `requireUser` |
+| Permissions/RBAC | IN PROGRESS | Catalog + DENY/scope/revocation Postgres tests; route/page guard inventory + allowlist; `guardAdminSandbox` authz before sandbox-off; ORGANIZER exclusions include reward catalog/redemption (partner + kickoff still granted). HTTP matrix is local-only (`scripts/dev/authz-matrix.mjs`). ORGANIZER `/admin` lands on the hub (`competition.manage`), not `/admin/leghe`. | Control Center permission admin UI; no mass migrate of consumer `requireUser` |
 | Active workspace | IN PROGRESS | Preference → primary → USER fallback unit-tested; HTTP matrix checks `dev-multi` (PLAYER+STAFF) and `dev-revoked` (USER only). One task bar: existing `workspace-nav.config.test.ts` (file frozen) | deep-link auto-switch UX; device-specific preference excluded by ADR-P02 |
 | Navigation shell | IN PROGRESS | Logo+XP+LP+Avatar, account menu with context switch, permission-filtered task bar (one bar per workspace), `/fanta/team` hide, duplicate Account item removed, Dashboard identity/Profilo uses `/u/[userId]` | remaining workspace pages (later plans), Control Center dedicated shell (Plan 06) |
 | Design system | IN PROGRESS | tokens, shared primitives/states, typography, responsive CSS, haptics, reduced-motion global CSS | systematic reuse/a11y/visual audits |
 | API architecture | IN PROGRESS | 71 Route Handlers, Zod in some boundaries, AppError type | consistent envelope/request id, validation, origin/CSRF, pagination/rate limits |
 | Test platform | IN PROGRESS | Vitest unit + Postgres integration (CI migrate deploy + test; slug/authz/social/sandbox snapshot). Local `db:verify` + optional `authz-matrix.mjs` | components/E2E/mobile; HTTP matrix not in CI |
 | Audit/logging | IN PROGRESS | Pino, Sentry, AuditLog writes in auth/economy/referral; SandboxAuditLog | one audit service/schema, wider coverage, viewer, retention/redaction |
-| Deployment | IN PROGRESS | CI lint/typecheck/Prisma/build/migrate/test; Vercel/managed PostgreSQL docs; Capacitor remote server | scheduled jobs, backup/restore/runbook, clean Edge imports |
+| Deployment | IN PROGRESS | CI lint/typecheck/Prisma/build/migrate/test; Vercel/managed PostgreSQL docs; Capacitor remote server; Vercel Cron GET `/api/cron/fan-tick` every 2 minutes (`vercel.json`, Pro) | backup/restore/runbook, clean Edge imports; remove kickoff `setInterval` after production proof (#37) |
 
 ## Product/domain status
 
@@ -26,7 +26,7 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 |---|---|---|---|
 | Consumer Dashboard | IN PROGRESS | real profile/Fanta/prediction/school/activity read model | final contextual UX, full states/E2E |
 | Profile identity | IN PROGRESS | `/u/[userId]` showcase behind authenticated layout; `/player/[teamMemberId]` public Fanta/sporting profile; comparison/follow; ADMIN no longer labeled Organizzatore | ADR-040 public-vs-authenticated routing; legacy fantasy-value “LP” in player OpenGraph |
-| Account/settings | IN PROGRESS | password and settings pages/routes | preference/consent model and clear IA |
+| Account/settings | IN PROGRESS | password and settings pages/routes; `/profile/impostazioni/notifiche` with 5 push toggles | consent model and remaining IA |
 | Candidatures | IN PROGRESS | PLAYER/team STAFF submission and status | review/approval/withdraw workflow, role/membership creation |
 | Users/social search | IN PROGRESS | server search, public profile, follow and comparison | privacy/rate-limit/pagination audit |
 | Schools/Teams | IN PROGRESS | Prisma, ESL mapping, team page, roster/read API | scoped management and lifecycle |
@@ -42,8 +42,8 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 | Badges | IN PROGRESS | Badge/UserBadge and profile/UI | general award service, optional Economy/event integration |
 | Referral | IN PROGRESS | code, attribution, device antifraud, completion, Economy awards, UI/tests | operational review/privacy/security/E2E |
 | Predictions | IN PROGRESS | submit/cutoff/settlement/Economy/profile stats/tests | scheduler/reconciliation/concurrency integration test |
-| Notifications inbox | IN PROGRESS | durable inbox, unread/read API/UI | preferences, admin composition, broader producers |
-| Push notifications | IN PROGRESS | Capacitor device registration, FCM delivery/deep links/idempotency | Node/Edge import warning, retry/job model, device/E2E |
+| Notifications inbox | IN PROGRESS | durable inbox, unread/read API/UI; NotificationPreference 1:1; producers kickoff/gol/risultato/mercato/scadenza pronostico | admin composition; lock/VOID/classifiche/card/sfide (PR 2 #37) |
+| Push notifications | IN PROGRESS | Capacitor device + Android channel `match_updates` from JS; FCM; web push VAPID (dry-run without keys); delivery PENDING→SENT/FAILED, retry 1/5/15, quiet hours 22–08 Europe/Rome, 6/user/hour | Node/Edge import warning, device/E2E, production VAPID/CRON_SECRET |
 | Content/news | NOT STARTED | NewsArticle schema; Sandbox writes only | editorial service/API/UI/publication |
 | Documents/media | NOT STARTED | ad hoc URL fields and Cloudinary env only | governed asset/document model and permissions |
 | Accreditations | NOT STARTED | placeholder page with nonfunctional scanner | entitlement/token/scan/attendance workflow |
@@ -84,10 +84,10 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 | Fanta lineup determinism | BLOCKED | Production scoring can use `FantasyTeam.players` after kickoff because `FantasyLineupConfirmation` has no player snapshot. |
 | Sandbox data isolation | IN PROGRESS | Write paths scoped to `sandbox-` + `@leonessacup.test` and competition `leonessa-cup-sandbox`; production `processMatch` default unchanged. Snapshot recalc test no longer needs `sandbox:seed`. Seed news delete uses slug + sandbox competition. Isolation of `FantasyMatchday` remains approximate until a later additive schema change. |
 | Seed/runtime Cup slug drift | IN PROGRESS | ADR-044: two edition rows, no alias. Product reads stay on `leonessa-cup`; seed teams stay on `leonessa-cup-2026`. Dev role scopes unchanged. Confirm with Mario which slug is the past edition before moving roles/data. Archive of past editions is backlog (#32). |
-| ORGANIZER vs ADMIN call sites | IN PROGRESS | Catalog + Postgres + local HTTP matrix: ORGANIZER denied economy mutation/sandbox/scoring/leghe; granted `partner.manage` and `communication.global.publish`. `guardAdminSandbox` returns 401/403 before sandbox-off. Optional ORGANIZER grants via assignment overrides. Frozen nav: ORGANIZER with only `partner.manage` can be sent to `/admin/leghe`. |
+| ORGANIZER vs ADMIN call sites | IN PROGRESS | Catalog + Postgres + local HTTP matrix: ORGANIZER denied economy mutation/sandbox/scoring/leghe; granted `partner.manage` and `communication.global.publish`. `guardAdminSandbox` returns 401/403 before sandbox-off. Optional ORGANIZER grants via assignment overrides. `/admin` no longer bounces ORGANIZER via `/admin/leghe` to `/dashboard`. |
 | Public technical surfaces | IN PROGRESS | `/cup/dev` and `src/app/sentry-example-page` are routable; `/api/dev/*` exists (most gated by sandbox+ADMIN\|ORGANIZER). Production gating is Plan 08. |
 | Build runtime warning | IN PROGRESS | Build succeeds but Edge instrumentation import traces include Node `crypto` from FCM and reward catalog modules. |
-| Scheduler reliability | IN PROGRESS | instrumentation uses process-local `setInterval`, unsuitable as sole production scheduler on serverless/multi-instance deployments. |
+| Scheduler reliability | IN PROGRESS | Vercel Cron `*/2 * * * *` → GET `/api/cron/fan-tick` with advisory lock. Kickoff `setInterval` in instrumentation.ts kept until production proof (TODO #37); dual trigger is idempotent. |
 | Prisma config deprecation | IN PROGRESS | Schema validation passes, but Prisma warns that `package.json#prisma` must move to `prisma.config.ts` before Prisma 7. |
 
 ## Verification baseline

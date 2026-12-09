@@ -19,6 +19,21 @@ export function SettingsPage() {
       />
 
       <div className={styles.content}>
+        <section className={styles.settings} aria-labelledby="notifications-settings-title">
+          <p className={styles.kicker}>Notifiche</p>
+          <h2 id="notifications-settings-title">Avvisi</h2>
+          <p className={styles.settingsIntro}>
+            Scegli calcio d&apos;inizio, gol, risultati, mercato e scadenze.
+          </p>
+          <div className={styles.settingGroup}>
+            <div className={styles.settingRow}>
+              <Link className={styles.textButton} href={"/profile/impostazioni/notifiche" as Route}>
+                Impostazioni notifiche
+              </Link>
+            </div>
+          </div>
+        </section>
+
         <section className={styles.settings} aria-labelledby="settings-title">
           <p className={styles.kicker}>Supporto</p>
           <h2 id="settings-title">Privacy e supporto</h2>

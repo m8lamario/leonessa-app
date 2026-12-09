@@ -1,4 +1,8 @@
 export const MATCH_START_NOTIFICATION_TYPE = "MATCH_START" as const;
+export const MATCH_GOAL_NOTIFICATION_TYPE = "MATCH_GOAL" as const;
+export const MATCH_RESULT_NOTIFICATION_TYPE = "MATCH_RESULT" as const;
+export const FANTA_MARKET_NOTIFICATION_TYPE = "FANTA_MARKET" as const;
+export const PREDICTION_DEADLINE_NOTIFICATION_TYPE = "PREDICTION_DEADLINE" as const;
 export const SOCIAL_LP_OVERTAKE_TYPE = "LP_OVERTAKE" as const;
 
 export const SOCIAL_EVENT_TYPES = {
@@ -9,10 +13,22 @@ export const SOCIAL_EVENT_TYPES = {
   FEATURED_ACHIEVEMENT: "FEATURED_ACHIEVEMENT",
 } as const;
 
+export const FAN_NOTIFICATION_TYPES = {
+  KICKOFF: MATCH_START_NOTIFICATION_TYPE,
+  GOAL: MATCH_GOAL_NOTIFICATION_TYPE,
+  RESULT: MATCH_RESULT_NOTIFICATION_TYPE,
+  MARKET: FANTA_MARKET_NOTIFICATION_TYPE,
+  DEADLINE: PREDICTION_DEADLINE_NOTIFICATION_TYPE,
+} as const;
+
+export type FanNotificationType =
+  (typeof FAN_NOTIFICATION_TYPES)[keyof typeof FAN_NOTIFICATION_TYPES];
+
 export const PUSH_PLATFORMS = ["android", "ios", "web"] as const;
 export type PushPlatform = (typeof PUSH_PLATFORMS)[number];
 
 export const DELIVERY_STATUS = {
+  PENDING: "PENDING",
   SENT: "SENT",
   FAILED: "FAILED",
   SKIPPED: "SKIPPED",
@@ -20,3 +36,14 @@ export const DELIVERY_STATUS = {
 } as const;
 
 export type DeliveryStatus = (typeof DELIVERY_STATUS)[keyof typeof DELIVERY_STATUS];
+
+export const DELIVERY_SKIP_REASON = {
+  RATE_LIMIT: "rate_limit",
+  NO_DEVICE: "Nessun dispositivo push abilitato",
+  IOS_UNSUPPORTED: "iOS fuori scope",
+} as const;
+
+export const PUSH_RATE_LIMIT_PER_HOUR = 6;
+export const MAX_DELIVERY_ATTEMPTS = 3;
+export const DELIVERY_RETRY_DELAYS_MS = [60_000, 5 * 60_000, 15 * 60_000] as const;
+export const ANDROID_MATCH_UPDATES_CHANNEL_ID = "match_updates";

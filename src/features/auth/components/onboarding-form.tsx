@@ -38,7 +38,7 @@ export function OnboardingForm({
       return;
     }
 
-    router.push("/");
+    router.push("/onboarding/fan");
     router.refresh();
   }
 
