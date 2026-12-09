@@ -14,7 +14,7 @@ const nextConfig: NextConfig = {
   },
   // Prevent Turbopack from bundling multiple @opentelemetry/api copies (Sentry OTel
   // instrumentation otherwise stacks close listeners on ServerResponse).
-  serverExternalPackages: ["@opentelemetry/api"],
+  serverExternalPackages: ["@opentelemetry/api", "web-push"],
 };
 
 const sentryBuildOptions = {
