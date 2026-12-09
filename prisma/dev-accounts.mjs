@@ -146,7 +146,7 @@ function assertDotenvDatabaseUrl() {
   if (!existsSync(envPath)) return;
   const parsed = parseEnvFile(envPath);
   if (!Object.prototype.hasOwnProperty.call(parsed, "DATABASE_URL")) return;
-  assertLocalDatabaseUrl(parsed.DATABASE_URL ?? "");
+  assertLocalDatabaseUrl(parsed.DATABASE_URL ?? "", process.env.DEV_ACCOUNTS_ALLOWED_DB_HOST);
 }
 
 function generatePassword() {
@@ -337,7 +337,7 @@ async function main() {
   loadEnvFiles();
   assertDotenvDatabaseUrl();
   assertNotProduction(process.env.NODE_ENV, process.env.VERCEL_ENV);
-  assertLocalDatabaseUrl(process.env.DATABASE_URL ?? "");
+  assertLocalDatabaseUrl(process.env.DATABASE_URL ?? "", process.env.DEV_ACCOUNTS_ALLOWED_DB_HOST);
   const password = resolvePassword();
 
   const prisma = new PrismaClient();

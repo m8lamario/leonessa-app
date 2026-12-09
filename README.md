@@ -23,6 +23,7 @@ npm run dev         # interactive `next dev`
 ```
 
 Copy `.env.example` only if you are not using `dev:up`; that script writes `.env.local`. Never commit environment files.
+To seed development accounts on the Neon preview database, set `DEV_ACCOUNTS_ALLOWED_DB_HOST` to that hostname (it must end with `.neon.tech`).
 
 ## Commands
 
