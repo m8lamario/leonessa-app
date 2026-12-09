@@ -3,6 +3,7 @@ export {
   getFeaturedPrediction,
   getPredictionRewardAmounts,
   getUserPredictionStats,
+  lockPredictionsAtKickoff,
   settleDuePredictions,
   settlePredictionsForMatch,
   submitMatchPrediction,

@@ -64,6 +64,7 @@ model User {
   economyAdjustments     EconomyAdjustment[]         @relation("EconomyAdjustmentActor")
   receivedAdjustments    EconomyAdjustment[]         @relation("EconomyAdjustmentTarget")
   matchPredictions       MatchPrediction[]
+  dailyChallengeClaims   DailyChallengeClaim[]
   follows                UserFollow[]                @relation("UserFollows")
   followers              UserFollow[]                @relation("UserFollowedBy")
   createdSponsorLeagues  SponsorLeague[]             @relation("SponsorLeagueCreator")
@@ -776,7 +777,8 @@ model PointTransaction {
   schoolId       String?
   competition    Competition?    @relation(fields: [competitionId], references: [id])
   school         School?         @relation(fields: [schoolId], references: [id])
-  user           User            @relation(fields: [userId], references: [id])
+  user                User                 @relation(fields: [userId], references: [id])
+  dailyChallengeClaim DailyChallengeClaim?
 
   @@index([userId, type, createdAt])
   @@index([schoolId, type, createdAt])
@@ -947,7 +949,23 @@ model MatchPrediction {
   @@unique([userId, matchId])
   @@index([matchId, status])
   @@index([userId, status])
+  @@index([userId, updatedAt])
   @@index([status, settledAt])
+}
+
+model DailyChallengeClaim {
+  id                 String            @id @default(uuid())
+  userId             String
+  slug               String
+  dayKey             String
+  pointTransactionId String?           @unique
+  createdAt          DateTime          @default(now())
+  user               User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pointTransaction   PointTransaction? @relation(fields: [pointTransactionId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, slug, dayKey])
+  @@index([userId, dayKey])
+  @@index([slug, dayKey])
 }
 
 model NotificationDelivery {

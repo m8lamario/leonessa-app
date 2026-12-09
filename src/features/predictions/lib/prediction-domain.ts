@@ -66,6 +66,10 @@ export function getPredictionSubmitIssue(input: {
     return "ALREADY_SETTLED";
   }
 
+  if (input.currentStatus === "LOCKED") {
+    return "CUTOFF_PASSED";
+  }
+
   if (
     isPredictionCutoffPassed({
       now: input.now,
@@ -98,7 +102,7 @@ export function getSettlementOutcome(input: {
 
   const winner = getMatchWinner(input.homeScore, input.awayScore);
   if (winner === "DRAW") {
-    return { status: "SETTLED_WRONG", resultChoice: null };
+    return { status: "VOID", resultChoice: null };
   }
 
   return {
@@ -161,6 +165,8 @@ export function getCommunitySplit(counts: { home: number; away: number }) {
   };
 }
 
+export const PREDICTION_RATE_LIMIT_PER_HOUR = 30;
+
 export const PREDICTION_SUBMIT_MESSAGES: Record<PredictionSubmitIssue, string> = {
   MATCH_NOT_FOUND: "Partita non trovata.",
   MATCH_NOT_PREDICTABLE: "Questa partita non ammette pronostici.",
@@ -168,3 +174,6 @@ export const PREDICTION_SUBMIT_MESSAGES: Record<PredictionSubmitIssue, string> =
   ALREADY_SETTLED: "Questo pronostico è già stato liquidato.",
   INVALID_CHOICE: "Scegli una delle due squadre.",
 };
+
+export const PREDICTION_RATE_LIMIT_MESSAGE =
+  "Hai raggiunto il massimo di 30 pronostici in un'ora. Riprova più tardi.";

@@ -2,7 +2,7 @@ import "server-only";
 
 import { slugForLeonessaCupEdition } from "@/features/cup/lib/competition-identifiers";
 import { syncLeonessaCup } from "@/features/cup/server";
-import { settleDuePredictions } from "@/features/predictions/server";
+import { lockPredictionsAtKickoff, settleDuePredictions } from "@/features/predictions/server";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 
@@ -87,12 +87,13 @@ export async function runFanTick(now = new Date()) {
     const results = await dispatchResultNotifications(now);
     const market = await dispatchMarketReminders(now);
     const deadlines = await dispatchPredictionDeadlines(now);
+    const locked = await lockPredictionsAtKickoff(now);
     const settled = await settleDuePredictions();
     const deliveries = await flushFanDeliveries(now);
     const purged = await purgeRevokedPushDevices(now);
 
     logger.info(
-      { liveWindow, kickoff, goals, results, market, deadlines, settled, deliveries, purged },
+      { liveWindow, kickoff, goals, results, market, deadlines, locked, settled, deliveries, purged },
       "Fan tick completed",
     );
 
@@ -111,6 +112,7 @@ export async function runFanTick(now = new Date()) {
       results,
       market,
       deadlines,
+      locked,
       settled,
       deliveries,
       purged,

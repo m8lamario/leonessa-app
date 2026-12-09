@@ -132,7 +132,7 @@ describe("prediction domain", () => {
     ).toEqual({ status: "SETTLED_CORRECT", resultChoice: "HOME" });
   });
 
-  it("settles a wrong prediction, including draws", () => {
+  it("settles a wrong prediction when the other side wins", () => {
     expect(
       getSettlementOutcome({
         matchStatus: "FINISHED",
@@ -141,6 +141,9 @@ describe("prediction domain", () => {
         awayScore: 0,
       }),
     ).toEqual({ status: "SETTLED_WRONG", resultChoice: "HOME" });
+  });
+
+  it("voids a draw without a winner, from now on", () => {
     expect(
       getSettlementOutcome({
         matchStatus: "FINISHED",
@@ -148,7 +151,19 @@ describe("prediction domain", () => {
         homeScore: 1,
         awayScore: 1,
       }),
-    ).toEqual({ status: "SETTLED_WRONG", resultChoice: null });
+    ).toEqual({ status: "VOID", resultChoice: null });
+  });
+
+  it("blocks LOCKED predictions even if the wall clock is still before kickoff", () => {
+    expect(
+      getPredictionSubmitIssue({
+        now: new Date("2026-05-13T17:00:00.000Z"),
+        startAt: kickoff,
+        matchStatus: "SCHEDULED",
+        currentStatus: "LOCKED",
+        choice: "HOME",
+      }),
+    ).toBe("CUTOFF_PASSED");
   });
 
   it("voids cancelled matches without a winner", () => {
