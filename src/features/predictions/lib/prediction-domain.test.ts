@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildPredictionIdempotencyKey,
+  formatLeaderboardPositionDetail,
   getCommunitySplit,
   getMatchWinner,
   getPredictionAccuracy,
@@ -219,5 +220,10 @@ describe("prediction domain", () => {
       homePercent: 63,
       awayPercent: 37,
     });
+  });
+
+  it("hides a fake rank when the viewer has no correct predictions", () => {
+    expect(formatLeaderboardPositionDetail(0, 1)).toBe("Ancora nessun pronostico corretto");
+    expect(formatLeaderboardPositionDetail(3, 2)).toBe("#2 · 3 corretti");
   });
 });

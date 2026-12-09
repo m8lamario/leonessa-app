@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { EmptyState, PageContainer } from "@/shared/components";
 import { selection as hapticSelection } from "@/shared/lib/haptics";
 
+import { formatLeaderboardPositionDetail } from "../lib/prediction-domain";
 import type { PredictionLeaderboard, PredictionLeaderboardScope } from "../types";
 import styles from "../predictions.module.css";
 
@@ -48,18 +49,21 @@ export function PredictionsLeaderboard({ data }: PredictionsLeaderboardProps) {
       </header>
 
       <div className={styles.tabs} role="tablist" aria-label="Ambito classifica">
-        {TABS.map((tab) => (
-          <button
-            aria-selected={data.scope === tab.id}
-            className={data.scope === tab.id ? styles.tabActive : undefined}
-            key={tab.id}
-            onClick={() => setScope(tab.id)}
-            role="tab"
-            type="button"
-          >
-            {tab.label}
-          </button>
-        ))}
+        {TABS.map((tab) => {
+          const selected = data.scope === tab.id;
+          return (
+            <button
+              aria-selected={selected}
+              className={selected ? styles.tabActive : undefined}
+              key={tab.id}
+              onClick={() => setScope(tab.id)}
+              role="tab"
+              type="button"
+            >
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
 
       {emptyFriends ? (
@@ -100,7 +104,7 @@ export function PredictionsLeaderboard({ data }: PredictionsLeaderboardProps) {
         <aside className={styles.sticky} aria-label="La tua posizione">
           <span>La tua posizione</span>
           <strong>
-            #{data.currentUser.rank} · {data.currentUser.correct} corretti
+            {formatLeaderboardPositionDetail(data.currentUser.correct, data.currentUser.rank)}
           </strong>
         </aside>
       ) : null}

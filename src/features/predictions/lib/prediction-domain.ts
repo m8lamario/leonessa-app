@@ -177,3 +177,11 @@ export const PREDICTION_SUBMIT_MESSAGES: Record<PredictionSubmitIssue, string> =
 
 export const PREDICTION_RATE_LIMIT_MESSAGE =
   "Hai raggiunto il massimo di 30 pronostici in un'ora. Riprova più tardi.";
+
+export function formatLeaderboardPositionDetail(correct: number, rank: number) {
+  if (correct <= 0) {
+    return "Ancora nessun pronostico corretto";
+  }
+
+  return `#${rank} · ${correct} corretti`;
+}
