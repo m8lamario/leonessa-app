@@ -87,7 +87,7 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 | ORGANIZER vs ADMIN call sites | IN PROGRESS | Catalog + Postgres + local HTTP matrix: ORGANIZER denied economy mutation/sandbox/scoring/leghe; granted `partner.manage` and `communication.global.publish`. `guardAdminSandbox` returns 401/403 before sandbox-off. Optional ORGANIZER grants via assignment overrides. `/admin` no longer bounces ORGANIZER via `/admin/leghe` to `/dashboard`. |
 | Public technical surfaces | IN PROGRESS | `/cup/dev` and `src/app/sentry-example-page` are routable; `/api/dev/*` exists (most gated by sandbox+ADMIN\|ORGANIZER). Production gating is Plan 08. |
 | Build runtime warning | IN PROGRESS | Build succeeds but Edge instrumentation import traces include Node `crypto` from FCM and reward catalog modules. |
-| Scheduler reliability | IN PROGRESS | Vercel Cron `*/2 * * * *` → GET `/api/cron/fan-tick` with advisory lock. Kickoff `setInterval` in instrumentation.ts kept until production proof (TODO #37); dual trigger is idempotent. |
+| Scheduler reliability | IN PROGRESS | Vercel Cron `*/2 * * * *` → GET `/api/cron/fan-tick` with row lease (`CronLease`, 110s). Kickoff `setInterval` in instrumentation.ts kept until production proof (TODO #37); dual trigger is idempotent. |
 | Prisma config deprecation | IN PROGRESS | Schema validation passes, but Prisma warns that `package.json#prisma` must move to `prisma.config.ts` before Prisma 7. |
 
 ## Verification baseline

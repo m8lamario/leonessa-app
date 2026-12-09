@@ -28,8 +28,8 @@ import { listFanAudienceForMatch } from "./match-audience";
 import { enqueueFanNotifications, processPendingDeliveries } from "./notification-service";
 
 const LEONESSA_CUP_SLUG = slugForLeonessaCupEdition("runtime");
-const GOAL_LOOKBACK_MS = 6 * 60 * 60 * 1000;
-const RESULT_LOOKBACK_MS = 24 * 60 * 60 * 1000;
+const GOAL_LOOKBACK_MS = 30 * 60 * 1000;
+const RESULT_LOOKBACK_MS = 3 * 60 * 60 * 1000;
 const REMINDER_LEAD_MS = 2 * 60 * 60 * 1000;
 const REMINDER_WINDOW_MS = 4 * 60 * 1000;
 
@@ -47,6 +47,10 @@ export async function dispatchGoalNotifications(now = new Date()) {
       match: {
         deletedAt: null,
         competition: { slug: LEONESSA_CUP_SLUG, deletedAt: null },
+        OR: [
+          { status: "LIVE" },
+          { status: "FINISHED", updatedAt: { gte: from } },
+        ],
       },
     },
     select: {

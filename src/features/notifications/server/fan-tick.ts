@@ -16,19 +16,31 @@ import {
 import { dispatchDueMatchStartNotifications } from "./kickoff-dispatcher";
 
 const LEONESSA_CUP_SLUG = slugForLeonessaCupEdition("runtime");
-const FAN_TICK_LOCK_KEY = 37_003_701;
+export const FAN_TICK_LEASE_NAME = "fan-tick";
 const LIVE_SYNC_WINDOW_MS = 20 * 60 * 1000;
 const DEVICE_PURGE_AFTER_MS = 90 * 24 * 60 * 60 * 1000;
 
-async function tryAcquireFanTickLock() {
-  const rows = await prisma.$queryRaw<Array<{ locked: boolean }>>`
-    SELECT pg_try_advisory_lock(${FAN_TICK_LOCK_KEY}) AS locked
+export async function tryAcquireFanTickLease(holder: string) {
+  const rows = await prisma.$queryRaw<Array<{ holder: string }>>`
+    INSERT INTO "CronLease" ("name", "lockedUntil", "holder", "updatedAt")
+    VALUES (${FAN_TICK_LEASE_NAME}, now() + interval '110 seconds', ${holder}, now())
+    ON CONFLICT ("name") DO UPDATE
+    SET
+      "lockedUntil" = now() + interval '110 seconds',
+      "holder" = ${holder},
+      "updatedAt" = now()
+    WHERE "CronLease"."lockedUntil" < now()
+    RETURNING "holder"
   `;
-  return Boolean(rows[0]?.locked);
+  return Boolean(rows[0]?.holder);
 }
 
-async function releaseFanTickLock() {
-  await prisma.$queryRaw`SELECT pg_advisory_unlock(${FAN_TICK_LOCK_KEY})`;
+export async function releaseFanTickLease(holder: string) {
+  await prisma.$executeRaw`
+    UPDATE "CronLease"
+    SET "lockedUntil" = now(), "updatedAt" = now()
+    WHERE "name" = ${FAN_TICK_LEASE_NAME} AND "holder" = ${holder}
+  `;
 }
 
 export async function hasLiveSyncWindow(now = new Date()) {
@@ -56,9 +68,10 @@ export async function purgeRevokedPushDevices(now = new Date()) {
 }
 
 export async function runFanTick(now = new Date()) {
-  const leased = await tryAcquireFanTickLock();
+  const holder = crypto.randomUUID();
+  const leased = await tryAcquireFanTickLease(holder);
   if (!leased) {
-    logger.info("Fan tick skipped: advisory lock held");
+    logger.info("Fan tick skipped: lease held");
     return { ok: true as const, leased: false };
   }
 
@@ -103,6 +116,6 @@ export async function runFanTick(now = new Date()) {
       purged,
     };
   } finally {
-    await releaseFanTickLock();
+    await releaseFanTickLease(holder);
   }
 }

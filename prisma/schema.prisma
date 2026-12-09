@@ -976,6 +976,13 @@ model NotificationDelivery {
   @@index([status, nextAttemptAt])
 }
 
+model CronLease {
+  name        String   @id
+  lockedUntil DateTime
+  holder      String?
+  updatedAt   DateTime @updatedAt
+}
+
 model NewsArticle {
   id            String       @id @default(uuid())
   competitionId String?
