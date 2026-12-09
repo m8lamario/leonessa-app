@@ -27,4 +27,8 @@ export const REWARD_VALUES = {
     correct: 5,
     incorrect: 5,
   },
+  daily: {
+    checkinLp: 5,
+    predictionXp: 10,
+  },
 } as const;

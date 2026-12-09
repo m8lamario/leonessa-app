@@ -1,6 +1,6 @@
 # Current State
 
-Last verified: 2026-12-09 (#37 PR 1 fondamenta fan; Fase 1 chiusura #23/#24/#25; Plan 01 still IN PROGRESS)  
+Last verified: 2026-12-09 (#37 PR 2 gioco fan; PR 1 fondamenta fan; Fase 1 chiusura #23/#24/#25; Plan 01 still IN PROGRESS)  
 Allowed statuses: `COMPLETE`, `IN PROGRESS`, `BLOCKED`, `NOT STARTED`  
 Policy: code existence is insufficient for COMPLETE; global Definition of Done and the owning execution plan must pass.
 
@@ -38,11 +38,11 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 | Competitions | IN PROGRESS | Distinct edition slugs (`leonessa-cup` runtime vs `leonessa-cup-2026` seed); no read alias (ADR-044). Seed keeps teams on the seed row | Which slug is the past edition (ask Mario); archive UI (#32); Control Center lifecycle |
 | Matches/events | IN PROGRESS | ESL sync, Match/MatchEvent, live/follow/prediction/Fanta hooks | approved-result revision/replay across ranking, predictions, Fanta and Economy |
 | School ranking | IN PROGRESS | idempotent finished-match processing | hardcoded rule governance/correction/reconciliation |
-| Missions | IN PROGRESS | schema and read UI; email verification mission integration | general creation/progress/claim engine and Economy adapter |
+| Missions | IN PROGRESS | schema and read UI; email verification mission integration; daily challenges (`daily.checkin` / `daily.prediction`, default disabled, cap 15 LP / 25 XP) | general creation/progress/claim engine and Economy adapter; enable daily keys from Control Center |
 | Badges | IN PROGRESS | Badge/UserBadge and profile/UI | general award service, optional Economy/event integration |
 | Referral | IN PROGRESS | code, attribution, device antifraud, completion, Economy awards, UI/tests | operational review/privacy/security/E2E |
-| Predictions | IN PROGRESS | submit/cutoff/settlement/Economy/profile stats/tests | scheduler/reconciliation/concurrency integration test |
-| Notifications inbox | IN PROGRESS | durable inbox, unread/read API/UI; NotificationPreference 1:1; producers kickoff/gol/risultato/mercato/scadenza pronostico | admin composition; lock/VOID/classifiche/card/sfide (PR 2 #37) |
+| Predictions | IN PROGRESS | transactional cutoff at `startAt`, OPEN→LOCKED in fan-tick, draw VOID from now on (ADR-045), `/pronostici` + classifiche, ±5 LP unchanged | scheduler reliability in production (cron vs setInterval); historical SETTLED_WRONG draws not replayed |
+| Notifications inbox | IN PROGRESS | durable inbox, unread/read API/UI; NotificationPreference 1:1; producers kickoff/gol/risultato/mercato/scadenza pronostico | admin composition |
 | Push notifications | IN PROGRESS | Capacitor device + Android channel `match_updates` from JS; FCM; web push VAPID (dry-run without keys); delivery PENDING→SENT/FAILED, retry 1/5/15, quiet hours 22–08 Europe/Rome, 6/user/hour | Node/Edge import warning, device/E2E, production VAPID/CRON_SECRET |
 | Content/news | NOT STARTED | NewsArticle schema; Sandbox writes only | editorial service/API/UI/publication |
 | Documents/media | NOT STARTED | ad hoc URL fields and Cloudinary env only | governed asset/document model and permissions |
@@ -171,3 +171,8 @@ social GET senza INSERT; matchday produzione escluso dal Control Center;
 Non provato in questo branch: UI tastiera/320px/focus (nav congelata); CHECK
 di scope; UI admin ruoli/permessi; deep-link auto-switch; quale slug sia
 l’edizione passata. Plan 01 resta IN PROGRESS.
+
+2026-12-09 — #37 PR 2 gioco fan: cutoff pronostici in transazione, LOCKED a
+kickoff, pareggio VOID (ADR-045), `/pronostici` e classifiche, card PNG/OG,
+`DailyChallengeClaim` e chiavi `daily.*` spente, PostHog no-op. Condivisione
+senza XP/LP. Storico pronostici già liquidati non ricalcolato.

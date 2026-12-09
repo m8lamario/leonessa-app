@@ -1,7 +1,11 @@
 "use client";
 
 import { m } from "framer-motion";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 
+import type { DailyChallengeView } from "@/features/challenges/lib/daily-challenge-domain";
+import { captureFanEvent } from "@/lib/analytics";
 import { EmptyState, PageContainer } from "@/shared/components";
 
 import styles from "../altro.module.css";
@@ -12,6 +16,8 @@ import { HubSubheader } from "./hub-subheader";
 type MissioniPageProps = {
   active: HubMission[];
   completed: HubMission[];
+  today?: DailyChallengeView[];
+  userId?: string;
 };
 
 const reveal = { duration: 0.24, ease: "easeOut" as const };
@@ -40,7 +46,83 @@ function MissionCard({ mission, completed = false }: { mission: HubMission; comp
   );
 }
 
-export function MissioniPage({ active, completed }: MissioniPageProps) {
+function TodayChallenges({ challenges, userId }: { challenges: DailyChallengeView[]; userId?: string }) {
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const checkin = challenges.find((item) => item.slug === "checkin");
+
+  async function claimCheckIn() {
+    if (!checkin || checkin.claimed || pending) return;
+    setPending(true);
+    setMessage(null);
+    try {
+      const response = await fetch("/api/challenges/daily/check-in", {
+        method: "POST",
+        credentials: "same-origin",
+      });
+      const body = (await response.json()) as { result?: { applied?: boolean }; message?: string };
+      if (!response.ok) {
+        setMessage(body.message ?? "Check-in non riuscito.");
+        return;
+      }
+      if (body.result?.applied) {
+        captureFanEvent("daily_challenge_completed", { slug: "checkin" }, userId);
+      }
+      router.refresh();
+    } catch {
+      setMessage("Check-in non riuscito. Riprova.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <m.section
+      aria-labelledby="today-challenges-title"
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={reveal}
+    >
+      <div className={styles.sectionHeading}>
+        <div>
+          <p className={styles.kicker}>Oggi</p>
+          <h2 id="today-challenges-title">Sfide del giorno</h2>
+        </div>
+      </div>
+      <div className={styles.cardList}>
+        {challenges.map((challenge) => (
+          <article className={styles.missionCard} key={challenge.slug}>
+            <div className={styles.cardTopline}>
+              <span className={styles.status}>{challenge.claimed ? "Completata" : "Disponibile"}</span>
+              <strong className={styles.reward}>
+                {challenge.rewardLp > 0 ? `+${challenge.rewardLp} LP` : `+${challenge.rewardXp} XP`}
+              </strong>
+            </div>
+            <h3>{challenge.title}</h3>
+            <p>{challenge.description}</p>
+            {challenge.slug === "checkin" && !challenge.claimed ? (
+              <button
+                className={styles.primaryButton}
+                disabled={pending}
+                onClick={() => void claimCheckIn()}
+                type="button"
+              >
+                {pending ? "Check-in..." : "Fai il check-in"}
+              </button>
+            ) : null}
+            {challenge.slug === "prediction" && !challenge.claimed ? (
+              <p className={styles.meta}>Si accredita al primo pronostico di oggi.</p>
+            ) : null}
+          </article>
+        ))}
+      </div>
+      {message ? <p className={styles.meta}>{message}</p> : null}
+    </m.section>
+  );
+}
+
+export function MissioniPage({ active, completed, today = [], userId }: MissioniPageProps) {
   return (
     <PageContainer className={styles.page}>
       <HubSubheader
@@ -49,6 +131,7 @@ export function MissioniPage({ active, completed }: MissioniPageProps) {
         title="Missioni"
       />
       <div className={styles.content}>
+        {today.length > 0 ? <TodayChallenges challenges={today} userId={userId} /> : null}
         <m.section
           aria-labelledby="active-missions-title"
           initial={{ opacity: 0, y: 14 }}
