@@ -1,0 +1,156 @@
+.page {
+  display: grid;
+  gap: var(--page-section-gap);
+  min-width: 0;
+}
+
+.header,
+.sectionHeading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.kicker {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-kicker-size);
+  font-weight: var(--type-kicker-weight);
+  letter-spacing: var(--type-kicker-tracking);
+  text-transform: uppercase;
+}
+
+.header h1,
+.sectionHeading h2 {
+  margin: var(--kicker-to-title) 0 0;
+}
+
+.header h1 {
+  font-size: var(--type-page-title);
+  line-height: var(--type-page-title-lh);
+}
+
+.nav {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.navLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #b9c8ff;
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.list {
+  display: grid;
+  gap: 12px;
+}
+
+.resultCard {
+  display: grid;
+  gap: 10px;
+  padding: var(--card-pad);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: rgb(19 30 82 / 62%);
+}
+
+.score {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 800;
+}
+
+.outcome {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.82rem;
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0 0 12px;
+  padding: 3px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: rgb(3 8 23 / 42%);
+}
+
+.tabs button {
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.tabActive {
+  background: var(--color-primary);
+  color: var(--color-text);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  color: inherit;
+  text-decoration: none;
+  background: rgb(19 30 82 / 62%);
+}
+
+.rank {
+  width: 2rem;
+  font-weight: 800;
+}
+
+.copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.copy strong,
+.copy small {
+  display: block;
+}
+
+.copy small {
+  color: var(--color-text-secondary);
+}
+
+.points {
+  font-weight: 800;
+}
+
+.current {
+  outline: 1px solid rgb(48 92 255 / 55%);
+}
+
+.sticky {
+  position: sticky;
+  bottom: calc(var(--bottom-nav-height, 64px) + 8px);
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: rgb(7 16 52 / 94%);
+}
