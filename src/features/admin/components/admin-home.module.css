@@ -1,0 +1,44 @@
+.page {
+  display: grid;
+  gap: var(--page-section-gap);
+  padding-bottom: 32px;
+}
+
+.empty {
+  margin: 0;
+  padding: var(--card-pad);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: rgb(19 30 82 / 62%);
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+}
+
+.list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list a {
+  display: grid;
+  gap: 4px;
+  min-height: 44px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: rgb(19 30 82 / 72%);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.list strong {
+  font-size: var(--type-card-title);
+}
+
+.list span {
+  color: var(--color-text-secondary);
+  font-size: 0.85rem;
+}
