@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Award, ChartNoAxesColumn, Medal, Swords, Trophy } from "lucide-react";
 
 import { formatEconomyAmount } from "@/features/rewards/format";
+import { ShareCardButton } from "@/features/share/components";
 import { PageContainer } from "@/shared/components";
 import type { CompareRow } from "../lib/identity";
 import { buildShowcaseStats } from "../lib/showcase";
@@ -101,6 +102,12 @@ export function PublicProfileView({
             <Link className={styles.textButton} href={"/altro/badge" as Route}>
               Collezione badge
             </Link>
+            <ShareCardButton
+              id={profile.id}
+              kind="level"
+              text={`Sono livello ${profile.level} nella Leonessa Cup`}
+              userId={profile.id}
+            />
           </div>
         ) : follow.canFollow ? (
           <FollowButton

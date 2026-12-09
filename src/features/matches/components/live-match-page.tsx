@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { ArrowLeft, Radio } from "lucide-react";
 
 import { MatchFollowButton } from "@/features/notifications";
+import { ShareCardButton } from "@/features/share/components";
 import { PageContainer } from "@/shared/components";
 import type { LiveMatchView } from "../server/live-service";
 import styles from "./live-match-page.module.css";
@@ -49,6 +50,14 @@ export function LiveMatchPage({ match }: { match: LiveMatchView }) {
         initialFollowing={match.following}
         onLivePage
       />
+
+      {match.status === "FINISHED" ? (
+        <ShareCardButton
+          id={match.id}
+          kind="match"
+          text={`${match.homeTeam} ${match.homeScore}–${match.awayScore} ${match.awayTeam} · Leonessa Cup`}
+        />
+      ) : null}
 
       <section className={styles.scoreboard} aria-label="Risultato">
         <div className={styles.team}>

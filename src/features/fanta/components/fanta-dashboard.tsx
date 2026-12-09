@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight, Goal, Store } from "lucide-react";
 
+import { ShareCardButton } from "@/features/share/components";
 import { PageContainer } from "@/shared/components";
 import { FantaIcon } from "./fanta-icons";
 import styles from "./fanta-dashboard.module.css";
@@ -77,6 +78,11 @@ export function FantaDashboard({ dashboard, lineup }: FantaDashboardProps) {
         <p className={styles.heroCaption}>
           <ArrowUpRight aria-hidden="true" size={16} /> La corsa è appena iniziata
         </p>
+        <ShareCardButton
+          id={dashboard.team.id}
+          kind="fanta"
+          text={`La mia rosa Fanta ${dashboard.team.name} · ${dashboard.team.totalPoints} punti`}
+        />
       </section>
 
       {lineup && <LineupExperience lineup={lineup} />}
