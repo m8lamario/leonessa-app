@@ -6,9 +6,27 @@ import { PushNotifications, type ActionPerformed, type PushNotificationSchema } 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { MATCH_START_NOTIFICATION_TYPE, SOCIAL_LP_OVERTAKE_TYPE } from "../constants";
+import { captureFanEvent } from "@/lib/analytics";
+
+import {
+  FANTA_MARKET_NOTIFICATION_TYPE,
+  MATCH_GOAL_NOTIFICATION_TYPE,
+  MATCH_RESULT_NOTIFICATION_TYPE,
+  MATCH_START_NOTIFICATION_TYPE,
+  PREDICTION_DEADLINE_NOTIFICATION_TYPE,
+  SOCIAL_LP_OVERTAKE_TYPE,
+} from "../constants";
 import { resolveAppPathFromDeepLink } from "../lib/deep-link";
 import styles from "./push-runtime.module.css";
+
+function analyticsTypeFromNotification(type: unknown) {
+  if (type === MATCH_START_NOTIFICATION_TYPE) return "kickoff";
+  if (type === MATCH_GOAL_NOTIFICATION_TYPE) return "goal";
+  if (type === MATCH_RESULT_NOTIFICATION_TYPE) return "result";
+  if (type === FANTA_MARKET_NOTIFICATION_TYPE) return "market";
+  if (type === PREDICTION_DEADLINE_NOTIFICATION_TYPE) return "deadline";
+  return null;
+}
 
 type ForegroundNotice = {
   title: string;
@@ -68,6 +86,11 @@ export function PushRuntime() {
 
     void PushNotifications.addListener("pushNotificationActionPerformed", (action) => {
       const href = pathFromNotification(action.notification);
+      const data = (action.notification.data ?? {}) as Record<string, unknown>;
+      const openedType = analyticsTypeFromNotification(data.type);
+      if (openedType) {
+        captureFanEvent("notification_opened", { type: openedType });
+      }
       if (href) {
         setForeground(null);
         router.push(href as never);

@@ -10,6 +10,7 @@ import {
   registerWebPushSubscription,
   useNativePushPlatform,
 } from "@/features/notifications";
+import { captureFanEvent } from "@/lib/analytics";
 
 import styles from "../auth.module.css";
 
@@ -27,10 +28,12 @@ export function FanOnboardingForm({
   teams,
   webPushAvailable,
   vapidPublicKey,
+  userId,
 }: {
   teams: FanOnboardingTeamOption[];
   webPushAvailable: boolean;
   vapidPublicKey: string | null;
+  userId?: string;
 }) {
   const router = useRouter();
   const [step, setStep] = useState<Step>("team");
@@ -78,19 +81,32 @@ export function FanOnboardingForm({
       if (result.status === "unsupported" && vapidPublicKey) {
         result = await registerWebPushSubscription(vapidPublicKey);
       }
+      const platform = nativePush ? "android" : webPushAvailable || vapidPublicKey ? "web" : "unsupported";
       if (result.status === "unsupported") {
+        captureFanEvent(
+          "notification_permission",
+          { platform, result: "skipped" },
+          userId,
+        );
         setPushMessage(
           webPushAvailable
             ? "Puoi attivare le notifiche del browser dalle impostazioni."
             : WEB_PUSH_UNAVAILABLE_COPY,
         );
       } else if (result.status === "denied") {
+        captureFanEvent("notification_permission", { platform, result: "denied" }, userId);
         setPushMessage("Permesso negato. Puoi riprovare dalle impostazioni.");
       } else if (result.status === "error") {
         setPushMessage(result.message);
       } else if (result.status === "registered") {
+        captureFanEvent("notification_permission", { platform, result: "granted" }, userId);
         setPushMessage("Notifiche attivate.");
       }
+      captureFanEvent(
+        "fan_onboarding_step",
+        { step: "notifications", action: "completed" },
+        userId,
+      );
       await submit({ favoriteTeamId, skipped: false });
       router.push("/dashboard");
       router.refresh();
@@ -130,7 +146,14 @@ export function FanOnboardingForm({
           <Button
             className={styles.stepCta}
             disabled={pending || !favoriteTeamId}
-            onClick={() => setStep("notifications")}
+            onClick={() => {
+              captureFanEvent(
+                "fan_onboarding_step",
+                { step: "team", action: "completed" },
+                userId,
+              );
+              setStep("notifications");
+            }}
           >
             Continua
           </Button>
@@ -139,6 +162,7 @@ export function FanOnboardingForm({
           className={styles.forgotPassword}
           disabled={pending}
           onClick={() => {
+            captureFanEvent("fan_onboarding_step", { step: "team", action: "skipped" }, userId);
             setFavoriteTeamId(null);
             setStep("notifications");
           }}
@@ -157,14 +181,32 @@ export function FanOnboardingForm({
         <p>{WEB_PUSH_UNAVAILABLE_COPY}</p>
         {error && <p className={styles.error}>{error}</p>}
         <div className={styles.stepActions}>
-          <Button className={styles.stepCta} disabled={pending} onClick={() => void finish(false)}>
+          <Button
+            className={styles.stepCta}
+            disabled={pending}
+            onClick={() => {
+              captureFanEvent(
+                "fan_onboarding_step",
+                { step: "notifications", action: "completed" },
+                userId,
+              );
+              void finish(false);
+            }}
+          >
             {pending ? "Salvataggio..." : "Continua"}
           </Button>
         </div>
         <button
           className={styles.forgotPassword}
           disabled={pending}
-          onClick={() => void finish(true)}
+          onClick={() => {
+            captureFanEvent(
+              "fan_onboarding_step",
+              { step: "notifications", action: "skipped" },
+              userId,
+            );
+            void finish(true);
+          }}
           type="button"
         >
           Salta
@@ -190,7 +232,14 @@ export function FanOnboardingForm({
       <button
         className={styles.forgotPassword}
         disabled={pending}
-        onClick={() => void finish(true)}
+        onClick={() => {
+          captureFanEvent(
+            "fan_onboarding_step",
+            { step: "notifications", action: "skipped" },
+            userId,
+          );
+          void finish(true);
+        }}
         type="button"
       >
         Salta
