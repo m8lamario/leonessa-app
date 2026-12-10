@@ -752,6 +752,7 @@ export function sourceTypeForKey(key: string, explicit?: PointSourceType): Point
   if (key.startsWith("streak.")) return "STREAK";
   if (key === "dailyLogin") return "DAILY_LOGIN";
   if (key === "daily.checkin") return "DAILY_LOGIN";
+  if (key.startsWith("weekly.")) return "WEEKLY_FAN";
   if (key.startsWith("daily.")) return "MISSION";
   if (key === "email.verification" || key.startsWith("mission.")) return "MISSION";
   if (key.startsWith("fanta.")) return "MISSION";

@@ -18,8 +18,10 @@ describe("inventoried route capabilities", () => {
     expect(organizer.has(CAPABILITY.economySource)).toBe(false);
     expect(organizer.has(CAPABILITY.fantaScoring)).toBe(false);
     expect(organizer.has(CAPABILITY.communicationGlobal)).toBe(true);
+    expect(organizer.has(CAPABILITY.contentPublish)).toBe(false);
 
     expect(admin.has(CAPABILITY.fantaSandbox)).toBe(true);
+    expect(admin.has(CAPABILITY.contentPublish)).toBe(true);
     expect(admin.has(CAPABILITY.economyAdjust)).toBe(true);
     expect(admin.has(CAPABILITY.fantaScoring)).toBe(true);
   });

@@ -31,4 +31,7 @@ export const REWARD_VALUES = {
     checkinLp: 5,
     predictionXp: 10,
   },
+  weekly: {
+    voteLp: 2,
+  },
 } as const;

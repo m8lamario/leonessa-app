@@ -65,6 +65,9 @@ model User {
   receivedAdjustments    EconomyAdjustment[]         @relation("EconomyAdjustmentTarget")
   matchPredictions       MatchPrediction[]
   dailyChallengeClaims   DailyChallengeClaim[]
+  fanWeekVotes           FanWeekVote[]
+  matchMvpVotes          MatchMvpVote[]
+  matchSupportVotes      MatchSupportVote[]
   follows                UserFollow[]                @relation("UserFollows")
   followers              UserFollow[]                @relation("UserFollowedBy")
   createdSponsorLeagues  SponsorLeague[]             @relation("SponsorLeagueCreator")
@@ -559,6 +562,12 @@ model TeamMember {
   team              Team                        @relation(fields: [teamId], references: [id], onDelete: Cascade)
   user              User                        @relation(fields: [userId], references: [id])
   userRoles         UserRole[]
+  fanWeekWins       FanWeek[]                   @relation("FanWeekWinner")
+  fanWeekCandidates FanWeekCandidate[]
+  fanWeekVotes      FanWeekVote[]
+  mvpPollWins       MatchMvpPoll[]              @relation("MatchMvpWinner")
+  mvpCandidates     MatchMvpCandidate[]
+  mvpVotes          MatchMvpVote[]
 
   @@unique([teamId, userId])
   @@unique([teamId, jerseyNumber])
@@ -599,6 +608,8 @@ model Match {
   deletedAt              DateTime?
   eslId                  String?                @unique
   rankingProcessed       Boolean                @default(false)
+  /// Written once by the fan-tick when status is FINISHED and finishedAt is still null. Granularity is the tick (~2 min), not the ESL sync.
+  finishedAt             DateTime?
   awayTeam               Team                   @relation("AwayTeam", fields: [awayTeamId], references: [id])
   competition            Competition            @relation(fields: [competitionId], references: [id])
   homeTeam               Team                   @relation("HomeTeam", fields: [homeTeamId], references: [id])
@@ -608,11 +619,14 @@ model Match {
   followedBy             FollowedMatch[]
   notificationDeliveries NotificationDelivery[]
   predictions            MatchPrediction[]
+  mvpPoll                MatchMvpPoll?
+  supportVotes           MatchSupportVote[]
 
   @@index([competitionId, startAt])
   @@index([homeTeamId])
   @@index([awayTeamId])
   @@index([status, startAt])
+  @@index([status, finishedAt])
   @@index([deletedAt])
 }
 
@@ -632,6 +646,133 @@ model MatchEvent {
   @@index([matchId, minute])
   @@index([playerId])
   @@index([relatedPlayerId])
+}
+
+model FanWeek {
+  id             String             @id @default(uuid())
+  weekKey        String             @unique
+  status         FanWeekStatus      @default(OPEN)
+  opensAt        DateTime
+  closesAt       DateTime
+  winnerPlayerId String?
+  closedAt       DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  winner         TeamMember?        @relation("FanWeekWinner", fields: [winnerPlayerId], references: [id])
+  candidates     FanWeekCandidate[]
+  votes          FanWeekVote[]
+
+  @@index([status, closesAt])
+  @@index([winnerPlayerId])
+}
+
+model FanWeekCandidate {
+  id               String      @id @default(uuid())
+  fanWeekId        String
+  playerId         String
+  rank             Int
+  goals            Int         @default(0)
+  assists          Int         @default(0)
+  yellowCards      Int         @default(0)
+  redCards         Int         @default(0)
+  eventPoints      Int         @default(0)
+  jerseyNumber     Int?
+  fantasyRole      String
+  schoolShortName  String
+  schoolPrimaryColor String?
+  initials         String
+  teamName         String
+  source           FanCandidateSource @default(EVENTS)
+  fanWeek          FanWeek     @relation(fields: [fanWeekId], references: [id], onDelete: Cascade)
+  player           TeamMember  @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([fanWeekId, playerId])
+  @@index([playerId])
+}
+
+model FanWeekVote {
+  id        String     @id @default(uuid())
+  fanWeekId String
+  userId    String
+  playerId  String
+  createdAt DateTime   @default(now())
+  fanWeek   FanWeek    @relation(fields: [fanWeekId], references: [id], onDelete: Cascade)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  player    TeamMember @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([fanWeekId, userId])
+  @@index([fanWeekId, playerId])
+  @@index([userId])
+}
+
+model MatchMvpPoll {
+  id             String              @id @default(uuid())
+  matchId        String              @unique
+  status         MatchMvpPollStatus  @default(OPEN)
+  opensAt        DateTime
+  closesAt       DateTime
+  winnerPlayerId String?
+  closedAt       DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  match          Match               @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  winner         TeamMember?         @relation("MatchMvpWinner", fields: [winnerPlayerId], references: [id])
+  candidates     MatchMvpCandidate[]
+  votes          MatchMvpVote[]
+
+  @@index([status, closesAt])
+  @@index([winnerPlayerId])
+}
+
+model MatchMvpCandidate {
+  id                 String       @id @default(uuid())
+  pollId             String
+  playerId           String
+  eventPoints        Int          @default(0)
+  goals              Int          @default(0)
+  yellowCards        Int          @default(0)
+  redCards           Int          @default(0)
+  jerseyNumber       Int?
+  fantasyRole        String
+  schoolShortName    String
+  schoolPrimaryColor String?
+  initials           String
+  teamName           String
+  source             FanCandidateSource @default(EVENTS)
+  poll               MatchMvpPoll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  player             TeamMember   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([pollId, playerId])
+  @@index([playerId])
+}
+
+model MatchMvpVote {
+  id        String       @id @default(uuid())
+  pollId    String
+  userId    String
+  playerId  String
+  createdAt DateTime     @default(now())
+  poll      MatchMvpPoll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  player    TeamMember   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([pollId, userId])
+  @@index([pollId, playerId])
+  @@index([userId])
+}
+
+model MatchSupportVote {
+  id        String                 @id @default(uuid())
+  userId    String
+  matchId   String
+  choice    MatchPredictionChoice
+  createdAt DateTime               @default(now())
+  user      User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  match     Match                  @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, matchId])
+  @@index([matchId, choice])
+  @@index([userId])
 }
 
 model Shift {
@@ -1326,6 +1467,25 @@ enum MatchStatus {
   CANCELLED
 }
 
+enum FanWeekStatus {
+  OPEN
+  CLOSED
+  EMPTY
+  AWAITING_ADMIN
+}
+
+enum MatchMvpPollStatus {
+  OPEN
+  CLOSED
+  SKIPPED
+  AWAITING_ADMIN
+}
+
+enum FanCandidateSource {
+  EVENTS
+  ADMIN
+}
+
 enum MatchEventType {
   GOAL
   ASSIST
@@ -1391,6 +1551,7 @@ enum PointSourceType {
   BADGE
   ACHIEVEMENT
   FANTA_REWARD
+  WEEKLY_FAN
 }
 
 enum RewardEventKind {

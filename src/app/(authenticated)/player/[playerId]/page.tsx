@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
 
+import { requireUserForPage } from "@/features/auth/server/guards";
 import { getMyPlayerProfile, getPlayerProfile } from "@/features/fanta/server";
 import { PlayerProfileView } from "@/features/fanta/components";
-import { getAuthSession } from "@/features/auth/server/guards";
 
 export const dynamic = "force-dynamic";
 
@@ -26,9 +26,8 @@ export default async function PlayerProfilePage({
   params: Promise<{ playerId: string }>;
 }) {
   const { playerId } = await params;
-
-  const session = await getAuthSession().catch(() => null);
-  const viewerId = session?.user?.id ?? null;
+  const viewer = await requireUserForPage();
+  const viewerId = viewer.id;
 
   const [profile, mine] = await Promise.all([
     getPlayerProfile(playerId, viewerId),

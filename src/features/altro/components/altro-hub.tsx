@@ -8,6 +8,7 @@ import {
   Gift,
   Handshake,
   QrCode,
+  Star,
   Target,
   UserPlus,
   UserRoundSearch,
@@ -46,6 +47,12 @@ const playLinks = [
     title: "Missioni",
     description: "Obiettivi attivi e ricompense.",
     icon: Target,
+  },
+  {
+    href: "/altro/settimana" as Route,
+    title: "Giocatore della settimana",
+    description: "Vota la shortlist e scopri la squadra.",
+    icon: Star,
   },
   {
     href: "/altro/accrediti" as Route,

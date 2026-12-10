@@ -102,4 +102,16 @@ describe("workspace navigation", () => {
     expect(firstControlCenterHref(organizer)).toBe("/admin");
     expect(controlCenterSectionLinks(organizer)).toEqual([]);
   });
+
+  it("exposes the fan extra panel only with content.publish", () => {
+    const fan = controlCenterSectionLinks(new Set(["content.publish"]));
+    expect(fan).toEqual([
+      {
+        href: "/admin/fan",
+        label: "Fan extra",
+        description: "Candidati della settimana e MVP.",
+      },
+    ]);
+    expect(controlCenterSectionLinks(new Set(["content.draft.manage"]))).toEqual([]);
+  });
 });

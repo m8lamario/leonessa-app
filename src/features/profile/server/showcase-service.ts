@@ -8,6 +8,8 @@ import { getActiveLevelThresholds } from "@/features/rewards/server/economy-leve
 import { getUserPredictionStats } from "@/features/predictions/server";
 import { AppError } from "@/utils/errors";
 
+import { formatRomeWeekRange } from "@/features/fan/lib/week-copy";
+
 import { formatUserInitials, formatUserName } from "../lib/identity";
 import type { UserShowcase } from "../types/profile";
 
@@ -107,6 +109,7 @@ export async function getUserShowcase(userId: string): Promise<UserShowcase | nu
     followingCount,
     unlockedAchievements,
     completedMissions,
+    weeklyWins,
   ] = await Promise.all([
     getXpRank(user.id, totalXp),
     getFantaStanding(user.id),
@@ -153,6 +156,12 @@ export async function getUserShowcase(userId: string): Promise<UserShowcase | nu
       },
       orderBy: { completedAt: "desc" },
       take: 5,
+    }),
+    prisma.fanWeek.findMany({
+      where: { status: "CLOSED", winner: { userId: user.id } },
+      select: { weekKey: true },
+      orderBy: { closedAt: "desc" },
+      take: 12,
     }),
   ]);
 
@@ -242,6 +251,10 @@ export async function getUserShowcase(userId: string): Promise<UserShowcase | nu
     followerCount,
     followingCount,
     achievements,
+    weeklyFanWins: weeklyWins.map((row) => ({
+      weekKey: row.weekKey,
+      weekLabel: formatRomeWeekRange(row.weekKey),
+    })),
     recentActivity,
   };
 }

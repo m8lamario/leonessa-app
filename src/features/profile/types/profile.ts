@@ -108,5 +108,6 @@ export type UserShowcase = {
     description: string;
     unlockedAt: string;
   }>;
+  weeklyFanWins: Array<{ weekKey: string; weekLabel: string }>;
   recentActivity: ProfileHighlight[];
 };

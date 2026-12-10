@@ -9,7 +9,7 @@ import { selection as hapticSelection } from "@/shared/lib/haptics";
 import skeletonStyles from "@/shared/components/skeleton/Skeleton.module.css";
 
 import type { RankingData, RankingTab } from "../types/ranking";
-import { SchoolLeaderboard, UserLeaderboard } from "./leaderboard";
+import { SchoolLeaderboard, SupportLeaderboard, UserLeaderboard } from "./leaderboard";
 import { LeagueCards } from "./league-cards";
 import styles from "../ranking.module.css";
 
@@ -87,10 +87,16 @@ export function RankingDashboard({
               <UserLeaderboard currentUser={ranking.currentUser} entries={ranking.userRanking} />
             ) : null}
             {activeTab === "scuole" ? (
-              <SchoolLeaderboard
-                currentSchool={ranking.currentSchool}
-                entries={ranking.schoolRanking}
-              />
+              <>
+                <SupportLeaderboard
+                  entries={ranking.supportRanking}
+                  note={ranking.supportNote}
+                />
+                <SchoolLeaderboard
+                  currentSchool={ranking.currentSchool}
+                  entries={ranking.schoolRanking}
+                />
+              </>
             ) : null}
             {activeTab === "leghe" ? <LeagueCards leagues={ranking.leagues} /> : null}
           </m.div>

@@ -2,7 +2,7 @@ import { getToken } from "next-auth/jwt";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-const protectedRoutes = ["/", "/dashboard", "/onboarding", "/profile", "/fanta", "/altro"];
+const protectedRoutes = ["/", "/dashboard", "/onboarding", "/profile", "/fanta", "/altro", "/player"];
 
 export async function proxy(request: NextRequest) {
   const token = await getToken({
@@ -31,5 +31,6 @@ export const config = {
     "/profile/:path*",
     "/fanta/:path*",
     "/altro/:path*",
+    "/player/:path*",
   ],
 };

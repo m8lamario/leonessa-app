@@ -1,5 +1,7 @@
 import "server-only";
 
+import { matchEventLabel } from "@/features/matches/lib/event-labels";
+import { teamMemberDisplayName } from "@/features/team/lib/display-name";
 import { prisma } from "@/lib/prisma";
 import { AppError } from "@/utils/errors";
 
@@ -45,7 +47,12 @@ export async function getLiveMatchView(matchId: string, userId?: string): Promis
           id: true,
           type: true,
           minute: true,
-          player: { select: { user: { select: { name: true, surname: true } } } },
+          player: {
+            select: {
+              jerseyNumber: true,
+              user: { select: { name: true, surname: true } },
+            },
+          },
         },
         orderBy: { minute: "asc" },
         take: 40,
@@ -79,11 +86,9 @@ export async function getLiveMatchView(matchId: string, userId?: string): Promis
     following,
     events: match.events.map((event) => ({
       id: event.id,
-      type: event.type,
+      type: matchEventLabel(event.type),
       minute: event.minute,
-      playerName: event.player?.user
-        ? [event.player.user.name, event.player.user.surname].filter(Boolean).join(" ") || null
-        : null,
+      playerName: event.player ? teamMemberDisplayName(event.player) : null,
     })),
   };
 }

@@ -1,3 +1,9 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { ReactNode } from "react";
+
+import { pitchPositions } from "@/features/fan/lib/pitch-layout";
+
 import {
   formatMatchShareKickoff,
   matchShareShowsScore,
@@ -5,8 +11,30 @@ import {
   type FantaShareCardData,
   type LevelShareCardData,
   type MatchShareCardData,
+  type MvpShareCardData,
   type ShareCardData,
+  type TeamWeekShareCardData,
+  type WeekPlayerShareCardData,
 } from "../lib/share-card-domain";
+
+function leonessaLogoSrc() {
+  try {
+    const bytes = readFileSync(join(process.cwd(), "public", "logo", "logo leonessa bianco.png"));
+    return `data:image/png;base64,${bytes.toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
+
+const LOGO_SRC = leonessaLogoSrc();
+const DISPLAY = {
+  fontSize: 52,
+  fontWeight: 800,
+  letterSpacing: 4,
+  textTransform: "uppercase" as const,
+  margin: 0,
+  lineHeight: 1,
+};
 
 const frame = {
   width: "100%",
@@ -101,8 +129,216 @@ export function LevelShareImage({ data }: { data: LevelShareCardData }) {
   );
 }
 
+function BrandMark() {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+      {LOGO_SRC ? (
+        // ImageResponse/satori: next/image is not available here.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img alt="" height={56} src={LOGO_SRC} width={56} />
+      ) : null}
+      <p style={{ margin: 0, fontSize: 28, fontWeight: 800, letterSpacing: 2 }}>Leonessa Cup</p>
+    </div>
+  );
+}
+
+function FigurinaSticker({
+  initials,
+  jerseyNumber,
+  schoolShortName,
+  schoolPrimaryColor,
+}: {
+  initials: string;
+  jerseyNumber: number | null;
+  schoolShortName: string;
+  schoolPrimaryColor: string | null;
+}) {
+  const tint = schoolPrimaryColor && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(schoolPrimaryColor)
+    ? schoolPrimaryColor
+    : "#305cff";
+  return (
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        width: 420,
+        height: 500,
+        padding: 28,
+        border: "16px solid #f4f7ff",
+        borderRadius: 28,
+        background: `linear-gradient(155deg, ${tint} 0%, #071034 78%)`,
+        transform: "rotate(-6deg)",
+        boxShadow: "0 28px 50px rgba(0,0,0,0.45)",
+      }}
+    >
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <p
+          style={{
+            margin: 0,
+            padding: "6px 12px",
+            borderRadius: 999,
+            background: tint,
+            fontSize: 22,
+            fontWeight: 800,
+            letterSpacing: 2,
+          }}
+        >
+          {schoolShortName}
+        </p>
+        <div style={{ display: "flex", width: 36, height: 36 }}>
+          <svg height="36" viewBox="0 0 24 24" width="36">
+            <path
+              d="M12 2.5 14.6 8l6 .5-4.6 3.9 1.5 5.8L12 15.8 6.5 18.2 8 12.4 3.4 8.5l6-.5L12 2.5Z"
+              fill="#f5e6a8"
+            />
+          </svg>
+        </div>
+      </div>
+      <p style={{ margin: 0, fontSize: 168, fontWeight: 800, letterSpacing: 6, lineHeight: 0.85 }}>{initials}</p>
+      <p style={{ margin: 0, fontSize: 64, fontWeight: 800, letterSpacing: 2, opacity: 0.85 }}>
+        {jerseyNumber != null ? `#${jerseyNumber}` : "LC"}
+      </p>
+    </div>
+  );
+}
+
+function ShareHero({
+  title,
+  subtitle,
+  sticker,
+}: {
+  title: string;
+  subtitle: string;
+  sticker: ReactNode;
+}) {
+  return (
+    <div
+      style={{
+        width: "100%",
+        height: "100%",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        padding: "48px 56px",
+        background: "linear-gradient(145deg, #131e52 0%, #071034 72%)",
+        color: "#f4f7ff",
+        fontFamily: "sans-serif",
+      }}
+    >
+      {sticker}
+      <div style={{ display: "flex", flexDirection: "column", gap: 18, width: 620, paddingLeft: 24 }}>
+        <p style={DISPLAY}>{title}</p>
+        <p style={{ margin: 0, fontSize: 28, color: "#9bb0ff" }}>{subtitle}</p>
+        <BrandMark />
+      </div>
+    </div>
+  );
+}
+
+export function WeekPlayerShareImage({ data }: { data: WeekPlayerShareCardData }) {
+  return (
+    <ShareHero
+      sticker={
+        <FigurinaSticker
+          initials={data.initials}
+          jerseyNumber={data.jerseyNumber}
+          schoolPrimaryColor={data.schoolPrimaryColor}
+          schoolShortName={data.schoolShortName}
+        />
+      }
+      subtitle={data.weekLabel}
+      title="Giocatore della settimana"
+    />
+  );
+}
+
+export function TeamWeekShareImage({ data }: { data: TeamWeekShareCardData }) {
+  const players = data.players.slice(0, 5);
+  const spots = pitchPositions(players.map((player) => player.role));
+  return (
+    <div
+      style={{
+        width: "100%",
+        height: "100%",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        padding: "48px 56px",
+        background: "linear-gradient(145deg, #131e52 0%, #071034 72%)",
+        color: "#f4f7ff",
+        fontFamily: "sans-serif",
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          position: "relative",
+          width: 460,
+          height: 500,
+          borderRadius: 28,
+          background: "repeating-linear-gradient(90deg, #08162f 0 12.5%, #0c1d3e 12.5% 25%)",
+          border: "8px solid #f4f7ff",
+        }}
+      >
+        {players.map((player, index) => {
+          const spot = spots[index] ?? { x: 50, y: 50 };
+          return (
+            <div
+              key={`${player.initials}-${player.jerseyNumber}-${index}`}
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                position: "absolute",
+                left: `${spot.x}%`,
+                top: `${spot.y}%`,
+                width: 72,
+                height: 72,
+                marginLeft: -36,
+                marginTop: -36,
+                border: "4px solid #fff",
+                borderRadius: 999,
+                background: player.schoolPrimaryColor ?? "#305cff",
+              }}
+            >
+              <p style={{ margin: 0, fontSize: 22, fontWeight: 800 }}>{player.initials}</p>
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 18, width: 580, paddingLeft: 24 }}>
+        <p style={DISPLAY}>Squadra della settimana</p>
+        <p style={{ margin: 0, fontSize: 28, color: "#9bb0ff" }}>{data.weekLabel}</p>
+        <BrandMark />
+      </div>
+    </div>
+  );
+}
+
+export function MvpShareImage({ data }: { data: MvpShareCardData }) {
+  return (
+    <ShareHero
+      sticker={
+        <FigurinaSticker
+          initials={data.initials}
+          jerseyNumber={data.jerseyNumber}
+          schoolPrimaryColor={data.schoolPrimaryColor}
+          schoolShortName={data.schoolShortName}
+        />
+      }
+      subtitle={`${data.homeTeam} – ${data.awayTeam}`}
+      title="MVP"
+    />
+  );
+}
+
 export function ShareCardImage({ data }: { data: ShareCardData }) {
   if (data.kind === "match") return <MatchShareImage data={data} />;
   if (data.kind === "fanta") return <FantaShareImage data={data} />;
+  if (data.kind === "week-player") return <WeekPlayerShareImage data={data} />;
+  if (data.kind === "team-week") return <TeamWeekShareImage data={data} />;
+  if (data.kind === "mvp") return <MvpShareImage data={data} />;
   return <LevelShareImage data={data} />;
 }

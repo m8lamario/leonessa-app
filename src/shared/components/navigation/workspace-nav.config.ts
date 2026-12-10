@@ -249,12 +249,12 @@ export function firstControlCenterHref(granted: ReadonlySet<string>): string | n
 }
 
 export function controlCenterSectionLinks(granted: ReadonlySet<string>): Array<{
-  href: "/admin/economy" | "/admin/leghe" | "/admin/fanta";
+  href: "/admin/economy" | "/admin/leghe" | "/admin/fanta" | "/admin/fan";
   label: string;
   description: string;
 }> {
   const links: Array<{
-    href: "/admin/economy" | "/admin/leghe" | "/admin/fanta";
+    href: "/admin/economy" | "/admin/leghe" | "/admin/fanta" | "/admin/fan";
     label: string;
     description: string;
   }> = [];
@@ -277,6 +277,13 @@ export function controlCenterSectionLinks(granted: ReadonlySet<string>): Array<{
       href: "/admin/fanta",
       label: "Fanta Sandbox",
       description: "Simulatore e controllo Fanta.",
+    });
+  }
+  if (permissionSatisfied(granted, "content.publish")) {
+    links.push({
+      href: "/admin/fan",
+      label: "Fan extra",
+      description: "Candidati della settimana e MVP.",
     });
   }
   return links;

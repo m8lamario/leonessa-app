@@ -1,4 +1,4 @@
-export const SHARE_CARD_KINDS = ["match", "fanta", "level"] as const;
+export const SHARE_CARD_KINDS = ["match", "fanta", "level", "week-player", "team-week", "mvp"] as const;
 export type ShareCardKind = (typeof SHARE_CARD_KINDS)[number];
 
 export type MatchShareStatus = "SCHEDULED" | "LIVE" | "FINISHED" | "CANCELLED";
@@ -34,7 +34,46 @@ export type LevelShareCardData = {
   levelName: string;
 };
 
-export type ShareCardData = MatchShareCardData | FantaShareCardData | LevelShareCardData;
+export type WeekPlayerShareCardData = {
+  kind: "week-player";
+  weekLabel: string;
+  initials: string;
+  jerseyNumber: number | null;
+  schoolShortName: string;
+  schoolPrimaryColor: string | null;
+};
+
+export type TeamWeekShareSlot = {
+  initials: string;
+  jerseyNumber: number | null;
+  schoolShortName: string;
+  schoolPrimaryColor: string | null;
+  role: string;
+};
+
+export type TeamWeekShareCardData = {
+  kind: "team-week";
+  weekLabel: string;
+  players: TeamWeekShareSlot[];
+};
+
+export type MvpShareCardData = {
+  kind: "mvp";
+  homeTeam: string;
+  awayTeam: string;
+  initials: string;
+  jerseyNumber: number | null;
+  schoolShortName: string;
+  schoolPrimaryColor: string | null;
+};
+
+export type ShareCardData =
+  | MatchShareCardData
+  | FantaShareCardData
+  | LevelShareCardData
+  | WeekPlayerShareCardData
+  | TeamWeekShareCardData
+  | MvpShareCardData;
 
 const PLAYER_NAME_KEYS = ["name", "surname", "firstName", "lastName", "playerName", "fullName"];
 
@@ -48,7 +87,6 @@ const MATCH_SHARE_KICKOFF_FORMATTER = new Intl.DateTimeFormat("it-IT", {
 });
 
 export function shareCardContainsPlayerNames(data: ShareCardData): boolean {
-  if (data.kind !== "fanta") return false;
   const serialized = JSON.stringify(data);
   return PLAYER_NAME_KEYS.some((key) => new RegExp(`"${key}"\\s*:`, "i").test(serialized));
 }

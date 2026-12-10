@@ -29,3 +29,30 @@
 .page h1 span {
   color: #80a1ff;
 }
+
+.ogFrame {
+  width: min(100%, 720px);
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-radius: 16px;
+  background: #071034;
+}
+
+.ogFrame img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 999px;
+  background: #305cff;
+  color: #fff;
+  font-weight: 800;
+  text-decoration: none;
+}

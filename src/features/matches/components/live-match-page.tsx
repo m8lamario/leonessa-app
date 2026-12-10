@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { ArrowLeft, Radio } from "lucide-react";
 
+import { LiveMvpPanel } from "@/features/fan/components/live-mvp-panel";
+import { LiveSupportBar } from "@/features/fan/components/live-support-bar";
+import type { LiveMvpView, LiveSupportView } from "@/features/fan/server/live-fan-service";
 import { MatchFollowButton } from "@/features/notifications";
 import { ShareCardButton } from "@/features/share/components";
 import { PageContainer } from "@/shared/components";
@@ -18,18 +21,37 @@ const statusLabel: Record<LiveMatchView["status"], string> = {
   CANCELLED: "Cancellata",
 };
 
-export function LiveMatchPage({ match }: { match: LiveMatchView }) {
+export function LiveMatchPage({
+  match,
+  support,
+  mvp,
+  emailVerified,
+  userId,
+}: {
+  match: LiveMatchView;
+  support: LiveSupportView | null;
+  mvp: LiveMvpView;
+  emailVerified: boolean;
+  userId: string;
+}) {
   const isLive = match.status === "LIVE";
+  const mvpOpen = mvp.status === "OPEN";
   const router = useRouter();
 
   useEffect(() => {
-    if (!isLive) return;
-    router.refresh();
-    const timer = window.setInterval(() => {
+    if (!isLive && !mvpOpen) return;
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
       router.refresh();
-    }, 15_000);
-    return () => window.clearInterval(timer);
-  }, [isLive, router]);
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 15_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [isLive, mvpOpen, router]);
 
   return (
     <PageContainer className={styles.page}>
@@ -50,6 +72,10 @@ export function LiveMatchPage({ match }: { match: LiveMatchView }) {
         initialFollowing={match.following}
         onLivePage
       />
+
+      {support && match.status === "SCHEDULED" ? (
+        <LiveSupportBar emailVerified={emailVerified} matchId={match.id} support={support} userId={userId} />
+      ) : null}
 
       {match.status === "FINISHED" ? (
         <ShareCardButton
@@ -81,6 +107,10 @@ export function LiveMatchPage({ match }: { match: LiveMatchView }) {
           <dd>{match.venue}</dd>
         </div>
       </dl>
+
+      {match.status === "FINISHED" ? (
+        <LiveMvpPanel emailVerified={emailVerified} matchId={match.id} mvp={mvp} userId={userId} />
+      ) : null}
 
       <section className={styles.events} aria-labelledby="events-title">
         <h2 id="events-title">Cronaca</h2>
