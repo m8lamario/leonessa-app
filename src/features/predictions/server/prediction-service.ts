@@ -2,6 +2,7 @@ import "server-only";
 
 import { Prisma, type MatchPredictionChoice, type MatchStatus } from "@prisma/client";
 
+import { awardDailyChallengeInTransaction } from "@/features/challenges/server";
 import { slugForLeonessaCupEdition } from "@/features/cup/lib/competition-identifiers";
 import { prisma } from "@/lib/prisma";
 import {
@@ -21,6 +22,8 @@ import {
   getPredictionSubmitIssue,
   getSettlementOutcome,
   isPredictionCutoffPassed,
+  PREDICTION_RATE_LIMIT_MESSAGE,
+  PREDICTION_RATE_LIMIT_PER_HOUR,
   PREDICTION_SUBMIT_MESSAGES,
   resolvePenaltyAmount,
   type MatchStatusForPrediction,
@@ -37,6 +40,20 @@ function toMatchStatus(status: MatchStatus): MatchStatusForPrediction {
 
 function submitMessage(issue: keyof typeof PREDICTION_SUBMIT_MESSAGES) {
   return PREDICTION_SUBMIT_MESSAGES[issue];
+}
+
+function isUniqueViolation(error: unknown) {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+}
+
+function throwSubmitIssue(issue: keyof typeof PREDICTION_SUBMIT_MESSAGES): never {
+  if (issue === "MATCH_NOT_FOUND") {
+    throw new AppError("NOT_FOUND", submitMessage(issue), 404);
+  }
+  if (issue === "CUTOFF_PASSED") {
+    throw new AppError("CUTOFF_PASSED", submitMessage(issue), 409);
+  }
+  throw new AppError("BAD_REQUEST", submitMessage(issue), 400);
 }
 
 export async function getPredictionRewardAmounts() {
@@ -79,66 +96,125 @@ export async function submitMatchPrediction(input: {
   now?: Date;
 }) {
   const now = input.now ?? new Date();
-  const match = await prisma.match.findFirst({
-    where: { id: input.matchId, deletedAt: null },
-    select: {
-      id: true,
-      startAt: true,
-      status: true,
+
+  return prisma.$transaction(
+    async (transaction) => {
+      const match = await transaction.match.findFirst({
+        where: { id: input.matchId, deletedAt: null },
+        select: {
+          id: true,
+          startAt: true,
+          status: true,
+        },
+      });
+
+      const existing = match
+        ? await transaction.matchPrediction.findUnique({
+            where: { userId_matchId: { userId: input.userId, matchId: match.id } },
+            select: { id: true, status: true },
+          })
+        : null;
+
+      const issue = getPredictionSubmitIssue({
+        now,
+        startAt: match?.startAt ?? now,
+        matchStatus: match ? toMatchStatus(match.status) : null,
+        currentStatus: existing?.status ?? null,
+        choice: input.choice,
+      });
+      if (issue) {
+        throwSubmitIssue(issue);
+      }
+
+      const hourAgo = new Date(now.getTime() - 60 * 60 * 1000);
+      const recentUpdates = await transaction.matchPrediction.count({
+        where: {
+          userId: input.userId,
+          updatedAt: { gte: hourAgo },
+        },
+      });
+      if (recentUpdates >= PREDICTION_RATE_LIMIT_PER_HOUR) {
+        throw new AppError("RATE_LIMITED", PREDICTION_RATE_LIMIT_MESSAGE, 429);
+      }
+
+      const choice = input.choice as MatchPredictionChoice;
+
+      if (existing) {
+        const updated = await transaction.matchPrediction.updateMany({
+          where: { id: existing.id, status: "OPEN" },
+          data: { choice, chosenAt: now },
+        });
+        if (updated.count === 0) {
+          throwSubmitIssue("CUTOFF_PASSED");
+        }
+      } else {
+        try {
+          await transaction.matchPrediction.create({
+            data: {
+              userId: input.userId,
+              matchId: input.matchId,
+              choice,
+              status: "OPEN",
+              chosenAt: now,
+            },
+          });
+        } catch (error) {
+          if (!isUniqueViolation(error)) throw error;
+          const updated = await transaction.matchPrediction.updateMany({
+            where: {
+              userId: input.userId,
+              matchId: input.matchId,
+              status: "OPEN",
+            },
+            data: { choice, chosenAt: now },
+          });
+          if (updated.count === 0) {
+            throwSubmitIssue("CUTOFF_PASSED");
+          }
+        }
+      }
+
+      const prediction = await transaction.matchPrediction.findUnique({
+        where: { userId_matchId: { userId: input.userId, matchId: input.matchId } },
+        select: {
+          id: true,
+          matchId: true,
+          choice: true,
+          status: true,
+          chosenAt: true,
+        },
+      });
+      if (!prediction) {
+        throw new AppError("INTERNAL_ERROR", "Impossibile salvare il pronostico.", 500);
+      }
+
+      const dailyChallenge = await awardDailyChallengeInTransaction(transaction, {
+        userId: input.userId,
+        slug: "prediction",
+        now,
+      });
+
+      return { ...prediction, dailyChallenge };
     },
-  });
-  const existing = match
-    ? await prisma.matchPrediction.findUnique({
-        where: { userId_matchId: { userId: input.userId, matchId: match.id } },
-        select: { id: true, status: true },
-      })
-    : null;
+    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+  );
+}
 
-  const issue = getPredictionSubmitIssue({
-    now,
-    startAt: match?.startAt ?? now,
-    matchStatus: match ? toMatchStatus(match.status) : null,
-    currentStatus: existing?.status ?? null,
-    choice: input.choice,
-  });
-
-  if (issue) {
-    const status = issue === "MATCH_NOT_FOUND" ? 404 : 400;
-    throw new AppError(
-      issue === "MATCH_NOT_FOUND" ? "NOT_FOUND" : "BAD_REQUEST",
-      submitMessage(issue),
-      status,
-    );
-  }
-
-  const choice = input.choice as MatchPredictionChoice;
-
-  const prediction = await prisma.matchPrediction.upsert({
+export async function lockPredictionsAtKickoff(now = new Date()) {
+  const result = await prisma.matchPrediction.updateMany({
     where: {
-      userId_matchId: { userId: input.userId, matchId: input.matchId },
-    },
-    create: {
-      userId: input.userId,
-      matchId: input.matchId,
-      choice,
       status: "OPEN",
-      chosenAt: now,
+      match: {
+        deletedAt: null,
+        OR: [{ status: { not: "SCHEDULED" } }, { startAt: { lte: now } }],
+      },
     },
-    update: {
-      choice,
-      chosenAt: now,
-      status: "OPEN",
-    },
-    select: {
-      id: true,
-      matchId: true,
-      choice: true,
-      status: true,
-      chosenAt: true,
+    data: {
+      status: "LOCKED",
+      lockedAt: now,
     },
   });
-
-  return prediction;
+  return { locked: result.count };
 }
 
 async function settleOnePrediction(

@@ -46,8 +46,9 @@ export default async function FanOnboardingPage() {
     <AuthCard title="Diventa tifoso">
       <FanOnboardingForm
         teams={teams}
-        webPushAvailable={isWebPushConfigured()}
+        userId={user.id}
         vapidPublicKey={getVapidPublicKey()}
+        webPushAvailable={isWebPushConfigured()}
       />
     </AuthCard>
   );

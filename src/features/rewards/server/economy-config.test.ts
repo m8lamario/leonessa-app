@@ -8,6 +8,13 @@ describe("DEFAULT_REWARD_CONFIGS", () => {
     expect(DEFAULT_REWARD_CONFIGS["streak.sevenDays"].rewardLp).toBe(75);
     expect(DEFAULT_REWARD_CONFIGS["prediction.correct"].rewardLp).toBe(5);
     expect(DEFAULT_REWARD_CONFIGS["prediction.incorrect"].rewardLp).toBe(5);
+    expect(DEFAULT_REWARD_CONFIGS["daily.checkin"].rewardLp).toBe(5);
+    expect(DEFAULT_REWARD_CONFIGS["daily.checkin"].rewardXp).toBe(0);
+    expect(DEFAULT_REWARD_CONFIGS["daily.checkin"].enabled).toBe(false);
+    expect(DEFAULT_REWARD_CONFIGS["daily.prediction"].rewardXp).toBe(10);
+    expect(DEFAULT_REWARD_CONFIGS["daily.prediction"].rewardLp).toBe(0);
+    expect(DEFAULT_REWARD_CONFIGS["daily.prediction"].enabled).toBe(false);
+    expect(DEFAULT_REWARD_CONFIGS.dailyLogin.enabled).toBe(true);
   });
 
   it("all default configs have non-negative integer XP/LP and keep zero-reward sources disabled", () => {

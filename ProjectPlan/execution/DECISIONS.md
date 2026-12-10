@@ -49,6 +49,7 @@ Change policy: an agent may not silently contradict an ACCEPTED decision. It mus
 | ADR-042 | ACCEPTED | `execution/AGENT-INSTRUCTIONS.md` is the canonical operating contract for coding agents. It does not replace architecture documents; it defines how to execute them. Status tokens remain the spaced CURRENT-STATE values. |
 | ADR-043 | SUPERSEDED | Canonical Leonessa Cup slug is runtime `leonessa-cup`. Seed slug `leonessa-cup-2026` is an alias. Reads may dual-lookup both rows. Existing `UserRole` assignments remain global (`competitionId` null) until a later scoped backfill. Do not merge or delete either Competition row in Foundation. Superseded by ADR-044. |
 | ADR-044 | ACCEPTED | D13: `leonessa-cup` and `leonessa-cup-2026` are distinct Competition editions. No read alias, merge, or global `UserRole.competitionId` backfill. Past-edition archive is backlog (#32). Which slug is the past edition is unconfirmed — ask Mario before moving role scope or data. |
+| ADR-045 | ACCEPTED | Blocco 1 / #37: draw predictions settle `VOID` with `rewardAmount` 0 from now on (history not replayed). Daily challenge defaults: `daily.checkin` 5 LP, `daily.prediction` 10 XP, both `enabled: false`. |
 
 ## Provisional decisions requiring validation during execution
 
@@ -124,3 +125,13 @@ Consequences: Switching on one device updates the account preference for all dev
 Migration/rollback: Drop `ActiveContextPreference` table; assignments and `isPrimary` remain.
 Supersedes: provisional ADR-P02
 Evidence: `prisma/schema.prisma` ActiveContextPreference, `POST /api/account/context`
+
+ID: ADR-045
+Date: 2026-12-09
+Status: ACCEPTED
+Context: Issue #37 Blocco 1. Draws were liquidated as SETTLED_WRONG and could debit 5 LP even though DRAW is not a choice. Daily challenges needed inactive defaults and amounts.
+Decision: From now on a finished draw settles the prediction as VOID, rewardAmount 0, no LP movement. Already-settled rows are not replayed (ADR-033). New Economy keys `daily.checkin` (5 LP, sourceType DAILY_LOGIN) and `daily.prediction` (10 XP, sourceType MISSION) ship with enabled: false. Do not touch `dailyLogin` or `streak.*`.
+Consequences: New draws neither pay nor penalize. Enabling the daily keys is a Control Center action. Daily awards are capped at 15 LP / 25 XP per Europe/Rome day.
+Migration/rollback: Domain-only for VOID; additive DailyChallengeClaim + default configs. Revert getSettlementOutcome DRAW branch to SETTLED_WRONG if product reverses; do not rewrite history.
+Supersedes: none
+Evidence: issue #37 decisioni 1 e 5, `prediction-domain.ts`, `DEFAULT_REWARD_CONFIGS`

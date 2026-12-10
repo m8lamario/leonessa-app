@@ -1,0 +1,47 @@
+.wrap {
+  display: grid;
+  gap: 8px;
+}
+
+.button,
+.ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.button {
+  border: 0;
+  background: var(--color-primary-light);
+  color: var(--color-text);
+}
+
+.button:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.fallback {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ghost {
+  border: 1px solid var(--color-line);
+  background: rgb(48 92 255 / 14%);
+  color: var(--color-text);
+}
+
+.message {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.78rem;
+}

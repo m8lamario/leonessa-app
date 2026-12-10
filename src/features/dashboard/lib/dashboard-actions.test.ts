@@ -6,7 +6,7 @@ describe("dashboard today actions", () => {
   it("keeps only the most relevant real actions", () => {
     const actions = pickTodayActions([
       null,
-      { id: "prediction", title: "Pronostico", description: "Scegli il vincitore", href: "#prediction" },
+      { id: "prediction", title: "Pronostico", description: "Scegli il vincitore", href: "/pronostici" },
       { id: "fanta", title: "Fanta", description: "Completa la formazione", href: "/fanta" },
       undefined,
       { id: "mission", title: "Missione", description: "Disponibile", href: "/altro/missioni" },

@@ -170,9 +170,12 @@ export function UserDashboard({ data, verificationStatus }: UserDashboardProps) 
                 <p className={styles.kicker}>Match della settimana</p>
                 <h2 id="prediction-title">Chi vincerà?</h2>
               </div>
-              <Swords aria-hidden="true" className={styles.headingIcon} size={18} />
+              <Link className={styles.sectionCta} href={"/pronostici" as Route}>
+                Pronostici
+                <ChevronRight aria-hidden="true" size={16} />
+              </Link>
             </div>
-            <MatchPredictionCard prediction={prediction} />
+            <MatchPredictionCard prediction={prediction} userId={personal.userId} />
           </m.section>
         ) : null}
 

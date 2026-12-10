@@ -1,0 +1,97 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  formatMatchShareKickoff,
+  matchShareHeadline,
+  matchShareMetaDescription,
+  matchSharePageNote,
+  matchShareShowsScore,
+  matchShareStatusLabel,
+  publicMatchContainsStudentPii,
+  shareCardContainsPlayerNames,
+  type FantaShareCardData,
+  type MatchShareCardData,
+} from "./share-card-domain";
+
+const kickoff = "2026-06-15T18:00:00.000Z";
+
+function match(overrides: Partial<MatchShareCardData> = {}): MatchShareCardData {
+  return {
+    kind: "match",
+    homeTeam: "Liceo A",
+    awayTeam: "Liceo B",
+    homeScore: 0,
+    awayScore: 0,
+    competition: "Leonessa Cup",
+    status: "SCHEDULED",
+    startAt: kickoff,
+    ...overrides,
+  };
+}
+
+describe("share cards privacy", () => {
+  it("fanta cards expose roles and points, never player name fields", () => {
+    const data: FantaShareCardData = {
+      kind: "fanta",
+      teamName: "Leonesse FC",
+      totalPoints: 84,
+      slots: [
+        { role: "Portiere", points: 12, isCaptain: false },
+        { role: "Attaccante", points: 22, isCaptain: true },
+      ],
+    };
+    expect(shareCardContainsPlayerNames(data)).toBe(false);
+    expect(JSON.stringify(data)).not.toMatch(/Mario|Rossi|surname|playerName/i);
+  });
+
+  it("public match cards only carry teams, score, competition and kickoff", () => {
+    const data = match({ status: "FINISHED", homeScore: 2, awayScore: 1 });
+    expect(publicMatchContainsStudentPii(data)).toBe(false);
+    expect(data).toEqual(
+      expect.not.objectContaining({
+        surname: expect.anything(),
+        email: expect.anything(),
+        className: expect.anything(),
+      }),
+    );
+  });
+});
+
+describe("match share copy by status", () => {
+  it("uses In programma and Rome kickoff for SCHEDULED, without a 0-0 official result", () => {
+    const data = match();
+    expect(matchShareShowsScore(data.status)).toBe(false);
+    expect(matchShareStatusLabel(data.status)).toBe("In programma");
+    expect(matchShareHeadline(data)).toBe("Liceo A – Liceo B");
+    expect(matchSharePageNote(data)).toBe(`In programma · ${formatMatchShareKickoff(kickoff)}`);
+    expect(matchShareMetaDescription(data)).toContain("In programma");
+    expect(matchShareMetaDescription(data)).not.toMatch(/risultato ufficiale/i);
+    expect(matchSharePageNote(data)).not.toMatch(/0–0|0-0/);
+    expect(formatMatchShareKickoff(kickoff)).toMatch(/20:00/);
+  });
+
+  it("uses In corso and the live score for LIVE", () => {
+    const data = match({ status: "LIVE", homeScore: 1, awayScore: 0 });
+    expect(matchShareShowsScore(data.status)).toBe(true);
+    expect(matchShareStatusLabel(data.status)).toBe("In corso");
+    expect(matchShareHeadline(data)).toBe("Liceo A 1–0 Liceo B");
+    expect(matchSharePageNote(data)).toBe("In corso");
+    expect(matchShareMetaDescription(data)).toBe("In corso 1–0 · Leonessa Cup");
+  });
+
+  it("uses Risultato ufficiale only when FINISHED", () => {
+    const data = match({ status: "FINISHED", homeScore: 2, awayScore: 1 });
+    expect(matchShareStatusLabel(data.status)).toBe("Risultato ufficiale");
+    expect(matchSharePageNote(data)).toBe("Risultato ufficiale");
+    expect(matchShareMetaDescription(data)).toBe("Risultato ufficiale 2–1 · Leonessa Cup");
+  });
+
+  it("uses Annullata for CANCELLED", () => {
+    const data = match({ status: "CANCELLED" });
+    expect(matchShareShowsScore(data.status)).toBe(false);
+    expect(matchShareStatusLabel(data.status)).toBe("Annullata");
+    expect(matchShareHeadline(data)).toBe("Liceo A – Liceo B");
+    expect(matchSharePageNote(data)).toBe("Annullata");
+    expect(matchShareMetaDescription(data)).not.toMatch(/risultato ufficiale|0–0/i);
+  });
+});

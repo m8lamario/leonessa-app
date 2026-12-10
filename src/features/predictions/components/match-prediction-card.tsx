@@ -3,16 +3,18 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import type { DashboardPrediction } from "../types";
+import { captureFanEvent } from "@/lib/analytics";
 import { error as hapticError, success as hapticSuccess } from "@/shared/lib/haptics";
 
+import type { DashboardPrediction } from "../types";
 import styles from "../../dashboard/dashboard.module.css";
 
 type MatchPredictionCardProps = {
   prediction: DashboardPrediction;
+  userId?: string;
 };
 
-export function MatchPredictionCard({ prediction }: MatchPredictionCardProps) {
+export function MatchPredictionCard({ prediction, userId }: MatchPredictionCardProps) {
   const router = useRouter();
   const [choice, setChoice] = useState(prediction.choice);
   const [pending, setPending] = useState(false);
@@ -29,13 +31,21 @@ export function MatchPredictionCard({ prediction }: MatchPredictionCardProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ matchId: prediction.matchId, choice: nextChoice }),
       });
-      const body = (await response.json()) as { message?: string };
+      const body = (await response.json()) as {
+        message?: string;
+        code?: string;
+        prediction?: { dailyChallenge?: { applied?: boolean } };
+      };
       if (!response.ok) {
         setMessage(body.message ?? "Non è stato possibile salvare il pronostico.");
         void hapticError();
         return;
       }
       setChoice(nextChoice);
+      captureFanEvent("prediction_submitted", { choice: nextChoice }, userId);
+      if (body.prediction?.dailyChallenge?.applied) {
+        captureFanEvent("daily_challenge_completed", { slug: "prediction" }, userId);
+      }
       void hapticSuccess();
       router.refresh();
     } catch {

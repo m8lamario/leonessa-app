@@ -29,11 +29,12 @@ const PUBLIC_ALLOWLIST = new Set([
   "src/app/page.tsx",
   "src/app/onboarding/page.tsx",
   "src/app/onboarding/fan/page.tsx",
+  "src/app/condividi/partita/[matchId]/page.tsx",
 ]);
 
 const PUBLIC_PREFIXES = ["src/app/api/auth/"];
 
-const PROXY_UNMATCHED_PREFIXES = ["/admin", "/ranking", "/live", "/notifiche", "/team", "/u"];
+const PROXY_UNMATCHED_PREFIXES = ["/admin", "/ranking", "/live", "/notifiche", "/team", "/u", "/pronostici"];
 
 function walkAppFiles(): string[] {
   const out: string[] = [];

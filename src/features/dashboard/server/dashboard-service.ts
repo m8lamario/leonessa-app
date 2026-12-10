@@ -659,7 +659,7 @@ export async function getDashboardData(
           id: "prediction",
           title: "Fai il pronostico",
           description: `${prediction.homeTeam} vs ${prediction.awayTeam}`,
-          href: "#prediction",
+          href: "/pronostici",
         }
       : null,
     fanta.kind === "CREATE" || fanta.kind === "COMPLETE_LINEUP"
