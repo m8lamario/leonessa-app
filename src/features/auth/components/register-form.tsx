@@ -210,7 +210,7 @@ export function RegisterForm({
       return;
     }
 
-    router.push("/");
+    router.push("/onboarding/fan");
     router.refresh();
   }
 

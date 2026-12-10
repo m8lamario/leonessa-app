@@ -5,6 +5,7 @@ import { mergeAssignmentPermissions } from "@/features/auth/lib/permission-merge
 
 import {
   consumerNavigationItems,
+  controlCenterSectionLinks,
   filterNavByPermissions,
   firstControlCenterHref,
   resolveTaskBarItems,
@@ -88,7 +89,17 @@ describe("workspace navigation", () => {
 
   it("points Control Center to the first permitted admin surface", () => {
     expect(firstControlCenterHref(new Set(["economy.overview.read"]))).toBe("/admin/economy");
-    expect(firstControlCenterHref(new Set(["partner.manage"]))).toBe("/admin/leghe");
+    expect(firstControlCenterHref(new Set(["sponsor.initiative.manage"]))).toBe("/admin/leghe");
+    expect(firstControlCenterHref(new Set(["partner.manage"]))).toBeNull();
     expect(firstControlCenterHref(new Set(["fanta.self.read"]))).toBeNull();
+  });
+
+  it("lands an ORGANIZER on /admin instead of /admin/leghe", () => {
+    const organizer = new Set(ROLE_PERMISSION_GRANTS.ORGANIZER);
+    expect(organizer.has("partner.manage")).toBe(true);
+    expect(organizer.has("sponsor.initiative.manage")).toBe(false);
+    expect(organizer.has("competition.manage")).toBe(true);
+    expect(firstControlCenterHref(organizer)).toBe("/admin");
+    expect(controlCenterSectionLinks(organizer)).toEqual([]);
   });
 });

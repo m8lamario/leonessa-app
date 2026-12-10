@@ -572,6 +572,11 @@
 .settingRow span {
   font-size: 0.88rem;
 }
+.settingRow .settingDescription {
+  margin: 4px 0 0;
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
 .textButton,
 .textLink {
   border: 0;

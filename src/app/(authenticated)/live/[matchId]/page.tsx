@@ -18,7 +18,7 @@ export default async function LiveMatchRoute({ params }: PageProps) {
 
   let match;
   try {
-    match = await getLiveMatchView(matchId);
+    match = await getLiveMatchView(matchId, user.id);
   } catch (error) {
     if (error instanceof AppError && error.status === 404) {
       notFound();

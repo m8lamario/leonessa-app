@@ -237,12 +237,7 @@ export function isTaskNavItemActive(
 
 export function firstControlCenterHref(granted: ReadonlySet<string>): string | null {
   if (permissionSatisfied(granted, "economy.overview.read")) return "/admin/economy";
-  if (
-    permissionSatisfied(granted, "sponsor.initiative.manage") ||
-    permissionSatisfied(granted, "partner.manage")
-  ) {
-    return "/admin/leghe";
-  }
+  if (permissionSatisfied(granted, "sponsor.initiative.manage")) return "/admin/leghe";
   if (permissionSatisfied(granted, "fanta.sandbox.manage")) return "/admin/fanta";
   if (
     permissionSatisfied(granted, "fanta.admin.read") ||
@@ -251,4 +246,38 @@ export function firstControlCenterHref(granted: ReadonlySet<string>): string | n
     return "/admin";
   }
   return null;
+}
+
+export function controlCenterSectionLinks(granted: ReadonlySet<string>): Array<{
+  href: "/admin/economy" | "/admin/leghe" | "/admin/fanta";
+  label: string;
+  description: string;
+}> {
+  const links: Array<{
+    href: "/admin/economy" | "/admin/leghe" | "/admin/fanta";
+    label: string;
+    description: string;
+  }> = [];
+  if (permissionSatisfied(granted, "economy.overview.read")) {
+    links.push({
+      href: "/admin/economy",
+      label: "Economy",
+      description: "Fonti, livelli, catalogo e movimenti.",
+    });
+  }
+  if (permissionSatisfied(granted, "sponsor.initiative.manage")) {
+    links.push({
+      href: "/admin/leghe",
+      label: "Leghe sponsor",
+      description: "Partner e iniziative.",
+    });
+  }
+  if (permissionSatisfied(granted, "fanta.sandbox.manage")) {
+    links.push({
+      href: "/admin/fanta",
+      label: "Fanta Sandbox",
+      description: "Simulatore e controllo Fanta.",
+    });
+  }
+  return links;
 }

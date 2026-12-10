@@ -1,8 +1,12 @@
 import { redirect } from "next/navigation";
 import type { Route } from "next";
 
+import { AdminHome } from "@/features/admin/components/admin-home";
 import { requirePrincipalForPage } from "@/features/auth/server/guards";
-import { firstControlCenterHref } from "@/shared/components/navigation/workspace-nav.config";
+import {
+  controlCenterSectionLinks,
+  firstControlCenterHref,
+} from "@/shared/components/navigation/workspace-nav.config";
 
 export const dynamic = "force-dynamic";
 
@@ -18,5 +22,9 @@ export default async function AdminIndexPage() {
   if (!href) {
     redirect("/dashboard");
   }
-  redirect(href as Route);
+  if (href !== "/admin") {
+    redirect(href as Route);
+  }
+
+  return <AdminHome links={controlCenterSectionLinks(granted)} />;
 }

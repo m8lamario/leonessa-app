@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 
 const APP_ROOT = join(process.cwd(), "src/app");
 
-const GUARD_RE = /requireCapability|requireUser|requirePrincipal|guardAdminSandbox/;
+const GUARD_RE =
+  /requireCapability|requireUser|requirePrincipal|guardAdminSandbox|isAuthorizedCronRequest/;
 
 /** Public surfaces listed in the Fase 1 audit. Do not add product APIs here. */
 const PUBLIC_ALLOWLIST = new Set([
@@ -27,6 +28,7 @@ const PUBLIC_ALLOWLIST = new Set([
   // Session-aware redirects; proxy matcher covers `/` and `/onboarding`.
   "src/app/page.tsx",
   "src/app/onboarding/page.tsx",
+  "src/app/onboarding/fan/page.tsx",
 ]);
 
 const PUBLIC_PREFIXES = ["src/app/api/auth/"];

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { ArrowLeft, Radio } from "lucide-react";
 
+import { MatchFollowButton } from "@/features/notifications";
 import { PageContainer } from "@/shared/components";
 import type { LiveMatchView } from "../server/live-service";
 import styles from "./live-match-page.module.css";
@@ -40,6 +41,14 @@ export function LiveMatchPage({ match }: { match: LiveMatchView }) {
           {statusLabel[match.status]}
         </span>
       </header>
+
+      <MatchFollowButton
+        matchId={match.id}
+        status={match.status}
+        startAt={match.startAt}
+        initialFollowing={match.following}
+        onLivePage
+      />
 
       <section className={styles.scoreboard} aria-label="Risultato">
         <div className={styles.team}>

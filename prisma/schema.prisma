@@ -17,20 +17,24 @@ model User {
   passwordHash           String?
   bio                    String?
   instagram              String?
-  className              String?
-  schoolId               String?
-  createdAt              DateTime                    @default(now())
-  updatedAt              DateTime                    @updatedAt
-  deletedAt              DateTime?
+  className                  String?
+  schoolId                   String?
+  favoriteTeamId             String?
+  fanOnboardingCompletedAt   DateTime?
+  fanOnboardingSkippedAt     DateTime?
+  createdAt                  DateTime                    @default(now())
+  updatedAt                  DateTime                    @updatedAt
+  deletedAt                  DateTime?
   accounts               Account[]
   auditLogs              AuditLog[]                  @relation("AuditActor")
   recordedCheckIns       CheckIn[]                   @relation("CheckInRecorder")
   createdCompetitions    Competition[]               @relation("CompetitionCreator")
   eventAttendances       EventAttendance[]
   authoredNews           NewsArticle[]
-  notifications          Notification[]
-  notificationDeliveries NotificationDelivery[]
-  followedMatches        FollowedMatch[]
+  notifications            Notification[]
+  notificationDeliveries   NotificationDelivery[]
+  notificationPreference   NotificationPreference?
+  followedMatches          FollowedMatch[]
   pointTransactions      PointTransaction[]
   pushDevices            PushDevice[]
   sessions               Session[]
@@ -38,7 +42,8 @@ model User {
   shiftAssignments       ShiftAssignment[]
   teamApplications       TeamApplication[]
   teamMemberships        TeamMember[]
-  school                 School?                     @relation(fields: [schoolId], references: [id])
+  school                   School?                     @relation(fields: [schoolId], references: [id])
+  favoriteTeam             Team?                       @relation("UserFavoriteTeam", fields: [favoriteTeamId], references: [id], onDelete: SetNull)
   badges                 UserBadge[]
   lpBalance              UserLPBalance?
   xpBalance              UserXPBalance?
@@ -67,6 +72,7 @@ model User {
   userRolePermissionGrants UserRolePermission[]      @relation("UserRolePermissionAssigner")
 
   @@index([schoolId])
+  @@index([favoriteTeamId])
   @@index([deletedAt])
   @@index([name, surname])
 }
@@ -521,6 +527,7 @@ model Team {
   school        School            @relation(fields: [schoolId], references: [id])
   applications  TeamApplication[]
   members       TeamMember[]
+  favoritedBy   User[]            @relation("UserFavoriteTeam")
 
   @@unique([competitionId, name])
   @@index([schoolId])
@@ -849,6 +856,7 @@ model Notification {
   title     String
   body      String
   linkUrl   String?
+  dedupeKey String?          @unique
   readAt    DateTime?
   sentAt    DateTime?
   createdAt DateTime         @default(now())
@@ -856,6 +864,19 @@ model Notification {
 
   @@index([userId, readAt, createdAt])
   @@index([type, createdAt])
+}
+
+model NotificationPreference {
+  id            String   @id @default(uuid())
+  userId        String   @unique
+  pushKickoff   Boolean  @default(true)
+  pushGoals     Boolean  @default(true)
+  pushResults   Boolean  @default(true)
+  pushMarket    Boolean  @default(true)
+  pushDeadlines Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model PushDevice {
@@ -941,6 +962,8 @@ model NotificationDelivery {
   body             String?
   linkUrl          String?
   error            String?
+  attemptCount     Int         @default(0)
+  nextAttemptAt    DateTime?
   createdAt        DateTime    @default(now())
   sentAt           DateTime?
   user             User        @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -950,6 +973,14 @@ model NotificationDelivery {
   @@index([matchId, notificationType])
   @@index([userId, createdAt])
   @@index([status, createdAt])
+  @@index([status, nextAttemptAt])
+}
+
+model CronLease {
+  name        String   @id
+  lockedUntil DateTime
+  holder      String?
+  updatedAt   DateTime @updatedAt
 }
 
 model NewsArticle {

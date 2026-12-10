@@ -91,6 +91,8 @@ async function startNodeSchedulers() {
   if (!kickoffScheduler.started) {
     kickoffScheduler.started = true;
     await runKickoffDispatch("startup");
+    // TODO(#37): rimuovere il setInterval kickoff dopo la prova del cron in produzione.
+    // Con lease su riga e chiavi idempotenti un doppio trigger (interval + cron) è innocuo.
     kickoffScheduler.interval = setInterval(() => {
       void runKickoffDispatch("interval");
     }, KICKOFF_INTERVAL_MS);

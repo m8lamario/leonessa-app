@@ -19,6 +19,7 @@ export type LiveMatchView = {
   venue: string;
   startAt: string;
   schedule: string;
+  following: boolean;
   events: Array<{
     id: string;
     type: string;
@@ -27,7 +28,7 @@ export type LiveMatchView = {
   }>;
 };
 
-export async function getLiveMatchView(matchId: string): Promise<LiveMatchView> {
+export async function getLiveMatchView(matchId: string, userId?: string): Promise<LiveMatchView> {
   const match = await prisma.match.findFirst({
     where: { id: matchId, deletedAt: null },
     select: {
@@ -56,6 +57,15 @@ export async function getLiveMatchView(matchId: string): Promise<LiveMatchView> 
     throw new AppError("NOT_FOUND", "Partita non trovata.", 404);
   }
 
+  const following = userId
+    ? Boolean(
+        await prisma.followedMatch.findUnique({
+          where: { userId_matchId: { userId, matchId: match.id } },
+          select: { id: true },
+        }),
+      )
+    : false;
+
   return {
     id: match.id,
     status: match.status,
@@ -66,6 +76,7 @@ export async function getLiveMatchView(matchId: string): Promise<LiveMatchView> 
     venue: match.venue ?? "Sede da comunicare",
     startAt: match.startAt.toISOString(),
     schedule: dateTimeFormatter.format(match.startAt),
+    following,
     events: match.events.map((event) => ({
       id: event.id,
       type: event.type,
