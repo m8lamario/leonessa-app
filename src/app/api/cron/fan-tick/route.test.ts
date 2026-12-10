@@ -26,13 +26,19 @@ function loadEnvFiles() {
 
 loadEnvFiles();
 
-const { GET } = await import("./route");
+const { GET, maxDuration } = await import("./route");
 
 const originalSecret = process.env.CRON_SECRET;
 
 afterEach(() => {
   if (originalSecret === undefined) delete process.env.CRON_SECRET;
   else process.env.CRON_SECRET = originalSecret;
+});
+
+describe("GET /api/cron/fan-tick route config", () => {
+  it("allows 60s on Vercel Pro so ESL TTFB can complete", () => {
+    expect(maxDuration).toBe(60);
+  });
 });
 
 describe("GET /api/cron/fan-tick auth", () => {

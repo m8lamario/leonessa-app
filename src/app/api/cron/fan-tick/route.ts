@@ -5,6 +5,8 @@ import { isAuthorizedCronRequest } from "@/lib/cron-auth";
 import { AppError } from "@/utils/errors";
 
 export const dynamic = "force-dynamic";
+/** Vercel Pro: headroom for ESL TTFB (~15s) plus the rest of the fan tick. */
+export const maxDuration = 60;
 
 function cronUnauthorized() {
   return NextResponse.json({ code: "UNAUTHORIZED", message: "Cron non autorizzato." }, { status: 401 });

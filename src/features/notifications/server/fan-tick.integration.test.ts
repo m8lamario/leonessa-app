@@ -13,6 +13,45 @@ vi.mock("@/features/fanta/server", () => ({
   })),
 }));
 
+vi.mock("@/features/cup/server", () => ({
+  syncLeonessaCup: vi.fn(async () => ({
+    competitionId: "cup",
+    matchesRetrieved: 0,
+    teamsUpdated: 0,
+    matchesUpdated: 0,
+    rankingProcessed: 0,
+  })),
+}));
+
+vi.mock("@/features/predictions/server", () => ({
+  lockPredictionsAtKickoff: vi.fn(async () => ({ locked: 0 })),
+  settleDuePredictions: vi.fn(async () => ({ matches: 0, settled: 0 })),
+}));
+
+vi.mock("./kickoff-dispatcher", () => ({
+  dispatchDueMatchStartNotifications: vi.fn(async () => ({
+    processed: 0,
+    sent: 0,
+    failed: 0,
+    skipped: 0,
+    dryRun: 0,
+  })),
+}));
+
+vi.mock("./fan-producers", () => ({
+  dispatchGoalNotifications: vi.fn(async () => ({ processed: 0 })),
+  dispatchResultNotifications: vi.fn(async () => ({ processed: 0 })),
+  dispatchMarketReminders: vi.fn(async () => ({ processed: 0 })),
+  dispatchPredictionDeadlines: vi.fn(async () => ({ processed: 0 })),
+  flushFanDeliveries: vi.fn(async () => ({
+    processed: 0,
+    sent: 0,
+    failed: 0,
+    skipped: 0,
+    dryRun: 0,
+  })),
+}));
+
 function loadEnvFiles() {
   for (const file of [".env.local", ".env"]) {
     if (!existsSync(file)) continue;
@@ -58,11 +97,33 @@ const {
   FANTA_SYNC_LEASE_NAME,
   maybeRunPeriodicFantaSync,
   releaseFanTickLease,
+  runFanTick,
   tryAcquireFanTickLease,
   tryAcquireFantaSyncLease,
 } = await import("./fan-tick");
 const { syncFantasyScoring } = await import("@/features/fanta/server");
+const { syncLeonessaCup } = await import("@/features/cup/server");
+const { lockPredictionsAtKickoff, settleDuePredictions } = await import(
+  "@/features/predictions/server"
+);
+const { dispatchDueMatchStartNotifications } = await import("./kickoff-dispatcher");
+const {
+  dispatchGoalNotifications,
+  dispatchMarketReminders,
+  dispatchPredictionDeadlines,
+  dispatchResultNotifications,
+  flushFanDeliveries,
+} = await import("./fan-producers");
 const mockedFantaSync = vi.mocked(syncFantasyScoring);
+const mockedCupSync = vi.mocked(syncLeonessaCup);
+const mockedKickoff = vi.mocked(dispatchDueMatchStartNotifications);
+const mockedGoals = vi.mocked(dispatchGoalNotifications);
+const mockedResults = vi.mocked(dispatchResultNotifications);
+const mockedMarket = vi.mocked(dispatchMarketReminders);
+const mockedDeadlines = vi.mocked(dispatchPredictionDeadlines);
+const mockedLock = vi.mocked(lockPredictionsAtKickoff);
+const mockedSettle = vi.mocked(settleDuePredictions);
+const mockedDeliveries = vi.mocked(flushFanDeliveries);
 
 afterAll(async () => {
   await prisma.$disconnect();
@@ -126,7 +187,7 @@ describe.skipIf(!ready)("periodic fanta sync lease (postgres)", () => {
   });
 
   it("runs fanta sync on the first tick and stores the next-allowed timestamp", async () => {
-    await expect(maybeRunPeriodicFantaSync(t0)).resolves.toEqual({ ran: true });
+    await expect(maybeRunPeriodicFantaSync(t0)).resolves.toEqual({ ran: true, ok: true });
     expect(mockedFantaSync).toHaveBeenCalledOnce();
 
     const row = await prisma.cronLease.findUnique({ where: { name: FANTA_SYNC_LEASE_NAME } });
@@ -134,21 +195,21 @@ describe.skipIf(!ready)("periodic fanta sync lease (postgres)", () => {
   });
 
   it("does not run fanta sync 5 minutes later", async () => {
-    await expect(maybeRunPeriodicFantaSync(t0)).resolves.toEqual({ ran: true });
+    await expect(maybeRunPeriodicFantaSync(t0)).resolves.toEqual({ ran: true, ok: true });
     mockedFantaSync.mockClear();
 
     await expect(
       maybeRunPeriodicFantaSync(new Date(t0.getTime() + 5 * 60 * 1000)),
-    ).resolves.toEqual({ ran: false });
+    ).resolves.toEqual({ ran: false, ok: true });
     expect(mockedFantaSync).not.toHaveBeenCalled();
   });
 
   it("runs fanta sync again after 31 minutes", async () => {
-    await expect(maybeRunPeriodicFantaSync(t0)).resolves.toEqual({ ran: true });
+    await expect(maybeRunPeriodicFantaSync(t0)).resolves.toEqual({ ran: true, ok: true });
     mockedFantaSync.mockClear();
 
     const later = new Date(t0.getTime() + 31 * 60 * 1000);
-    await expect(maybeRunPeriodicFantaSync(later)).resolves.toEqual({ ran: true });
+    await expect(maybeRunPeriodicFantaSync(later)).resolves.toEqual({ ran: true, ok: true });
     expect(mockedFantaSync).toHaveBeenCalledOnce();
 
     const row = await prisma.cronLease.findUnique({ where: { name: FANTA_SYNC_LEASE_NAME } });
@@ -167,15 +228,123 @@ describe.skipIf(!ready)("periodic fanta sync lease (postgres)", () => {
     expect(row?.holder === "holder-a" || row?.holder === "holder-b").toBe(true);
   });
 
-  it("records the timestamp and continues when scoring sync fails", async () => {
+  it("records the timestamp and reports ok:false when scoring sync fails", async () => {
     mockedFantaSync.mockRejectedValueOnce(new Error("ESL unavailable"));
 
-    await expect(maybeRunPeriodicFantaSync(t0)).resolves.toEqual({ ran: true });
+    await expect(maybeRunPeriodicFantaSync(t0)).resolves.toEqual({ ran: true, ok: false });
 
     const row = await prisma.cronLease.findUnique({ where: { name: FANTA_SYNC_LEASE_NAME } });
     expect(row?.lockedUntil.getTime()).toBe(t0.getTime() + FANTA_SYNC_INTERVAL_MS);
     await expect(
       maybeRunPeriodicFantaSync(new Date(t0.getTime() + 5 * 60 * 1000)),
-    ).resolves.toEqual({ ran: false });
+    ).resolves.toEqual({ ran: false, ok: true });
+  });
+});
+
+describe.skipIf(!ready)("fan tick order (postgres)", () => {
+  const t0 = new Date("2026-03-01T12:00:00.000Z");
+
+  beforeEach(() => {
+    mockedFantaSync.mockReset();
+    mockedCupSync.mockReset();
+    mockedKickoff.mockReset();
+    mockedGoals.mockReset();
+    mockedResults.mockReset();
+    mockedMarket.mockReset();
+    mockedDeadlines.mockReset();
+    mockedLock.mockReset();
+    mockedSettle.mockReset();
+    mockedDeliveries.mockReset();
+    mockedFantaSync.mockResolvedValue({
+      matchesRetrieved: 0,
+      matchesProcessed: 0,
+      eventsProcessed: 0,
+      pointsAssigned: 0,
+      durationMs: 1,
+    });
+  });
+
+  afterEach(async () => {
+    await prisma.cronLease.deleteMany({
+      where: { name: { in: [FAN_TICK_LEASE_NAME, FANTA_SYNC_LEASE_NAME] } },
+    });
+  });
+
+  it("runs non-ESL work before the fanta/ESL sync", async () => {
+    const calls: string[] = [];
+    const track =
+      (name: string) =>
+      async () => {
+        calls.push(name);
+        return { processed: 0 };
+      };
+
+    mockedKickoff.mockImplementation(async () => {
+      calls.push("kickoff");
+      return { processed: 0, sent: 0, failed: 0, skipped: 0, dryRun: 0 };
+    });
+    mockedGoals.mockImplementation(track("goals"));
+    mockedResults.mockImplementation(track("results"));
+    mockedMarket.mockImplementation(track("market"));
+    mockedDeadlines.mockImplementation(track("deadlines"));
+    mockedLock.mockImplementation(async () => {
+      calls.push("locked");
+      return { locked: 0 };
+    });
+    mockedSettle.mockImplementation(async () => {
+      calls.push("settled");
+      return { matches: 0, settled: 0 };
+    });
+    mockedDeliveries.mockImplementation(async () => {
+      calls.push("deliveries");
+      return { processed: 0, sent: 0, failed: 0, skipped: 0, dryRun: 0 };
+    });
+    mockedFantaSync.mockImplementation(async () => {
+      calls.push("fantaSync");
+      return {
+        matchesRetrieved: 0,
+        matchesProcessed: 0,
+        eventsProcessed: 0,
+        pointsAssigned: 0,
+        durationMs: 1,
+      };
+    });
+    mockedCupSync.mockImplementation(async () => {
+      calls.push("cupSync");
+      return {
+        competitionId: "cup",
+        matchesRetrieved: 0,
+        teamsUpdated: 0,
+        matchesUpdated: 0,
+        rankingProcessed: 0,
+      };
+    });
+
+    const result = await runFanTick(t0);
+
+    expect(result.leased).toBe(true);
+    expect(result.fantaSync).toEqual({ ran: true, ok: true });
+    expect(calls.at(-1)).toBe("fantaSync");
+    expect(calls.slice(0, -1)).toEqual([
+      "kickoff",
+      "goals",
+      "results",
+      "market",
+      "deadlines",
+      "locked",
+      "settled",
+      "deliveries",
+    ]);
+    expect(mockedCupSync).not.toHaveBeenCalled();
+  });
+
+  it("logs fantaSync ok:false when periodic scoring sync fails", async () => {
+    mockedFantaSync.mockRejectedValueOnce(new Error("ESL unavailable"));
+
+    const result = await runFanTick(t0);
+
+    expect(result.fantaSync).toEqual({ ran: true, ok: false });
+    expect(mockedKickoff).toHaveBeenCalled();
+    expect(mockedDeliveries).toHaveBeenCalled();
   });
 });

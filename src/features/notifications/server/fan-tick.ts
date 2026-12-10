@@ -20,8 +20,15 @@ const LEONESSA_CUP_SLUG = slugForLeonessaCupEdition("runtime");
 export const FAN_TICK_LEASE_NAME = "fan-tick";
 export const FANTA_SYNC_LEASE_NAME = "fanta-sync";
 export const FANTA_SYNC_INTERVAL_MS = 30 * 60 * 1000;
+/** Caps ESL/Fanta work so the tick stays under route `maxDuration` 60s on Vercel Pro. */
+export const ESL_SYNC_BUDGET_MS = 40_000;
 const LIVE_SYNC_WINDOW_MS = 20 * 60 * 1000;
 const DEVICE_PURGE_AFTER_MS = 90 * 24 * 60 * 60 * 1000;
+
+export type FantaSyncTickResult = {
+  ran: boolean;
+  ok: boolean;
+};
 
 export async function tryAcquireFanTickLease(holder: string) {
   const rows = await prisma.$queryRaw<Array<{ holder: string }>>`
@@ -65,16 +72,16 @@ export async function tryAcquireFantaSyncLease(now: Date, holder = FANTA_SYNC_LE
 export async function maybeRunPeriodicFantaSync(now: Date, holder = FANTA_SYNC_LEASE_NAME) {
   const acquired = await tryAcquireFantaSyncLease(now, holder);
   if (!acquired) {
-    return { ran: false as const };
+    return { ran: false as const, ok: true as const };
   }
 
   try {
     await syncFantasyScoring();
+    return { ran: true as const, ok: true as const };
   } catch (error) {
     logger.error({ err: error }, "Periodic fanta scoring sync failed");
+    return { ran: true as const, ok: false as const };
   }
-
-  return { ran: true as const };
 }
 
 export async function hasLiveSyncWindow(now = new Date()) {
@@ -101,21 +108,38 @@ export async function purgeRevokedPushDevices(now = new Date()) {
   return { deleted: result.count };
 }
 
+async function withTimeout<T>(ms: number, work: Promise<T>, message: string): Promise<T> {
+  if (ms <= 0) {
+    throw Object.assign(new Error(message), { name: "TimeoutError" });
+  }
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          reject(Object.assign(new Error(message), { name: "TimeoutError" }));
+        }, ms);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  }
+}
+
 export async function runFanTick(now = new Date()) {
   const holder = crypto.randomUUID();
   const leased = await tryAcquireFanTickLease(holder);
   if (!leased) {
     logger.info("Fan tick skipped: lease held");
-    return { ok: true as const, leased: false, fantaSync: { ran: false as const } };
+    return { ok: true as const, leased: false, fantaSync: { ran: false as const, ok: true as const } };
   }
 
   try {
     const liveWindow = await hasLiveSyncWindow(now);
-    const fantaSync = await maybeRunPeriodicFantaSync(now, holder);
-    let sync: Awaited<ReturnType<typeof syncLeonessaCup>> | null = null;
-    if (liveWindow && !fantaSync.ran) {
-      sync = await syncLeonessaCup();
-    }
 
     const kickoff = await dispatchDueMatchStartNotifications(now);
     const goals = await dispatchGoalNotifications(now);
@@ -126,6 +150,39 @@ export async function runFanTick(now = new Date()) {
     const settled = await settleDuePredictions();
     const deliveries = await flushFanDeliveries(now);
     const purged = await purgeRevokedPushDevices(now);
+
+    // ESL/Fanta last so a slow ESL TTFB cannot starve kickoff, gol, risultati,
+    // mercato, scadenze, lock, liquidazione, delivery e purge. I producer gol
+    // (lookback 30 min), risultati (3 h) e kickoff (15 min) recuperano al tick
+    // successivo (cron ogni 2 min) gli eventi persistiti dal sync di questo tick.
+    const eslStartedAt = Date.now();
+    const remainingEslBudgetMs = () => ESL_SYNC_BUDGET_MS - (Date.now() - eslStartedAt);
+
+    let fantaSync: FantaSyncTickResult = { ran: false, ok: true };
+    let sync: Awaited<ReturnType<typeof syncLeonessaCup>> | null = null;
+
+    try {
+      fantaSync = await withTimeout(
+        remainingEslBudgetMs(),
+        maybeRunPeriodicFantaSync(now, holder),
+        "ESL tick budget exhausted before periodic fanta sync",
+      );
+    } catch (error) {
+      logger.error({ err: error, elapsedMs: Date.now() - eslStartedAt }, "Periodic fanta scoring sync failed");
+      fantaSync = { ran: true, ok: false };
+    }
+
+    if (liveWindow && !fantaSync.ran) {
+      try {
+        sync = await withTimeout(
+          remainingEslBudgetMs(),
+          syncLeonessaCup(),
+          "ESL tick budget exhausted before live cup sync",
+        );
+      } catch (error) {
+        logger.error({ err: error, elapsedMs: Date.now() - eslStartedAt }, "Live ESL cup sync failed");
+      }
+    }
 
     logger.info(
       {
