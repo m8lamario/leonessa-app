@@ -1,6 +1,6 @@
 # Current State
 
-Last verified: 2026-12-09 (#37 PR 2 gioco fan; PR 1 fondamenta fan; Fase 1 chiusura #23/#24/#25; Plan 01 still IN PROGRESS)  
+Last verified: 2026-12-10 (#37 follow-up instrumentation/build; PR 2 gioco fan; PR 1 fondamenta fan; Fase 1 chiusura #23/#24/#25; Plan 01 still IN PROGRESS)  
 Allowed statuses: `COMPLETE`, `IN PROGRESS`, `BLOCKED`, `NOT STARTED`  
 Policy: code existence is insufficient for COMPLETE; global Definition of Done and the owning execution plan must pass.
 
@@ -18,7 +18,7 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 | API architecture | IN PROGRESS | 71 Route Handlers, Zod in some boundaries, AppError type | consistent envelope/request id, validation, origin/CSRF, pagination/rate limits |
 | Test platform | IN PROGRESS | Vitest unit + Postgres integration (CI migrate deploy + test; slug/authz/social/sandbox snapshot). Local `db:verify` + optional `authz-matrix.mjs` | components/E2E/mobile; HTTP matrix not in CI |
 | Audit/logging | IN PROGRESS | Pino, Sentry, AuditLog writes in auth/economy/referral; SandboxAuditLog | one audit service/schema, wider coverage, viewer, retention/redaction |
-| Deployment | IN PROGRESS | CI lint/typecheck/Prisma/build/migrate/test; Vercel/managed PostgreSQL docs; Capacitor remote server; Vercel Cron GET `/api/cron/fan-tick` every 2 minutes (`vercel.json`, Pro) | backup/restore/runbook, clean Edge imports; remove kickoff `setInterval` after production proof (#37) |
+| Deployment | IN PROGRESS | CI lint/typecheck/Prisma/build/migrate/test; Vercel/managed PostgreSQL docs; Capacitor remote server; Vercel Cron GET `/api/cron/fan-tick` every 2 minutes (`vercel.json`, Pro); `npm run build` → `scripts/vercel-build.mjs` (`prisma generate`, `migrate deploy` only if `VERCEL_ENV=production` using first of `DATABASE_URL_UNPOOLED` / `DIRECT_URL` / `POSTGRES_URL_NON_POOLING` else `DATABASE_URL`, stripping `-pooler` from hostname, `next build`) | backup/restore/runbook |
 
 ## Product/domain status
 
@@ -41,9 +41,9 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 | Missions | IN PROGRESS | schema and read UI; email verification mission integration; daily challenges (`daily.checkin` / `daily.prediction`, default disabled, cap 15 LP / 25 XP) | general creation/progress/claim engine and Economy adapter; enable daily keys from Control Center |
 | Badges | IN PROGRESS | Badge/UserBadge and profile/UI | general award service, optional Economy/event integration |
 | Referral | IN PROGRESS | code, attribution, device antifraud, completion, Economy awards, UI/tests | operational review/privacy/security/E2E |
-| Predictions | IN PROGRESS | transactional cutoff at `startAt`, OPEN→LOCKED in fan-tick, draw VOID from now on (ADR-045), `/pronostici` + classifiche, ±5 LP unchanged | scheduler reliability in production (cron vs setInterval); historical SETTLED_WRONG draws not replayed |
+| Predictions | IN PROGRESS | transactional cutoff at `startAt`, OPEN→LOCKED in fan-tick, draw VOID from now on (ADR-045), `/pronostici` + classifiche, ±5 LP unchanged | historical SETTLED_WRONG draws not replayed |
 | Notifications inbox | IN PROGRESS | durable inbox, unread/read API/UI; NotificationPreference 1:1; producers kickoff/gol/risultato/mercato/scadenza pronostico | admin composition |
-| Push notifications | IN PROGRESS | Capacitor device + Android channel `match_updates` from JS; FCM; web push VAPID (dry-run without keys); delivery PENDING→SENT/FAILED, retry 1/5/15, quiet hours 22–08 Europe/Rome, 6/user/hour | Node/Edge import warning, device/E2E, production VAPID/CRON_SECRET |
+| Push notifications | IN PROGRESS | Capacitor device + Android channel `match_updates` from JS; FCM; web push VAPID (dry-run without keys); delivery PENDING→SENT/FAILED, retry 1/5/15, quiet hours 22–08 Europe/Rome, 6/user/hour | device/E2E, production VAPID/CRON_SECRET |
 | Content/news | NOT STARTED | NewsArticle schema; Sandbox writes only | editorial service/API/UI/publication |
 | Documents/media | NOT STARTED | ad hoc URL fields and Cloudinary env only | governed asset/document model and permissions |
 | Accreditations | NOT STARTED | placeholder page with nonfunctional scanner | entitlement/token/scan/attendance workflow |
@@ -86,8 +86,8 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 | Seed/runtime Cup slug drift | IN PROGRESS | ADR-044: two edition rows, no alias. Product reads stay on `leonessa-cup`; seed teams stay on `leonessa-cup-2026`. Dev role scopes unchanged. Confirm with Mario which slug is the past edition before moving roles/data. Archive of past editions is backlog (#32). |
 | ORGANIZER vs ADMIN call sites | IN PROGRESS | Catalog + Postgres + local HTTP matrix: ORGANIZER denied economy mutation/sandbox/scoring/leghe; granted `partner.manage` and `communication.global.publish`. `guardAdminSandbox` returns 401/403 before sandbox-off. Optional ORGANIZER grants via assignment overrides. `/admin` no longer bounces ORGANIZER via `/admin/leghe` to `/dashboard`. |
 | Public technical surfaces | IN PROGRESS | `/cup/dev` and `src/app/sentry-example-page` are routable; `/api/dev/*` exists (most gated by sandbox+ADMIN\|ORGANIZER). Production gating is Plan 08. |
-| Build runtime warning | IN PROGRESS | Build succeeds but Edge instrumentation import traces include Node `crypto` from FCM and reward catalog modules. |
-| Scheduler reliability | IN PROGRESS | Vercel Cron `*/2 * * * *` → GET `/api/cron/fan-tick` with row lease (`CronLease`, 110s). Kickoff `setInterval` in instrumentation.ts kept until production proof (TODO #37); dual trigger is idempotent. |
+| Build runtime warning | IN PROGRESS | `next build` (Turbopack) no longer emits the two Edge instrumentation `node:crypto` warnings from `fcm.ts` and `reward-catalog-service.ts` after moving Node startup to `instrumentation-node.ts`. |
+| Scheduler reliability | IN PROGRESS | Vercel Cron `*/2 * * * *` → GET `/api/cron/fan-tick` with row lease (`CronLease` `fan-tick`, 110s). Inside the tick, Fanta scoring (`syncFantasyScoring`) runs at most every 30 minutes via `CronLease` `fanta-sync` (`lockedUntil` = next allowed). Live ESL sync is skipped in the same tick when the 30-min Fanta sync runs. In-process `setInterval` removed from instrumentation. |
 | Prisma config deprecation | IN PROGRESS | Schema validation passes, but Prisma warns that `package.json#prisma` must move to `prisma.config.ts` before Prisma 7. |
 
 ## Verification baseline
@@ -176,3 +176,11 @@ l’edizione passata. Plan 01 resta IN PROGRESS.
 kickoff, pareggio VOID (ADR-045), `/pronostici` e classifiche, card PNG/OG,
 `DailyChallengeClaim` e chiavi `daily.*` spente, PostHog no-op. Condivisione
 senza XP/LP. Storico pronostici già liquidati non ricalcolato.
+
+2026-12-10 — #37 follow-up: rimossi `setInterval` kickoff e sync Fanta da
+`instrumentation.ts` (resta cron `fan-tick`); codice Node (env, Sentry server,
+log FCM) in `instrumentation-node.ts`. Build Vercel: `scripts/vercel-build.mjs`
+applica `migrate deploy` solo con `VERCEL_ENV=production`. Sync Fanta ogni 30
+min ripristinato nel cron fan-tick (`CronLease` `fanta-sync`). `migrate deploy`
+sceglie un URL diretto (`DATABASE_URL_UNPOOLED` / `DIRECT_URL` /
+`POSTGRES_URL_NON_POOLING`, altrimenti `DATABASE_URL` senza `-pooler`).
