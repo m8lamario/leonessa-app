@@ -87,7 +87,7 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 | ORGANIZER vs ADMIN call sites | IN PROGRESS | Catalog + Postgres + local HTTP matrix: ORGANIZER denied economy mutation/sandbox/scoring/leghe; granted `partner.manage` and `communication.global.publish`. `guardAdminSandbox` returns 401/403 before sandbox-off. Optional ORGANIZER grants via assignment overrides. `/admin` no longer bounces ORGANIZER via `/admin/leghe` to `/dashboard`. |
 | Public technical surfaces | IN PROGRESS | `/cup/dev` and `src/app/sentry-example-page` are routable; `/api/dev/*` exists (most gated by sandbox+ADMIN\|ORGANIZER). Production gating is Plan 08. |
 | Build runtime warning | IN PROGRESS | `next build` (Turbopack) no longer emits the two Edge instrumentation `node:crypto` warnings from `fcm.ts` and `reward-catalog-service.ts` after moving Node startup to `instrumentation-node.ts`. |
-| Scheduler reliability | IN PROGRESS | Vercel Cron `*/2 * * * *` → GET `/api/cron/fan-tick` with row lease (`CronLease`, 110s) is the only production tick (sync live, kickoff dispatch, settle predictions). In-process `setInterval` removed from instrumentation. |
+| Scheduler reliability | IN PROGRESS | Vercel Cron `*/2 * * * *` → GET `/api/cron/fan-tick` with row lease (`CronLease` `fan-tick`, 110s). Inside the tick, Fanta scoring (`syncFantasyScoring`) runs at most every 30 minutes via `CronLease` `fanta-sync` (`lockedUntil` = next allowed). Live ESL sync is skipped in the same tick when the 30-min Fanta sync runs. In-process `setInterval` removed from instrumentation. |
 | Prisma config deprecation | IN PROGRESS | Schema validation passes, but Prisma warns that `package.json#prisma` must move to `prisma.config.ts` before Prisma 7. |
 
 ## Verification baseline
@@ -180,4 +180,5 @@ senza XP/LP. Storico pronostici già liquidati non ricalcolato.
 2026-12-10 — #37 follow-up: rimossi `setInterval` kickoff e sync Fanta da
 `instrumentation.ts` (resta cron `fan-tick`); codice Node (env, Sentry server,
 log FCM) in `instrumentation-node.ts`. Build Vercel: `scripts/vercel-build.mjs`
-applica `migrate deploy` solo con `VERCEL_ENV=production`.
+applica `migrate deploy` solo con `VERCEL_ENV=production`. Sync Fanta ogni 30
+min ripristinato nel cron fan-tick (`CronLease` `fanta-sync`).
