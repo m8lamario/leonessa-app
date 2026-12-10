@@ -34,6 +34,8 @@ npm run test
 npm run build
 ```
 
+Production migrations run during the Vercel build only when `VERCEL_ENV=production`. If Production `DATABASE_URL` points at the Neon pooler, use a direct (non-pooler) URL for migrate — the Prisma schema has no `directUrl`.
+
 ## Git
 
 Trunk-based development on `main`. Merging a pull request to `main` is the Vercel deploy. Feature branches follow `<fase>/<n>-<slug>` (for example `f1/31-fluidita-navigazione`).
