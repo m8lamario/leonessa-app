@@ -19,6 +19,8 @@ describe("inventoried route capabilities", () => {
     expect(organizer.has(CAPABILITY.fantaScoring)).toBe(false);
     expect(organizer.has(CAPABILITY.communicationGlobal)).toBe(true);
     expect(organizer.has(CAPABILITY.contentPublish)).toBe(false);
+    expect(INVENTORIED_ROUTE_CAPABILITIES["page.admin.gol"]).toBe(CAPABILITY.contentPublish);
+    expect(INVENTORIED_ROUTE_CAPABILITIES["api.admin.goals"]).toBe(CAPABILITY.contentPublish);
 
     expect(admin.has(CAPABILITY.fantaSandbox)).toBe(true);
     expect(admin.has(CAPABILITY.contentPublish)).toBe(true);

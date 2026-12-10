@@ -111,6 +111,11 @@ describe("workspace navigation", () => {
         label: "Fan extra",
         description: "Candidati della settimana e MVP.",
       },
+      {
+        href: "/admin/gol",
+        label: "Gol della settimana",
+        description: "Clip, approvazione e votazione.",
+      },
     ]);
     expect(controlCenterSectionLinks(new Set(["content.draft.manage"]))).toEqual([]);
   });

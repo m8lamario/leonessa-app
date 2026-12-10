@@ -313,6 +313,14 @@ async function main() {
 
   await prisma.match.deleteMany({ where: { venue: VENUE } });
   await prisma.fanWeek.deleteMany({ where: { weekKey: { in: [previousKey, closedKey, awaitingKey] } } });
+  const goalWeekKeys = [previousKey, closedKey, awaitingKey];
+  await prisma.goalClipVote.deleteMany({ where: { weekKey: { in: goalWeekKeys } } });
+  await prisma.goalClipRound.updateMany({
+    where: { weekKey: { in: goalWeekKeys } },
+    data: { winnerClipId: null },
+  });
+  await prisma.goalClip.deleteMany({ where: { weekKey: { in: goalWeekKeys } } });
+  await prisma.goalClipRound.deleteMany({ where: { weekKey: { in: goalWeekKeys } } });
 
   const pick = (teamIndex, offset) =>
     members.filter((row) => row.team.id === teams[teamIndex].id)[offset % 5];
@@ -511,6 +519,65 @@ async function main() {
       create: slug,
     });
   }
+  const voteWindow = { opensAt: previousBounds.end, closesAt: currentBounds.end };
+  await prisma.goalClipRound.create({
+    data: {
+      weekKey: previousKey,
+      status: reveal ? "CLOSED" : "OPEN",
+      opensAt: voteWindow.opensAt,
+      closesAt: voteWindow.closesAt,
+      closedAt: reveal ? now : null,
+    },
+  });
+  const demoClips = [
+    {
+      publicId: `leonessa/goals/${previousKey}/dev-demo-1`,
+      secureUrl: "https://res.cloudinary.com/demo/video/upload/dog.mp4",
+      posterUrl: "https://res.cloudinary.com/demo/video/upload/so_0/dog.jpg",
+      title: "Tiro all'incrocio",
+    },
+    {
+      publicId: `leonessa/goals/${previousKey}/dev-demo-2`,
+      secureUrl: "https://res.cloudinary.com/demo/video/upload/elephants.mp4",
+      posterUrl: "https://res.cloudinary.com/demo/video/upload/so_0/elephants.jpg",
+      title: "Rete da fuori area",
+    },
+    {
+      publicId: `leonessa/goals/${previousKey}/dev-demo-3`,
+      secureUrl: "https://res.cloudinary.com/demo/video/upload/docs/walking_talking.mp4",
+      posterUrl: "https://res.cloudinary.com/demo/video/upload/so_0/docs/walking_talking.jpg",
+      title: "Tap-in vincente",
+    },
+  ];
+  const createdClips = [];
+  for (const demo of demoClips) {
+    const clip = await prisma.goalClip.create({
+      data: {
+        weekKey: previousKey,
+        publicId: demo.publicId,
+        version: 1,
+        secureUrl: demo.secureUrl,
+        posterUrl: demo.posterUrl,
+        bytes: 1_200_000,
+        durationSeconds: 12,
+        format: "mp4",
+        title: demo.title,
+        status: "APPROVED",
+        consentAttestedAt: now,
+        uploadedById: members[0].userId,
+        approvedById: members[0].userId,
+      },
+      select: { id: true },
+    });
+    createdClips.push(clip);
+  }
+  if (reveal && createdClips[0]) {
+    await prisma.goalClipRound.update({
+      where: { weekKey: previousKey },
+      data: { winnerClipId: createdClips[0].id },
+    });
+  }
+
   const weeklyBadge = await prisma.badge.findUnique({ where: { slug: "weekly-player" } });
   if (weeklyBadge) {
     await prisma.userBadge.upsert({

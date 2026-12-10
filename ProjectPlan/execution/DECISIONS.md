@@ -51,6 +51,7 @@ Change policy: an agent may not silently contradict an ACCEPTED decision. It mus
 | ADR-044 | ACCEPTED | D13: `leonessa-cup` and `leonessa-cup-2026` are distinct Competition editions. No read alias, merge, or global `UserRole.competitionId` backfill. Past-edition archive is backlog (#32). Which slug is the past edition is unconfirmed — ask Mario before moving role scope or data. |
 | ADR-045 | ACCEPTED | Blocco 1 / #37: draw predictions settle `VOID` with `rewardAmount` 0 from now on (history not replayed). Daily challenge defaults: `daily.checkin` 5 LP, `daily.prediction` 10 XP, both `enabled: false`. |
 | ADR-046 | ACCEPTED | Fan extra #43: settimana Rome, snapshot senza replay, fonte candidati intercambiabile (eventi o admin), finishedAt nel tick, sostegno separato, `/player` autenticata, card pubbliche solo iniziali. Sync rose ESL rimandato. |
+| ADR-047 | ACCEPTED | Gol della settimana #43 PR2: upload Cloudinary firmato dal browser, type=upload (URL pubbliche di natura). Niente OG/share. `GoalClipRound` indipendente da `FanWeek.status`. |
 
 ## Provisional decisions requiring validation during execution
 
@@ -146,3 +147,13 @@ Consequences: In produzione i sondaggi restano in attesa admin finché Mario non
 Migration/rollback: Additive `20261210210000_fan_extra` (FanWeek*, MatchMvp*, MatchSupportVote, Match.finishedAt, WEEKLY_FAN, source EVENTS|ADMIN, AWAITING_ADMIN). Rollback: drop tabelle/enum nuovi e colonna finishedAt.
 Supersedes: none
 Evidence: issue #43, `src/features/fan/**`, `src/app/admin/fan`, `scripts/dev-fan-extra-seed.mjs`
+
+ID: ADR-047
+Date: 2026-12-10
+Status: ACCEPTED
+Context: Issue #43 PR2 Gol della settimana. Vercel Functions limitano il body a ~4.5 MB: il file non può passare dal server. Cloudinary type=authenticated richiederebbe firme di delivery (SHA-1 8 caratteri URL-safe) facili da sbagliare senza un account di prova, e l'URL firmata finirebbe comunque nel `<video src>` del browser. Le URL `res.cloudinary.com` restano raggiungibili se trapelate.
+Decision: Upload firmato SHA-1 (`node:crypto`, nessun SDK) diretto dal browser a `https://api.cloudinary.com/v1_1/<cloud>/video/upload`. La route di registrazione verifica `public_id`+`version`+`signature` con l'API secret e rifiuta URL arbitrari. Folder `leonessa/goals/<weekKey>`. Delivery `type=upload` (CDN pubblico). Clip e URL solo su pagine autenticate (`/altro/settimana`, `/admin/gol`); nessuna route pubblica, OG o share del video. Finestra di voto = stessa W+1 di FanWeek (`romeWeekBounds`); stato apri/chiudi e vincitore su `GoalClipRound` (non `FanWeek.status`), perché le clip esistono anche se la shortlist giocatori è EMPTY. Senza env Cloudinary: admin "Caricamento non configurato"; sezione fan nascosta. `FAN_GOALS_DEV_PREVIEW=1` vale solo fuori produzione. Voto clip: zero LP. Dopo la chiusura, destroy best-effort delle non vincenti.
+Consequences: Chi possiede l'URL può vedere il video anche senza login. Mitigazione: niente superficie pubblica, cartella firmata, max 4×20s×20MB, attestazione liberatoria in approve, destroy dei perdenti. Type=authenticated resta un follow-up se Mario vuole token di delivery con scadenza.
+Migration/rollback: Additive `20261210220000_goal_clips` (GoalClipRound, GoalClip, GoalClipVote). Rollback: drop tabelle/enum nuovi.
+Supersedes: none
+Evidence: issue #43 decisioni Mario 10/12/2026, `src/features/fan/lib/cloudinary-sign.ts`, `src/app/admin/gol`, `src/app/api/admin/goals/**`

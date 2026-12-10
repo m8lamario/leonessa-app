@@ -1,6 +1,6 @@
 # Current State
 
-Last verified: 2026-12-10 (#37 follow-up instrumentation/build; PR 2 gioco fan; PR 1 fondamenta fan; Fase 1 chiusura #23/#24/#25; Plan 01 still IN PROGRESS)  
+Last verified: 2026-12-10 (#43 PR2 gol della settimana; #37 follow-up instrumentation/build; PR 2 gioco fan; PR 1 fondamenta fan; Fase 1 chiusura #23/#24/#25; Plan 01 still IN PROGRESS)  
 Allowed statuses: `COMPLETE`, `IN PROGRESS`, `BLOCKED`, `NOT STARTED`  
 Policy: code existence is insufficient for COMPLETE; global Definition of Done and the owning execution plan must pass.
 
@@ -42,11 +42,11 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 | Badges | IN PROGRESS | Badge/UserBadge and profile/UI | general award service, optional Economy/event integration |
 | Referral | IN PROGRESS | code, attribution, device antifraud, completion, Economy awards, UI/tests | operational review/privacy/security/E2E |
 | Predictions | IN PROGRESS | transactional cutoff at `startAt`, OPEN→LOCKED in fan-tick, draw VOID from now on (ADR-045), `/pronostici` + classifiche, ±5 LP unchanged | historical SETTLED_WRONG draws not replayed |
-| Fan extra | IN PROGRESS | Settimana/MVP/sostegno, fonte `CandidateSource` (eventi o admin `/admin/fan`), snapshot, pagine autenticate con nome completo, card/push pubbliche solo iniziali, `weekly.vote` spento. Sync rose ESL rimandato. Seed `npm run dev:fan-extra` (settimana precedente OPEN; `--reveal` chiude) | Gol della settimana è PR2; accendere `weekly.vote` dal Control Center; sync ESL giocatori sulla nuova API |
+| Fan extra | IN PROGRESS | Settimana/MVP/sostegno, fonte `CandidateSource` (eventi o admin `/admin/fan`), snapshot, pagine autenticate con nome completo, card/push pubbliche solo iniziali, `weekly.vote` spento. Gol della settimana: upload firmato Cloudinary, `/admin/gol`, voto su `/altro/settimana` solo se env+clip APPROVED. Sync rose ESL rimandato. Seed `npm run dev:fan-extra` (settimana precedente OPEN; `--reveal` chiude; 3 clip demo) | Accendere `weekly.vote` dal Control Center; sync ESL giocatori sulla nuova API; Cloudinary type=authenticated se si vogliono URL a scadenza |
 | Notifications inbox | IN PROGRESS | durable inbox, unread/read API/UI; NotificationPreference 1:1; producers kickoff/gol/risultato/mercato/scadenza pronostico | admin composition |
 | Push notifications | IN PROGRESS | Capacitor device + Android channel `match_updates` from JS; FCM; web push VAPID (dry-run without keys); delivery PENDING→SENT/FAILED, retry 1/5/15, quiet hours 22–08 Europe/Rome, 6/user/hour | device/E2E, production VAPID/CRON_SECRET |
 | Content/news | NOT STARTED | NewsArticle schema; Sandbox writes only | editorial service/API/UI/publication |
-| Documents/media | NOT STARTED | ad hoc URL fields and Cloudinary env only | governed asset/document model and permissions |
+| Documents/media | IN PROGRESS | Cloudinary goal clips: signed browser upload (`node:crypto` SHA-1), no SDK, env optional, `/admin/gol` + playback autenticato | governed asset/document model and permissions; type=authenticated delivery |
 | Accreditations | NOT STARTED | placeholder page with nonfunctional scanner | entitlement/token/scan/attendance workflow |
 
 ## Economy status
@@ -184,6 +184,12 @@ oppure pannello admin). `finishedAt` nel fan-tick. `/player` autenticata.
 Pagine autenticate: nome e cognome; `/condividi` e push: solo iniziali.
 Seed `npm run dev:fan-extra` (voto OPEN; `--reveal` per la rivelazione).
 ADR-046.
+
+2026-12-10 — #43 PR2 Gol della settimana: GoalClip/GoalClipVote/GoalClipRound,
+upload firmato browser→Cloudinary, `/admin/gol` (`content.publish`), voto
+durante W+1 come FanWeek, destroy best-effort dei non vincenti nel fan-tick.
+Senza env la sezione fan è nascosta. ADR-047 (URL Cloudinary pubbliche di
+natura; niente OG/share).
 
 2026-12-10 — #37 follow-up: rimossi `setInterval` kickoff e sync Fanta da
 `instrumentation.ts` (resta cron `fan-tick`); codice Node (env, Sentry server,

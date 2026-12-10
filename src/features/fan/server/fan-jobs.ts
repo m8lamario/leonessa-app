@@ -21,6 +21,7 @@ import {
 } from "./candidate-source";
 
 export const FAN_WEEKLY_LEASE_NAME = "fan-weekly";
+export { closeDueGoalClipRounds } from "./goal-clip-service";
 const CUP_SLUG = slugForLeonessaCupEdition("runtime");
 
 function isUniqueViolation(error: unknown) {

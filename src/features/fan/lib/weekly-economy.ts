@@ -2,7 +2,13 @@ export const WEEKLY_VOTE_KEY = "weekly.vote" as const;
 export const WEEKLY_LP_CAP = 10;
 export const FAN_VOTE_RATE_LIMIT = 8;
 export const FAN_VOTE_RATE_WINDOW_MS = 60_000;
-export const FAN_AUDIT_ENTITIES = ["FanWeekVote", "MatchMvpVote", "MatchSupportVote"] as const;
+export const FAN_AUDIT_ENTITIES = [
+  "FanWeekVote",
+  "MatchMvpVote",
+  "MatchSupportVote",
+  "GoalClipVote",
+  "GoalClip",
+] as const;
 
 export function weeklyVoteIdempotencyKey(userId: string, weekKey: string) {
   return `weekly:vote:${userId}:${weekKey}`;

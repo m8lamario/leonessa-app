@@ -136,6 +136,9 @@ export function AdminFanPanel({
         eyebrow="Control Center"
         title="Fan extra"
       />
+      <p>
+        <Link href={"/admin/gol" as Route}>Gol della settimana</Link>
+      </p>
 
       <form className={styles.search} method="get">
         <label htmlFor="fan-q">Cerca giocatore, squadra o scuola</label>

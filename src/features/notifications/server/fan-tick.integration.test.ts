@@ -33,6 +33,7 @@ vi.mock("@/features/fan/server", () => ({
   closeDueMvpPolls: vi.fn(async () => ({ closed: 0, skippedAwaiting: 0 })),
   openMvpPolls: vi.fn(async () => ({ opened: 0, skipped: 0, awaiting: 0 })),
   ensureWeeklyFanRound: vi.fn(async () => ({ ran: false, closed: 0, created: false, weekKey: null })),
+  closeDueGoalClipRounds: vi.fn(async () => ({ closed: 0, destroyed: 0 })),
 }));
 
 vi.mock("./kickoff-dispatcher", () => ({
@@ -114,7 +115,7 @@ const { lockPredictionsAtKickoff, settleDuePredictions } = await import(
   "@/features/predictions/server"
 );
 const { dispatchDueMatchStartNotifications } = await import("./kickoff-dispatcher");
-const { closeDueMvpPolls, ensureWeeklyFanRound, openMvpPolls, stampFinishedMatches } = await import(
+const { closeDueGoalClipRounds, closeDueMvpPolls, ensureWeeklyFanRound, openMvpPolls, stampFinishedMatches } = await import(
   "@/features/fan/server"
 );
 const {
@@ -138,6 +139,7 @@ const mockedFinished = vi.mocked(stampFinishedMatches);
 const mockedMvpClose = vi.mocked(closeDueMvpPolls);
 const mockedMvpOpen = vi.mocked(openMvpPolls);
 const mockedWeekly = vi.mocked(ensureWeeklyFanRound);
+const mockedGoalClips = vi.mocked(closeDueGoalClipRounds);
 
 afterAll(async () => {
   await prisma.$disconnect();
@@ -273,6 +275,7 @@ describe.skipIf(!ready)("fan tick order (postgres)", () => {
     mockedMvpClose.mockReset();
     mockedMvpOpen.mockReset();
     mockedWeekly.mockReset();
+    mockedGoalClips.mockReset();
     mockedFantaSync.mockResolvedValue({
       matchesRetrieved: 0,
       matchesProcessed: 0,
@@ -333,6 +336,10 @@ describe.skipIf(!ready)("fan tick order (postgres)", () => {
       calls.push("weekly");
       return { ran: false, closed: 0, created: false, weekKey: null };
     });
+    mockedGoalClips.mockImplementation(async () => {
+      calls.push("goalClips");
+      return { closed: 0, destroyed: 0 };
+    });
     mockedFantaSync.mockImplementation(async () => {
       calls.push("fantaSync");
       return {
@@ -372,6 +379,7 @@ describe.skipIf(!ready)("fan tick order (postgres)", () => {
       "mvpClose",
       "mvpOpen",
       "weekly",
+      "goalClips",
     ]);
     expect(mockedCupSync).not.toHaveBeenCalled();
   });

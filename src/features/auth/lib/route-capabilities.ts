@@ -38,4 +38,6 @@ export const INVENTORIED_ROUTE_CAPABILITIES = {
   "page.admin.sandbox": CAPABILITY.fantaSandbox,
   "page.admin.fan": CAPABILITY.contentPublish,
   "api.admin.fan": CAPABILITY.contentPublish,
+  "page.admin.gol": CAPABILITY.contentPublish,
+  "api.admin.goals": CAPABILITY.contentPublish,
 } as const satisfies Record<string, PermissionKey>;

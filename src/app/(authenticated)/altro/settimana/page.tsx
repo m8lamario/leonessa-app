@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 
 import { isOnboardingComplete, requireUserForPage } from "@/features/auth/server/guards";
 import { WeekPage } from "@/features/fan/components/week-page";
-import { getWeeklyFanView } from "@/features/fan/server";
+import { getGoalClipsFanView, getWeeklyFanView } from "@/features/fan/server";
 
 export const dynamic = "force-dynamic";
 
@@ -20,5 +20,10 @@ export default async function WeeklyFanPage() {
     userId: user.id,
     emailVerified: Boolean(user.emailVerified),
   });
-  return <WeekPage initial={view} userId={user.id} />;
+  const goals = await getGoalClipsFanView({
+    userId: user.id,
+    emailVerified: Boolean(user.emailVerified),
+    weekKey: view.weekKey,
+  });
+  return <WeekPage goals={goals} initial={view} userId={user.id} />;
 }
