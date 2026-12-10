@@ -18,7 +18,7 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 | API architecture | IN PROGRESS | 71 Route Handlers, Zod in some boundaries, AppError type | consistent envelope/request id, validation, origin/CSRF, pagination/rate limits |
 | Test platform | IN PROGRESS | Vitest unit + Postgres integration (CI migrate deploy + test; slug/authz/social/sandbox snapshot). Local `db:verify` + optional `authz-matrix.mjs` | components/E2E/mobile; HTTP matrix not in CI |
 | Audit/logging | IN PROGRESS | Pino, Sentry, AuditLog writes in auth/economy/referral; SandboxAuditLog | one audit service/schema, wider coverage, viewer, retention/redaction |
-| Deployment | IN PROGRESS | CI lint/typecheck/Prisma/build/migrate/test; Vercel/managed PostgreSQL docs; Capacitor remote server; Vercel Cron GET `/api/cron/fan-tick` every 2 minutes (`vercel.json`, Pro); `npm run build` → `scripts/vercel-build.mjs` (`prisma generate`, `migrate deploy` only if `VERCEL_ENV=production`, `next build`) | backup/restore/runbook |
+| Deployment | IN PROGRESS | CI lint/typecheck/Prisma/build/migrate/test; Vercel/managed PostgreSQL docs; Capacitor remote server; Vercel Cron GET `/api/cron/fan-tick` every 2 minutes (`vercel.json`, Pro); `npm run build` → `scripts/vercel-build.mjs` (`prisma generate`, `migrate deploy` only if `VERCEL_ENV=production` using first of `DATABASE_URL_UNPOOLED` / `DIRECT_URL` / `POSTGRES_URL_NON_POOLING` else `DATABASE_URL`, stripping `-pooler` from hostname, `next build`) | backup/restore/runbook |
 
 ## Product/domain status
 
@@ -181,4 +181,6 @@ senza XP/LP. Storico pronostici già liquidati non ricalcolato.
 `instrumentation.ts` (resta cron `fan-tick`); codice Node (env, Sentry server,
 log FCM) in `instrumentation-node.ts`. Build Vercel: `scripts/vercel-build.mjs`
 applica `migrate deploy` solo con `VERCEL_ENV=production`. Sync Fanta ogni 30
-min ripristinato nel cron fan-tick (`CronLease` `fanta-sync`).
+min ripristinato nel cron fan-tick (`CronLease` `fanta-sync`). `migrate deploy`
+sceglie un URL diretto (`DATABASE_URL_UNPOOLED` / `DIRECT_URL` /
+`POSTGRES_URL_NON_POOLING`, altrimenti `DATABASE_URL` senza `-pooler`).
