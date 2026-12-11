@@ -1,6 +1,6 @@
 "use client";
 
-import { m, useReducedMotion } from "framer-motion";
+import { m } from "framer-motion";
 import type { CSSProperties } from "react";
 
 import { schoolTint } from "../lib/school-color";
@@ -55,7 +55,6 @@ export function CandidateCard({
   revealed: boolean;
   onVote: (playerId: string) => void;
 }) {
-  const reduce = useReducedMotion();
   const tint = schoolTint(candidate.schoolPrimaryColor);
   return (
     <article
@@ -79,9 +78,9 @@ export function CandidateCard({
           <span className={styles.barTrack}>
             <m.span
               className={styles.barFill}
-              initial={reduce ? false : { width: 0 }}
+              initial={{ width: 0 }}
               animate={{ width: `${candidate.percent}%` }}
-              transition={{ duration: reduce ? 0 : 0.6 }}
+              transition={{ duration: 0.6 }}
             />
           </span>
           <span className={styles.percent}>{candidate.percent}%</span>
@@ -101,17 +100,14 @@ export function CandidateCard({
 }
 
 export function WinnerSticker({ candidate }: { candidate: WeeklyCandidateView }) {
-  const reduce = useReducedMotion();
   const tint = schoolTint(candidate.schoolPrimaryColor);
   return (
     <article className={styles.sticker} style={{ "--school": tint } as CSSProperties}>
-      {!reduce ? (
-        <div className={styles.confetti} aria-hidden="true">
-          {CONFETTI.map((piece) => (
-            <span key={piece} />
-          ))}
-        </div>
-      ) : null}
+      <div className={styles.confetti} aria-hidden="true">
+        {CONFETTI.map((piece) => (
+          <span key={piece} />
+        ))}
+      </div>
       <p className={styles.ribbon}>Giocatore della settimana</p>
       <svg className={styles.crown} viewBox="0 0 48 48" aria-hidden="true">
         <path

@@ -1,6 +1,6 @@
 "use client";
 
-import { m, useReducedMotion } from "framer-motion";
+import { m } from "framer-motion";
 import type { CSSProperties } from "react";
 
 import { pitchPositions } from "../lib/pitch-layout";
@@ -17,7 +17,6 @@ export function WeekPitch({
   winnerPlayerId: string | null;
   title?: string;
 }) {
-  const reduce = useReducedMotion();
   const spots = pitchPositions(candidates.map((candidate) => candidate.fantasyRole));
 
   return (
@@ -49,7 +48,7 @@ export function WeekPitch({
                 <m.div
                   animate={{ opacity: 1, y: 0 }}
                   className={winner ? `${styles.token} ${styles.tokenWinner}` : styles.token}
-                  initial={reduce ? false : { opacity: 0, y: 28 }}
+                  initial={{ opacity: 0, y: 28 }}
                   key={candidate.playerId}
                   style={
                     {
@@ -59,7 +58,7 @@ export function WeekPitch({
                     } as CSSProperties
                   }
                   title={candidate.displayName}
-                  transition={{ delay: reduce ? 0 : index * 0.06, duration: reduce ? 0 : 0.32 }}
+                  transition={{ delay: index * 0.06, duration: 0.32 }}
                 >
                   <b>{candidate.initials}</b>
                   <small>{candidate.schoolShortName}</small>
