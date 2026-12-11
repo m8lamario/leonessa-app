@@ -28,6 +28,13 @@ vi.mock("@/features/predictions/server", () => ({
   settleDuePredictions: vi.fn(async () => ({ matches: 0, settled: 0 })),
 }));
 
+vi.mock("@/features/fan/server", () => ({
+  stampFinishedMatches: vi.fn(async () => ({ stamped: 0 })),
+  closeDueMvpPolls: vi.fn(async () => ({ closed: 0, skippedAwaiting: 0 })),
+  openMvpPolls: vi.fn(async () => ({ opened: 0, skipped: 0, awaiting: 0 })),
+  ensureWeeklyFanRound: vi.fn(async () => ({ ran: false, closed: 0, created: false, weekKey: null })),
+}));
+
 vi.mock("./kickoff-dispatcher", () => ({
   dispatchDueMatchStartNotifications: vi.fn(async () => ({
     processed: 0,
@@ -107,6 +114,9 @@ const { lockPredictionsAtKickoff, settleDuePredictions } = await import(
   "@/features/predictions/server"
 );
 const { dispatchDueMatchStartNotifications } = await import("./kickoff-dispatcher");
+const { closeDueMvpPolls, ensureWeeklyFanRound, openMvpPolls, stampFinishedMatches } = await import(
+  "@/features/fan/server"
+);
 const {
   dispatchGoalNotifications,
   dispatchMarketReminders,
@@ -124,6 +134,10 @@ const mockedDeadlines = vi.mocked(dispatchPredictionDeadlines);
 const mockedLock = vi.mocked(lockPredictionsAtKickoff);
 const mockedSettle = vi.mocked(settleDuePredictions);
 const mockedDeliveries = vi.mocked(flushFanDeliveries);
+const mockedFinished = vi.mocked(stampFinishedMatches);
+const mockedMvpClose = vi.mocked(closeDueMvpPolls);
+const mockedMvpOpen = vi.mocked(openMvpPolls);
+const mockedWeekly = vi.mocked(ensureWeeklyFanRound);
 
 afterAll(async () => {
   await prisma.$disconnect();
@@ -255,6 +269,10 @@ describe.skipIf(!ready)("fan tick order (postgres)", () => {
     mockedLock.mockReset();
     mockedSettle.mockReset();
     mockedDeliveries.mockReset();
+    mockedFinished.mockReset();
+    mockedMvpClose.mockReset();
+    mockedMvpOpen.mockReset();
+    mockedWeekly.mockReset();
     mockedFantaSync.mockResolvedValue({
       matchesRetrieved: 0,
       matchesProcessed: 0,
@@ -299,6 +317,22 @@ describe.skipIf(!ready)("fan tick order (postgres)", () => {
       calls.push("deliveries");
       return { processed: 0, sent: 0, failed: 0, skipped: 0, dryRun: 0 };
     });
+    mockedFinished.mockImplementation(async () => {
+      calls.push("finished");
+      return { stamped: 0 };
+    });
+    mockedMvpClose.mockImplementation(async () => {
+      calls.push("mvpClose");
+      return { closed: 0, skippedAwaiting: 0 };
+    });
+    mockedMvpOpen.mockImplementation(async () => {
+      calls.push("mvpOpen");
+      return { opened: 0, skipped: 0, awaiting: 0 };
+    });
+    mockedWeekly.mockImplementation(async () => {
+      calls.push("weekly");
+      return { ran: false, closed: 0, created: false, weekKey: null };
+    });
     mockedFantaSync.mockImplementation(async () => {
       calls.push("fantaSync");
       return {
@@ -334,6 +368,10 @@ describe.skipIf(!ready)("fan tick order (postgres)", () => {
       "locked",
       "settled",
       "deliveries",
+      "finished",
+      "mvpClose",
+      "mvpOpen",
+      "weekly",
     ]);
     expect(mockedCupSync).not.toHaveBeenCalled();
   });

@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Route } from "next";
 import { useState } from "react";
-import { Award, ChartNoAxesColumn, Medal, Swords, Trophy } from "lucide-react";
+import { Award, ChartNoAxesColumn, Medal, Star, Swords, Trophy } from "lucide-react";
 
 import { formatEconomyAmount } from "@/features/rewards/format";
 import { ShareCardButton } from "@/features/share/components";
@@ -202,18 +202,33 @@ export function PublicProfileView({
           <p className={styles.kicker}>Trofei</p>
           <h2 id="trophies-title">Badge e achievement</h2>
         </div>
-        {profile.badges.length === 0 && profile.achievements.length === 0 ? (
+        {profile.badges.length === 0 &&
+        profile.achievements.length === 0 &&
+        profile.weeklyFanWins.length === 0 ? (
           <p className={styles.emptyState}>Nessun trofeo ottenuto per ora.</p>
         ) : (
           <div className={styles.trophyBoard}>
-            {profile.badges.length > 0 ? (
+            {profile.badges.length > 0 || profile.weeklyFanWins.length > 0 ? (
               <div className={styles.trophyMosaic}>
-                {profile.badges.map((badge) => (
-                  <span className={styles.trophyChip} key={badge.id} title={badge.description}>
-                    <Medal aria-hidden="true" size={14} />
-                    {badge.name}
+                {profile.weeklyFanWins.map((win) => (
+                  <span className={styles.trophyChipGold} key={win.weekKey} title={win.weekLabel}>
+                    <Star aria-hidden="true" size={14} />
+                    Giocatore della settimana · {win.weekLabel}
                   </span>
                 ))}
+                {profile.badges.map((badge) => {
+                  const gold = /settimana|mvp/i.test(badge.name);
+                  return (
+                    <span
+                      className={gold ? styles.trophyChipGold : styles.trophyChip}
+                      key={badge.id}
+                      title={badge.description}
+                    >
+                      {gold ? <Star aria-hidden="true" size={14} /> : <Medal aria-hidden="true" size={14} />}
+                      {badge.name}
+                    </span>
+                  );
+                })}
               </div>
             ) : null}
             {profile.achievements.length > 0 ? (

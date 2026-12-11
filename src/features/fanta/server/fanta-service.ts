@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 
 import { slugForLeonessaCupEdition } from "@/features/cup/lib/competition-identifiers";
 import { awardFromSourceInTransaction } from "@/features/rewards/server";
+import { teamMemberDisplayName } from "@/features/team/lib/display-name";
 import { prisma } from "@/lib/prisma";
 import { AppError } from "@/utils/errors";
 import {
@@ -45,6 +46,7 @@ export async function getFantasyDashboardData(userId: string) {
               id: true,
               fantasyRole: true,
               fantasyStat: { select: { totalPoints: true, goals: true, assists: true } },
+              jerseyNumber: true,
               user: { select: { name: true, surname: true } },
               team: { select: { school: { select: { shortName: true, name: true } } } },
             },
@@ -117,8 +119,7 @@ export async function getFantasyDashboardData(userId: string) {
   });
   const roster = team.players.map((entry) => ({
     id: entry.id,
-    name:
-      [entry.player.user.name, entry.player.user.surname].filter(Boolean).join(" ") || "Giocatore",
+    name: teamMemberDisplayName(entry.player),
     school: entry.player.team.school.shortName,
     role: entry.role,
     status: entry.status,
@@ -195,7 +196,7 @@ export async function getFantasyDashboardData(userId: string) {
       id: player.id,
       icon,
       label,
-      name: [player.user.name, player.user.surname].filter(Boolean).join(" ") || "Giocatore",
+      name: teamMemberDisplayName(player),
       school: player.team.school.shortName,
       value: player.fantasyValue,
     })),

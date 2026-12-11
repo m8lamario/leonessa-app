@@ -19,6 +19,9 @@ type ShareCardButtonProps = {
 function fileNameFor(kind: ShareCardKind) {
   if (kind === "match") return "leonessa-partita.png";
   if (kind === "fanta") return "leonessa-fanta.png";
+  if (kind === "week-player") return "leonessa-settimana.png";
+  if (kind === "team-week") return "leonessa-squadra-settimana.png";
+  if (kind === "mvp") return "leonessa-mvp.png";
   return "leonessa-livello.png";
 }
 

@@ -2,6 +2,12 @@ import "server-only";
 
 import { slugForLeonessaCupEdition } from "@/features/cup/lib/competition-identifiers";
 import { syncLeonessaCup } from "@/features/cup/server";
+import {
+  closeDueMvpPolls,
+  ensureWeeklyFanRound,
+  openMvpPolls,
+  stampFinishedMatches,
+} from "@/features/fan/server";
 import { syncFantasyScoring } from "@/features/fanta/server";
 import { lockPredictionsAtKickoff, settleDuePredictions } from "@/features/predictions/server";
 import { logger } from "@/lib/logger";
@@ -151,6 +157,11 @@ export async function runFanTick(now = new Date()) {
     const deliveries = await flushFanDeliveries(now);
     const purged = await purgeRevokedPushDevices(now);
 
+    const finished = await stampFinishedMatches(now);
+    const mvpClosed = await closeDueMvpPolls(now);
+    const mvpOpened = await openMvpPolls(now);
+    const weekly = await ensureWeeklyFanRound(now);
+
     // ESL/Fanta last so a slow ESL TTFB cannot starve kickoff, gol, risultati,
     // mercato, scadenze, lock, liquidazione, delivery e purge. I producer gol
     // (lookback 30 min), risultati (3 h) e kickoff (15 min) recuperano al tick
@@ -197,6 +208,10 @@ export async function runFanTick(now = new Date()) {
         settled,
         deliveries,
         purged,
+        finished,
+        mvpClosed,
+        mvpOpened,
+        weekly,
       },
       "Fan tick completed",
     );
@@ -221,6 +236,10 @@ export async function runFanTick(now = new Date()) {
       settled,
       deliveries,
       purged,
+      finished,
+      mvpClosed,
+      mvpOpened,
+      weekly,
     };
   } finally {
     await releaseFanTickLease(holder);

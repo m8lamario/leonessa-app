@@ -11,7 +11,9 @@ import {
   MATCH_GOAL_NOTIFICATION_TYPE,
   MATCH_RESULT_NOTIFICATION_TYPE,
   MATCH_START_NOTIFICATION_TYPE,
+  MVP_MATCH_NOTIFICATION_TYPE,
   PREDICTION_DEADLINE_NOTIFICATION_TYPE,
+  WEEKLY_PLAYER_NOTIFICATION_TYPE,
   type FanNotificationType,
 } from "../constants";
 import {
@@ -41,6 +43,9 @@ export function preferenceKeyForType(type: FanNotificationType): keyof Notificat
       return "pushMarket";
     case PREDICTION_DEADLINE_NOTIFICATION_TYPE:
       return "pushDeadlines";
+    case WEEKLY_PLAYER_NOTIFICATION_TYPE:
+    case MVP_MATCH_NOTIFICATION_TYPE:
+      return "pushResults";
     default: {
       const exhaustive: never = type;
       return exhaustive;

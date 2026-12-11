@@ -44,12 +44,13 @@ Change policy: an agent may not silently contradict an ACCEPTED decision. It mus
 | ADR-037 | ACCEPTED | Plans 01, 01B, and 01C may be designed in parallel, but Prisma migrations land in strict sequence: Foundation schema first, then EconomyOperation, then Fanta snapshot/fact tables. One agent owns the migration order at a time. |
 | ADR-038 | ACCEPTED | ORGANIZER default seed is operational, not administrative. It does not include `role.assignment.manage`, `permission.*.manage`, `system.settings.manage`, `economy.source.manage`, `economy.level.manage`, `economy.adjust`, or `economy.fanta-reward.manage` unless explicitly granted later. |
 | ADR-039 | ACCEPTED | Switching among a user's own eligible assignments is an identity/context operation, not a permission gate. Do not use `workspace.switch` (or any equivalent) to allow or deny own-context switching. Impersonating another user is out of scope. |
-| ADR-040 | ACCEPTED | `/u/[userId]` remains behind the authenticated shell until a separate product decision makes Leonessa profiles anonymously public. `/player/[teamMemberId]` is already a public sporting/Fanta profile and stays outside that shell. |
+| ADR-040 | ACCEPTED | `/u/[userId]` remains behind the authenticated shell until a separate product decision makes Leonessa profiles anonymously public. `/player/[teamMemberId]` is authenticated until `TeamMember.mediaConsentAt` exists (issue #43); card pubbliche restano scuola + maglia + iniziali. |
 | ADR-041 | ACCEPTED | The Player workspace must not be mounted under `src/app/player/`. That tree is the public TeamMember profile. Private player routes use `/player-workspace`. |
 | ADR-042 | ACCEPTED | `execution/AGENT-INSTRUCTIONS.md` is the canonical operating contract for coding agents. It does not replace architecture documents; it defines how to execute them. Status tokens remain the spaced CURRENT-STATE values. |
 | ADR-043 | SUPERSEDED | Canonical Leonessa Cup slug is runtime `leonessa-cup`. Seed slug `leonessa-cup-2026` is an alias. Reads may dual-lookup both rows. Existing `UserRole` assignments remain global (`competitionId` null) until a later scoped backfill. Do not merge or delete either Competition row in Foundation. Superseded by ADR-044. |
 | ADR-044 | ACCEPTED | D13: `leonessa-cup` and `leonessa-cup-2026` are distinct Competition editions. No read alias, merge, or global `UserRole.competitionId` backfill. Past-edition archive is backlog (#32). Which slug is the past edition is unconfirmed — ask Mario before moving role scope or data. |
 | ADR-045 | ACCEPTED | Blocco 1 / #37: draw predictions settle `VOID` with `rewardAmount` 0 from now on (history not replayed). Daily challenge defaults: `daily.checkin` 5 LP, `daily.prediction` 10 XP, both `enabled: false`. |
+| ADR-046 | ACCEPTED | Fan extra #43: settimana Rome, snapshot senza replay, fonte candidati intercambiabile (eventi o admin), finishedAt nel tick, sostegno separato, `/player` autenticata, card pubbliche solo iniziali. Sync rose ESL rimandato. |
 
 ## Provisional decisions requiring validation during execution
 
@@ -135,3 +136,13 @@ Consequences: New draws neither pay nor penalize. Enabling the daily keys is a C
 Migration/rollback: Domain-only for VOID; additive DailyChallengeClaim + default configs. Revert getSettlementOutcome DRAW branch to SETTLED_WRONG if product reverses; do not rewrite history.
 Supersedes: none
 Evidence: issue #37 decisioni 1 e 5, `prediction-domain.ts`, `DEFAULT_REWARD_CONFIGS`
+
+ID: ADR-046
+Date: 2026-12-10
+Status: ACCEPTED
+Context: Issue #43 Fan extra. Mario ha rimandato il sync rose ESL (API ESL in cambiamento). In produzione i MatchEvent non hanno playerId. Servono sondaggi settimanali/MVP/sostegno senza toccare cup/sync. `/player` mostrava nome e foto in pubblico senza liberatoria.
+Decision: Settimana Europe/Rome lunedì–lunedì; snapshot candidati congelati, niente replay se ESL corregge. Fonte candidati intercambiabile (`CandidateSource`): automatica da MatchEvent collegati, altrimenti admin (`content.publish`, non ORGANIZER). Se gli eventi non bastano (>=3 settimana, >=2 MVP) lo stato è AWAITING_ADMIN, non EMPTY; niente notifiche finché il voto non è OPEN. MVP: 15 minuti da finishedAt, oppure 15 minuti da quando l'admin apre. `Match.finishedAt` lo scrive il fan-tick (granularità ~2 min), non il sync ESL. Sostegno è `MatchSupportVote` separato da `MatchPrediction`, zero LP. Card/pagine pubbliche: scuola + numero + iniziali, mai cognome/foto. `/player/[id]` autenticata (ADR-040). `weekly.vote` 2 LP spento, tetto weekly 10. Import consenso `mediaConsentAt` futuro, non ora. Sync rose ESL rimandato alla nuova API.
+Consequences: In produzione i sondaggi restano in attesa admin finché Mario non collega i giocatori ESL o non compila il pannello. Il futuro sync ESL implementa meglio EventCandidateSource senza cambiare voti/UI.
+Migration/rollback: Additive `20261210210000_fan_extra` (FanWeek*, MatchMvp*, MatchSupportVote, Match.finishedAt, WEEKLY_FAN, source EVENTS|ADMIN, AWAITING_ADMIN). Rollback: drop tabelle/enum nuovi e colonna finishedAt.
+Supersedes: none
+Evidence: issue #43, `src/features/fan/**`, `src/app/admin/fan`, `scripts/dev-fan-extra-seed.mjs`

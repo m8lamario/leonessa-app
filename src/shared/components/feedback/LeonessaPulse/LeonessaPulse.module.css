@@ -76,4 +76,14 @@
   .wordmark {
     will-change: auto;
   }
+
+  .ring {
+    display: none;
+  }
+
+  .mark,
+  .wordmark {
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }

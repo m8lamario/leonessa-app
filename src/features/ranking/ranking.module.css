@@ -392,6 +392,65 @@
   font-size: 0.82rem;
 }
 
+.supportSection {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+.supportSection h2 {
+  margin: 0;
+  font-size: var(--type-card-title);
+}
+
+.supportNote {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 0.85rem;
+}
+
+.supportList {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.supportRow {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: rgb(19 30 82 / 55%);
+}
+
+.supportHead {
+  display: grid;
+  grid-template-columns: 28px 40px 1fr;
+  gap: 8px;
+  align-items: center;
+}
+
+.supportBarTrack {
+  display: block;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 10%);
+}
+
+.supportBarFill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+
+.ineligible {
+  opacity: 0.72;
+}
+
 .visuallyHidden {
   position: absolute;
   width: 1px;

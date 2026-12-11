@@ -4,7 +4,11 @@ export type FanAnalyticsEvent =
   | "prediction_submitted"
   | "share_card"
   | "daily_challenge_completed"
-  | "notification_opened";
+  | "notification_opened"
+  | "weekly_vote_cast"
+  | "mvp_vote_cast"
+  | "support_choice"
+  | "goal_clip_vote";
 
 export type FanAnalyticsProperties = Record<string, string | number | boolean | null | undefined>;
 

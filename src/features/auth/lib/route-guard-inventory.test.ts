@@ -15,7 +15,6 @@ const PUBLIC_ALLOWLIST = new Set([
   "src/app/forgot-password/page.tsx",
   "src/app/reset-password/page.tsx",
   "src/app/verify-email/page.tsx",
-  "src/app/player/[playerId]/page.tsx",
   "src/app/cup/dev/page.tsx",
   "src/app/sentry-example-page/page.tsx",
   "src/app/api/sentry-example-api/route.ts",
@@ -30,6 +29,9 @@ const PUBLIC_ALLOWLIST = new Set([
   "src/app/onboarding/page.tsx",
   "src/app/onboarding/fan/page.tsx",
   "src/app/condividi/partita/[matchId]/page.tsx",
+  "src/app/condividi/settimana/[weekKey]/page.tsx",
+  "src/app/condividi/squadra/[weekKey]/page.tsx",
+  "src/app/condividi/mvp/[matchId]/page.tsx",
 ]);
 
 const PUBLIC_PREFIXES = ["src/app/api/auth/"];

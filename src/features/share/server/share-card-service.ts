@@ -6,12 +6,17 @@ import { formatUserName } from "@/features/profile/lib/identity";
 import { prisma } from "@/lib/prisma";
 import { AppError } from "@/utils/errors";
 
+import { formatRomeWeekRange } from "@/features/fan/lib/week-copy";
+
 import type {
   FantaShareCardData,
   LevelShareCardData,
   MatchShareCardData,
+  MvpShareCardData,
   ShareCardData,
   ShareCardKind,
+  TeamWeekShareCardData,
+  WeekPlayerShareCardData,
 } from "../lib/share-card-domain";
 import { SHARE_CARD_KINDS } from "../lib/share-card-domain";
 
@@ -129,6 +134,114 @@ export async function getLevelShareCard(userId: string, targetUserId: string): P
   };
 }
 
+export async function getWeekPlayerShareCard(weekKey: string): Promise<WeekPlayerShareCardData> {
+  const week = await prisma.fanWeek.findUnique({
+    where: { weekKey },
+    select: {
+      weekKey: true,
+      winnerPlayerId: true,
+      candidates: {
+        select: {
+          playerId: true,
+          initials: true,
+          jerseyNumber: true,
+          schoolShortName: true,
+          schoolPrimaryColor: true,
+        },
+      },
+    },
+  });
+  if (!week || !week.winnerPlayerId) {
+    throw new AppError("NOT_FOUND", "Giocatore della settimana non disponibile.", 404);
+  }
+  const winner = week.candidates.find((candidate) => candidate.playerId === week.winnerPlayerId);
+  if (!winner) {
+    throw new AppError("NOT_FOUND", "Giocatore della settimana non disponibile.", 404);
+  }
+  return {
+    kind: "week-player",
+    weekLabel: formatRomeWeekRange(week.weekKey),
+    initials: winner.initials,
+    jerseyNumber: winner.jerseyNumber,
+    schoolShortName: winner.schoolShortName,
+    schoolPrimaryColor: winner.schoolPrimaryColor,
+  };
+}
+
+export async function getTeamWeekShareCard(weekKey: string): Promise<TeamWeekShareCardData> {
+  const week = await prisma.fanWeek.findUnique({
+    where: { weekKey },
+    select: {
+      weekKey: true,
+      candidates: {
+        select: {
+          initials: true,
+          jerseyNumber: true,
+          schoolShortName: true,
+          schoolPrimaryColor: true,
+          fantasyRole: true,
+          rank: true,
+        },
+        orderBy: { rank: "asc" },
+      },
+    },
+  });
+  if (!week || week.candidates.length === 0) {
+    throw new AppError("NOT_FOUND", "Squadra della settimana non disponibile.", 404);
+  }
+  return {
+    kind: "team-week",
+    weekLabel: formatRomeWeekRange(week.weekKey),
+    players: week.candidates.map((candidate) => ({
+      initials: candidate.initials,
+      jerseyNumber: candidate.jerseyNumber,
+      schoolShortName: candidate.schoolShortName,
+      schoolPrimaryColor: candidate.schoolPrimaryColor,
+      role: candidate.fantasyRole,
+    })),
+  };
+}
+
+export async function getMvpShareCard(matchId: string): Promise<MvpShareCardData> {
+  const poll = await prisma.matchMvpPoll.findUnique({
+    where: { matchId },
+    select: {
+      winnerPlayerId: true,
+      match: {
+        select: {
+          homeTeam: { select: { name: true } },
+          awayTeam: { select: { name: true } },
+        },
+      },
+      candidates: {
+        select: {
+          playerId: true,
+          initials: true,
+          jerseyNumber: true,
+          schoolShortName: true,
+          schoolPrimaryColor: true,
+        },
+      },
+    },
+  });
+  if (!poll?.winnerPlayerId) {
+    throw new AppError("NOT_FOUND", "MVP non disponibile.", 404);
+  }
+  const winner = poll.candidates.find((candidate) => candidate.playerId === poll.winnerPlayerId);
+  if (!winner) {
+    throw new AppError("NOT_FOUND", "MVP non disponibile.", 404);
+  }
+  return {
+    kind: "mvp",
+    homeTeam: poll.match.homeTeam.name,
+    awayTeam: poll.match.awayTeam.name,
+    initials: winner.initials,
+    jerseyNumber: winner.jerseyNumber,
+    schoolShortName: winner.schoolShortName,
+    schoolPrimaryColor: winner.schoolPrimaryColor,
+  };
+}
+
 export async function getShareCardData(input: {
   userId: string;
   kind: ShareCardKind;
@@ -143,14 +256,39 @@ export async function getShareCardData(input: {
   if (input.kind === "fanta") {
     return getFantaShareCard(input.userId, input.id);
   }
+  if (input.kind === "week-player") {
+    return getWeekPlayerShareCard(input.id);
+  }
+  if (input.kind === "team-week") {
+    return getTeamWeekShareCard(input.id);
+  }
+  if (input.kind === "mvp") {
+    return getMvpShareCard(input.id);
+  }
   return getLevelShareCard(input.userId, input.id);
 }
 
-export async function getPublicMatchShare(matchId: string): Promise<MatchShareCardData | null> {
+async function publicOrNull<T>(work: () => Promise<T>): Promise<T | null> {
   try {
-    return await getMatchShareCard(matchId);
+    return await work();
   } catch (error) {
     if (error instanceof AppError && error.status === 404) return null;
     throw error;
   }
+}
+
+export async function getPublicMatchShare(matchId: string): Promise<MatchShareCardData | null> {
+  return publicOrNull(() => getMatchShareCard(matchId));
+}
+
+export async function getPublicWeekPlayerShare(weekKey: string) {
+  return publicOrNull(() => getWeekPlayerShareCard(weekKey));
+}
+
+export async function getPublicTeamWeekShare(weekKey: string) {
+  return publicOrNull(() => getTeamWeekShareCard(weekKey));
+}
+
+export async function getPublicMvpShare(matchId: string) {
+  return publicOrNull(() => getMvpShareCard(matchId));
 }

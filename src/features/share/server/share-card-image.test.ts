@@ -33,7 +33,36 @@ const cards: ShareCardData[] = [
     level: 4,
     levelName: "Tifosa",
   },
+  {
+    kind: "week-player",
+    weekLabel: "Settimana 2–8 febbraio",
+    initials: "MB",
+    jerseyNumber: 10,
+    schoolShortName: "CAL",
+    schoolPrimaryColor: "#305cff",
+  },
+  {
+    kind: "mvp",
+    homeTeam: "Calini",
+    awayTeam: "Arnaldo",
+    initials: "DG",
+    jerseyNumber: 9,
+    schoolShortName: "ARN",
+    schoolPrimaryColor: "#f97316",
+  },
+  {
+    kind: "team-week",
+    weekLabel: "Settimana 2–8 febbraio",
+    players: [
+      { initials: "MB", jerseyNumber: 10, schoolShortName: "CAL", schoolPrimaryColor: "#305cff", role: "ATTACCANTE" },
+      { initials: "DG", jerseyNumber: 9, schoolShortName: "ARN", schoolPrimaryColor: "#f97316", role: "DIFENSORE" },
+    ],
+  },
 ];
+
+const sharpAvailable = await import("sharp")
+  .then(() => true)
+  .catch(() => false);
 
 async function simulateNextImageOptimizerSharpLock() {
   const { default: sharp } = await import("sharp");
@@ -50,7 +79,7 @@ async function simulateNextImageOptimizerSharpLock() {
   });
 }
 
-describe("share card ImageResponse", () => {
+describe.skipIf(!sharpAvailable)("share card ImageResponse", () => {
   beforeAll(async () => {
     await simulateNextImageOptimizerSharpLock();
   });
@@ -64,7 +93,7 @@ describe("share card ImageResponse", () => {
     }
   });
 
-  it("renders a real PNG for match, fanta and level cards", async () => {
+  it("renders a real PNG for match, fanta, level, week and mvp cards", async () => {
     for (const data of cards) {
       const response = await createShareCardImageResponse(createElement(ShareCardImage, { data }));
       expect(response).toBeInstanceOf(Response);

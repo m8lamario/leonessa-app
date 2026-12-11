@@ -18,6 +18,10 @@ export default async function AdminIndexPage() {
       granted.add(permission);
     }
   }
+  const links = controlCenterSectionLinks(granted);
+  if (links.length >= 2) {
+    return <AdminHome links={links} />;
+  }
   const href = firstControlCenterHref(granted);
   if (!href) {
     redirect("/dashboard");
@@ -26,5 +30,5 @@ export default async function AdminIndexPage() {
     redirect(href as Route);
   }
 
-  return <AdminHome links={controlCenterSectionLinks(granted)} />;
+  return <AdminHome links={links} />;
 }

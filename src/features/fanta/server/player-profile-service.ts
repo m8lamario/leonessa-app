@@ -1,5 +1,6 @@
 import "server-only";
 
+import { teamMemberDisplayName, teamMemberInitials } from "@/features/team/lib/display-name";
 import { prisma } from "@/lib/prisma";
 import { FORMATION_LIMITS } from "../constants/fanta";
 import type { FantasyRole } from "../types";
@@ -213,7 +214,8 @@ async function buildProfile(
   const role = (
     fantasyRoles.includes(entry.fantasyRole as FantasyRole) ? entry.fantasyRole : "CENTROCAMPISTA"
   ) as FantasyRole;
-  const name = [entry.user.name, entry.user.surname].filter(Boolean).join(" ") || "Giocatore";
+  const name = teamMemberDisplayName(entry);
+  const avatarText = teamMemberInitials(entry);
 
   return {
     entryId: entry.id,
@@ -229,7 +231,7 @@ async function buildProfile(
     avatarUrl: entry.avatarUrl,
     isVerifiedPlayer: entry.isVerifiedPlayer,
     isCurrentUser: options.viewerId != null && entry.userId === options.viewerId,
-    avatarText: name.slice(0, 2).toUpperCase(),
+    avatarText,
     stats: {
       goals,
       assists,

@@ -924,6 +924,20 @@
   font-weight: 800;
 }
 
+.trophyChipGold {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 7px 10px;
+  border: 1px solid #e8c36a;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #5a4310, #3a2a08);
+  color: #f5e6a8;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
 .achievementList {
   display: grid;
   gap: 8px;

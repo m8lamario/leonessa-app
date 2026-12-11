@@ -25,7 +25,7 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 | Area | Status | Evidence/current behavior | Remaining gate |
 |---|---|---|---|
 | Consumer Dashboard | IN PROGRESS | real profile/Fanta/prediction/school/activity read model | final contextual UX, full states/E2E |
-| Profile identity | IN PROGRESS | `/u/[userId]` showcase behind authenticated layout; `/player/[teamMemberId]` public Fanta/sporting profile; comparison/follow; ADMIN no longer labeled Organizzatore | ADR-040 public-vs-authenticated routing; legacy fantasy-value “LP” in player OpenGraph |
+| Profile identity | IN PROGRESS | `/u/[userId]` showcase behind authenticated layout; `/player/[teamMemberId]` autenticata (ADR-040/#43) con chip weekly-player; comparison/follow; ADMIN no longer labeled Organizzatore | legacy fantasy-value “LP” in player OpenGraph; consenso media `mediaConsentAt` futuro |
 | Account/settings | IN PROGRESS | password and settings pages/routes; `/profile/impostazioni/notifiche` with 5 push toggles | consent model and remaining IA |
 | Candidatures | IN PROGRESS | PLAYER/team STAFF submission and status | review/approval/withdraw workflow, role/membership creation |
 | Users/social search | IN PROGRESS | server search, public profile, follow and comparison | privacy/rate-limit/pagination audit |
@@ -36,12 +36,13 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 | Staff Manager | NOT STARTED | no capability model | capability bundle on STAFF |
 | Sponsors/Partners | IN PROGRESS | Partner + SponsorLeague models/admin/user ranking | SPONSOR role/scope/workspace, published benefits/report privacy |
 | Competitions | IN PROGRESS | Distinct edition slugs (`leonessa-cup` runtime vs `leonessa-cup-2026` seed); no read alias (ADR-044). Seed keeps teams on the seed row | Which slug is the past edition (ask Mario); archive UI (#32); Control Center lifecycle |
-| Matches/events | IN PROGRESS | ESL sync, Match/MatchEvent, live/follow/prediction/Fanta hooks | approved-result revision/replay across ranking, predictions, Fanta and Economy |
+| Matches/events | IN PROGRESS | ESL sync, Match/MatchEvent, live/follow/prediction/Fanta hooks; `Match.finishedAt` scritto dal fan-tick (granularità ~2 min) | approved-result revision/replay across ranking, predictions, Fanta and Economy |
 | School ranking | IN PROGRESS | idempotent finished-match processing | hardcoded rule governance/correction/reconciliation |
 | Missions | IN PROGRESS | schema and read UI; email verification mission integration; daily challenges (`daily.checkin` / `daily.prediction`, default disabled, cap 15 LP / 25 XP) | general creation/progress/claim engine and Economy adapter; enable daily keys from Control Center |
 | Badges | IN PROGRESS | Badge/UserBadge and profile/UI | general award service, optional Economy/event integration |
 | Referral | IN PROGRESS | code, attribution, device antifraud, completion, Economy awards, UI/tests | operational review/privacy/security/E2E |
 | Predictions | IN PROGRESS | transactional cutoff at `startAt`, OPEN→LOCKED in fan-tick, draw VOID from now on (ADR-045), `/pronostici` + classifiche, ±5 LP unchanged | historical SETTLED_WRONG draws not replayed |
+| Fan extra | IN PROGRESS | Settimana/MVP/sostegno, fonte `CandidateSource` (eventi o admin `/admin/fan`), snapshot, pagine autenticate con nome completo, card/push pubbliche solo iniziali, `weekly.vote` spento. Sync rose ESL rimandato. Seed `npm run dev:fan-extra` (settimana precedente OPEN; `--reveal` chiude) | Gol della settimana è PR2; accendere `weekly.vote` dal Control Center; sync ESL giocatori sulla nuova API |
 | Notifications inbox | IN PROGRESS | durable inbox, unread/read API/UI; NotificationPreference 1:1; producers kickoff/gol/risultato/mercato/scadenza pronostico | admin composition |
 | Push notifications | IN PROGRESS | Capacitor device + Android channel `match_updates` from JS; FCM; web push VAPID (dry-run without keys); delivery PENDING→SENT/FAILED, retry 1/5/15, quiet hours 22–08 Europe/Rome, 6/user/hour | device/E2E, production VAPID/CRON_SECRET |
 | Content/news | NOT STARTED | NewsArticle schema; Sandbox writes only | editorial service/API/UI/publication |
@@ -176,6 +177,13 @@ l’edizione passata. Plan 01 resta IN PROGRESS.
 kickoff, pareggio VOID (ADR-045), `/pronostici` e classifiche, card PNG/OG,
 `DailyChallengeClaim` e chiavi `daily.*` spente, PostHog no-op. Condivisione
 senza XP/LP. Storico pronostici già liquidati non ricalcolato.
+
+2026-12-10 — #43 PR1 Fan extra (scope aggiornato): niente sync rose ESL
+(API in cambiamento). Candidati da `CandidateSource` (MatchEvent collegati
+oppure pannello admin). `finishedAt` nel fan-tick. `/player` autenticata.
+Pagine autenticate: nome e cognome; `/condividi` e push: solo iniziali.
+Seed `npm run dev:fan-extra` (voto OPEN; `--reveal` per la rivelazione).
+ADR-046.
 
 2026-12-10 — #37 follow-up: rimossi `setInterval` kickoff e sync Fanta da
 `instrumentation.ts` (resta cron `fan-tick`); codice Node (env, Sentry server,

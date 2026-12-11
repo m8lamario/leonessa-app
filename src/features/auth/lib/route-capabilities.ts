@@ -14,6 +14,7 @@ export const CAPABILITY = {
   partnerManage: "partner.manage",
   sponsorInitiative: "sponsor.initiative.manage",
   communicationGlobal: "communication.global.publish",
+  contentPublish: "content.publish",
 } as const satisfies Record<string, PermissionKey>;
 
 export const INVENTORIED_ROUTE_CAPABILITIES = {
@@ -35,4 +36,6 @@ export const INVENTORIED_ROUTE_CAPABILITIES = {
   "page.admin.fanta": CAPABILITY.fantaSandbox,
   "page.admin.leghe": CAPABILITY.sponsorInitiative,
   "page.admin.sandbox": CAPABILITY.fantaSandbox,
+  "page.admin.fan": CAPABILITY.contentPublish,
+  "api.admin.fan": CAPABILITY.contentPublish,
 } as const satisfies Record<string, PermissionKey>;

@@ -190,6 +190,17 @@ export const DEFAULT_REWARD_CONFIGS: Record<string, DefaultRewardConfig> = {
     maxPerUser: null,
     cooldownSeconds: null,
   },
+  "weekly.vote": {
+    key: "weekly.vote",
+    title: "Voto giocatore della settimana",
+    description: "LP assegnati al voto del giocatore della settimana (Europe/Rome)",
+    category: "weekly",
+    rewardXp: 0,
+    rewardLp: REWARD_VALUES.weekly.voteLp,
+    enabled: false,
+    maxPerUser: null,
+    cooldownSeconds: null,
+  },
   "badge.unlocked": {
     key: "badge.unlocked",
     title: "Badge sbloccato",

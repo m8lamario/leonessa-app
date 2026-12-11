@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 
 import { isOnboardingComplete, requireUserForPage } from "@/features/auth/server/guards";
+import { getLiveMvpView, getLiveSupportView } from "@/features/fan/server";
 import { LiveMatchPage, getLiveMatchView } from "@/features/matches";
 import { AppError } from "@/utils/errors";
 
@@ -26,5 +27,18 @@ export default async function LiveMatchRoute({ params }: PageProps) {
     throw error;
   }
 
-  return <LiveMatchPage match={match} />;
+  const [support, mvp] = await Promise.all([
+    getLiveSupportView(matchId, user.id),
+    getLiveMvpView(matchId, user.id),
+  ]);
+
+  return (
+    <LiveMatchPage
+      emailVerified={Boolean(user.emailVerified)}
+      match={match}
+      mvp={mvp}
+      support={support}
+      userId={user.id}
+    />
+  );
 }

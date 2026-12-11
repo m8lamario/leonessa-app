@@ -25,10 +25,27 @@ export type SchoolRankingEntry = {
   isCurrentSchool?: boolean;
 };
 
+export type SchoolSupportRankingEntry = {
+  schoolId: string;
+  name: string;
+  shortName: string;
+  logoUrl: string | null;
+  primaryColor: string | null;
+  score: number;
+  rawXp: number;
+  verifiedFans: number;
+  rank: number;
+  eligibleForFirst: boolean;
+  listedAtBottom: boolean;
+  isCurrentSchool: boolean;
+};
+
 export type RankingData = {
   userRanking: UserRankingEntry[];
   currentUser: UserRankingEntry;
   schoolRanking: SchoolRankingEntry[];
   currentSchool: SchoolRankingEntry;
+  supportRanking: SchoolSupportRankingEntry[];
+  supportNote: string;
   leagues: LeagueCard[];
 };

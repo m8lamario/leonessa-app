@@ -277,3 +277,69 @@ export function SchoolLeaderboard({
     </>
   );
 }
+
+export function SupportLeaderboard({
+  entries,
+  note,
+}: {
+  entries: Array<{
+    schoolId: string;
+    name: string;
+    shortName: string;
+    logoUrl: string | null;
+    primaryColor?: string | null;
+    score: number;
+    verifiedFans: number;
+    rank: number;
+    listedAtBottom: boolean;
+    isCurrentSchool: boolean;
+  }>;
+  note: string;
+}) {
+  if (entries.length === 0) {
+    return (
+      <section className={styles.supportSection} aria-labelledby="support-title">
+        <h2 id="support-title">Sostegno tifosi</h2>
+        <EmptyState message={note} title="Nessun sostegno ancora" />
+      </section>
+    );
+  }
+
+  const maxScore = Math.max(...entries.map((entry) => entry.score), 1);
+
+  return (
+    <section className={styles.supportSection} aria-labelledby="support-title">
+      <h2 id="support-title">Sostegno tifosi</h2>
+      <p className={styles.supportNote}>{note}</p>
+      <ol className={styles.supportList}>
+        {entries.map((entry) => (
+          <li
+            className={`${styles.supportRow} ${entry.listedAtBottom ? styles.ineligible : ""} ${entry.isCurrentSchool ? styles.currentEntry : ""}`}
+            key={entry.schoolId}
+          >
+            <div className={styles.supportHead}>
+              <span className={styles.rank}>{entry.rank}</span>
+              <SchoolMark logoUrl={entry.logoUrl} name={entry.shortName} />
+              <span className={styles.entryCopy}>
+                <strong>{entry.name}</strong>
+                <small>
+                  {entry.score.toFixed(1)} XP / tifoso · {entry.verifiedFans} tifosi
+                  {entry.listedAtBottom ? " · sotto i 5 tifosi" : ""}
+                </small>
+              </span>
+            </div>
+            <span className={styles.supportBarTrack} aria-hidden="true">
+              <span
+                className={styles.supportBarFill}
+                style={{
+                  width: `${Math.max(6, (entry.score / maxScore) * 100)}%`,
+                  background: entry.primaryColor || "#305cff",
+                }}
+              />
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}

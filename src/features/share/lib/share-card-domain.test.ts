@@ -44,6 +44,45 @@ describe("share cards privacy", () => {
     expect(JSON.stringify(data)).not.toMatch(/Mario|Rossi|surname|playerName/i);
   });
 
+  it("week and mvp public cards never include name or photo fields", () => {
+    expect(
+      shareCardContainsPlayerNames({
+        kind: "week-player",
+        weekLabel: "Settimana 2–8 febbraio",
+        initials: "MB",
+        jerseyNumber: 10,
+        schoolShortName: "CAL",
+        schoolPrimaryColor: "#305cff",
+      }),
+    ).toBe(false);
+    expect(
+      shareCardContainsPlayerNames({
+        kind: "mvp",
+        homeTeam: "Calini",
+        awayTeam: "Arnaldo",
+        initials: "DG",
+        jerseyNumber: 9,
+        schoolShortName: "ARN",
+        schoolPrimaryColor: "#f97316",
+      }),
+    ).toBe(false);
+    expect(
+      shareCardContainsPlayerNames({
+        kind: "team-week",
+        weekLabel: "Settimana 2–8 febbraio",
+        players: [
+          {
+            initials: "MB",
+            jerseyNumber: 10,
+            schoolShortName: "CAL",
+            schoolPrimaryColor: "#305cff",
+            role: "CEN",
+          },
+        ],
+      }),
+    ).toBe(false);
+  });
+
   it("public match cards only carry teams, score, competition and kickoff", () => {
     const data = match({ status: "FINISHED", homeScore: 2, awayScore: 1 });
     expect(publicMatchContainsStudentPii(data)).toBe(false);
