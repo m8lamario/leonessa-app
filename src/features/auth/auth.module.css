@@ -19,6 +19,19 @@
   min-height: calc(100dvh - 136px);
   flex-direction: column;
   margin: auto;
+  animation: auth-enter 0.2s ease-out both;
+}
+
+@keyframes auth-enter {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .brandLockup {
@@ -535,6 +548,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .content {
+    animation: none;
+  }
+
   .keyboardFocusMode,
   .keyboardFocusMode .content,
   .keyboardFocusMode .brandLockup,

@@ -232,6 +232,16 @@
   transform: rotate(-3deg);
 }
 
+.ribbon,
+.crown,
+.sticker .avatar,
+.stickerName,
+.stickerMeta,
+.stickerPercent {
+  position: relative;
+  z-index: 1;
+}
+
 .ribbon {
   margin: 0;
   padding: 6px 16px;
@@ -251,9 +261,17 @@
 
 .stickerName {
   margin: 0;
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: rgb(7 16 52 / 42%);
   font-family: var(--font-family-display);
   font-size: clamp(1.8rem, 8vw, 2.4rem);
-  line-height: 0.9;
+  line-height: 0.95;
+  overflow-wrap: anywhere;
+  text-shadow:
+    0 1px 2px rgb(7 16 52 / 90%),
+    0 0 12px rgb(7 16 52 / 70%);
 }
 
 .stickerMeta {
@@ -268,12 +286,14 @@
   font-family: var(--font-family-display);
   font-size: 2.6rem;
   line-height: 0.9;
+  text-shadow: 0 1px 2px rgb(7 16 52 / 80%);
 }
 
 .confetti {
   position: absolute;
-  inset: 0;
-  z-index: 3;
+  inset: 0 0 auto;
+  z-index: 0;
+  height: 42%;
   pointer-events: none;
   overflow: hidden;
 }
@@ -337,11 +357,14 @@
     transform: translateY(0) rotate(0deg);
   }
   12% {
-    opacity: 1;
+    opacity: 0.9;
+  }
+  70% {
+    opacity: 0.7;
   }
   100% {
-    opacity: 1;
-    transform: translateY(220px) rotate(220deg);
+    opacity: 0;
+    transform: translateY(72px) rotate(220deg);
   }
 }
 
@@ -379,14 +402,12 @@
     transition: none;
   }
 
-  .barFill,
-  .confetti span {
+  .barFill {
     animation: none;
     transition: none;
-    opacity: 1;
   }
 
-  .confetti span {
-    transform: translateY(140px);
+  .confetti {
+    display: none;
   }
 }

@@ -48,6 +48,7 @@
 
 .token {
   position: absolute;
+  z-index: 1;
   display: grid;
   place-items: center;
   width: 56px;
@@ -68,11 +69,18 @@
   box-shadow: 0 0 24px rgb(48 92 255 / 55%), 0 12px 28px rgb(0 0 0 / 4%);
 }
 
+.token b,
+.token small {
+  position: relative;
+  z-index: 1;
+}
+
 .token b {
   font-family: var(--font-family-display);
   font-size: 1.05rem;
   line-height: 1;
   letter-spacing: 0.04em;
+  text-shadow: 0 1px 2px rgb(7 16 52 / 80%);
 }
 
 .token small {
@@ -84,6 +92,7 @@
   text-overflow: ellipsis;
   text-transform: uppercase;
   white-space: nowrap;
+  text-shadow: 0 1px 2px rgb(7 16 52 / 80%);
 }
 
 @media (prefers-reduced-motion: reduce) {
