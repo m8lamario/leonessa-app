@@ -259,6 +259,65 @@ export async function voteMatchMvp(input: { user: VoteUser; playerId: string; ma
   });
 }
 
+export async function voteGoalClip(input: { user: VoteUser; clipId: string; now?: Date }) {
+  assertVoterEligible(input.user);
+  const now = input.now ?? new Date();
+  try {
+    return await prisma.$transaction(async (transaction) => {
+      await assertFanRateLimit(transaction, input.user.id, now);
+      const clip = await transaction.goalClip.findUnique({
+        where: { id: input.clipId },
+        select: { id: true, weekKey: true, status: true },
+      });
+      if (!clip || clip.status !== "APPROVED") {
+        throw new AppError("BAD_REQUEST", "Clip non votabile.", 400);
+      }
+      const round = await transaction.goalClipRound.findUnique({
+        where: { weekKey: clip.weekKey },
+        select: { status: true, opensAt: true, closesAt: true },
+      });
+      if (
+        !round ||
+        round.status !== "OPEN" ||
+        now < round.opensAt ||
+        now >= round.closesAt
+      ) {
+        throw new AppError("CONFLICT", "Le urne dei gol sono chiuse.", 409);
+      }
+      let vote;
+      try {
+        vote = await transaction.goalClipVote.create({
+          data: {
+            clipId: clip.id,
+            userId: input.user.id,
+            weekKey: clip.weekKey,
+          },
+          select: { id: true },
+        });
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          throw new AppError("CONFLICT", "Hai già votato il gol di questa settimana.", 409);
+        }
+        throw error;
+      }
+      await writeAuditLog(
+        {
+          actorId: input.user.id,
+          action: "CREATE",
+          entityType: "GoalClipVote",
+          entityId: vote.id,
+          metadata: { weekKey: clip.weekKey },
+        },
+        transaction,
+      );
+      return { voteId: vote.id, weekKey: clip.weekKey };
+    });
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    throw error;
+  }
+}
+
 export async function voteMatchSupport(input: {
   user: VoteUser;
   matchId: string;

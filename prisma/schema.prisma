@@ -68,6 +68,9 @@ model User {
   fanWeekVotes           FanWeekVote[]
   matchMvpVotes          MatchMvpVote[]
   matchSupportVotes      MatchSupportVote[]
+  goalClipsUploaded      GoalClip[]                  @relation("GoalClipUploader")
+  goalClipsApproved      GoalClip[]                  @relation("GoalClipApprover")
+  goalClipVotes          GoalClipVote[]
   follows                UserFollow[]                @relation("UserFollows")
   followers              UserFollow[]                @relation("UserFollowedBy")
   createdSponsorLeagues  SponsorLeague[]             @relation("SponsorLeagueCreator")
@@ -532,6 +535,7 @@ model Team {
   applications  TeamApplication[]
   members       TeamMember[]
   favoritedBy   User[]            @relation("UserFavoriteTeam")
+  goalClips     GoalClip[]
 
   @@unique([competitionId, name])
   @@index([schoolId])
@@ -621,6 +625,7 @@ model Match {
   predictions            MatchPrediction[]
   mvpPoll                MatchMvpPoll?
   supportVotes           MatchSupportVote[]
+  goalClips              GoalClip[]
 
   @@index([competitionId, startAt])
   @@index([homeTeamId])
@@ -772,6 +777,74 @@ model MatchSupportVote {
 
   @@unique([userId, matchId])
   @@index([matchId, choice])
+  @@index([userId])
+}
+
+/// Voting window for clips of week W: same W+1 calendar as FanWeek (romeWeekBounds).
+/// Separate from FanWeek.status so clips can exist when the player round is EMPTY.
+model GoalClipRound {
+  id           String               @id @default(uuid())
+  weekKey      String               @unique
+  status       GoalClipRoundStatus  @default(OPEN)
+  opensAt      DateTime
+  closesAt     DateTime
+  winnerClipId String?
+  closedAt     DateTime?
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  winner       GoalClip?            @relation("GoalClipRoundWinner", fields: [winnerClipId], references: [id], onDelete: SetNull)
+  clips        GoalClip[]
+
+  @@index([status, closesAt])
+  @@index([winnerClipId])
+}
+
+model GoalClip {
+  id                String         @id @default(uuid())
+  weekKey           String
+  publicId          String         @unique
+  version           Int
+  secureUrl         String
+  posterUrl         String?
+  bytes             Int
+  durationSeconds   Float
+  format            String
+  title             String?
+  description       String?
+  matchId           String?
+  teamId            String?
+  status            GoalClipStatus @default(PENDING)
+  consentAttestedAt DateTime?
+  uploadedById      String
+  approvedById      String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  round             GoalClipRound  @relation(fields: [weekKey], references: [weekKey], onDelete: Restrict)
+  match             Match?         @relation(fields: [matchId], references: [id], onDelete: SetNull)
+  team              Team?          @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  uploadedBy        User           @relation("GoalClipUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+  approvedBy        User?          @relation("GoalClipApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  votes             GoalClipVote[]
+  wonRounds         GoalClipRound[] @relation("GoalClipRoundWinner")
+
+  @@index([weekKey, status])
+  @@index([matchId])
+  @@index([teamId])
+  @@index([uploadedById])
+  @@index([approvedById])
+}
+
+model GoalClipVote {
+  id        String   @id @default(uuid())
+  clipId    String
+  userId    String
+  weekKey   String
+  createdAt DateTime @default(now())
+  clip      GoalClip @relation(fields: [clipId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([weekKey, userId])
+  @@index([clipId])
   @@index([userId])
 }
 
@@ -1484,6 +1557,17 @@ enum MatchMvpPollStatus {
 enum FanCandidateSource {
   EVENTS
   ADMIN
+}
+
+enum GoalClipStatus {
+  PENDING
+  APPROVED
+  REMOVED
+}
+
+enum GoalClipRoundStatus {
+  OPEN
+  CLOSED
 }
 
 enum MatchEventType {

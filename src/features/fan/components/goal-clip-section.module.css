@@ -1,0 +1,185 @@
+.section {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-line);
+}
+
+.hero {
+  padding: 18px 16px 16px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(ellipse at 18% -30%, rgb(124 58 237 / 45%), transparent 52%),
+    linear-gradient(165deg, #1b1468 0%, #071034 100%);
+}
+
+.kicker {
+  margin: 0 0 8px;
+  color: #9bb0ff;
+  font-size: var(--type-kicker-size);
+  font-weight: var(--type-kicker-weight);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.hero h2 {
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: clamp(2rem, 11vw, 3.2rem);
+  line-height: 0.82;
+  letter-spacing: 0.03em;
+}
+
+.hero h2 span {
+  display: block;
+}
+
+.weekLabel,
+.note {
+  margin: 8px 0 0;
+  color: var(--color-text-secondary);
+}
+
+.live {
+  min-height: 1.2em;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  min-width: 0;
+}
+
+.card {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  overflow: hidden;
+  border: 4px solid #f4f7ff;
+  border-radius: 18px;
+  background:
+    repeating-linear-gradient(
+      -32deg,
+      rgb(255 255 255 / 7%) 0 10px,
+      transparent 10px 20px
+    ),
+    linear-gradient(155deg, #305cff 0%, #071034 74%);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 38%);
+}
+
+.cardMine {
+  box-shadow:
+    0 0 0 2px #9bb0ff,
+    0 18px 40px rgb(0 0 0 / 38%);
+}
+
+.sticker {
+  width: min(100%, 360px);
+  margin: 0 auto;
+  padding: 20px 16px 16px;
+  border-width: 8px;
+  text-align: center;
+}
+
+.ribbon {
+  margin: 0;
+  padding: 6px 16px;
+  border-radius: 4px;
+  background: #f4f7ff;
+  color: #071034;
+  font-family: var(--font-family-display);
+  font-size: 0.95rem;
+  letter-spacing: 0.08em;
+}
+
+.video {
+  width: 100%;
+  max-height: 280px;
+  background: #071034;
+  border-radius: 10px;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-family-display);
+  font-size: clamp(1.2rem, 5vw, 1.55rem);
+  line-height: 0.95;
+  letter-spacing: 0.03em;
+}
+
+.vote {
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-primary-light);
+  color: #fff;
+  font-weight: 800;
+}
+
+.vote:disabled {
+  opacity: 0.55;
+}
+
+.barWrap {
+  display: grid;
+  gap: 6px;
+}
+
+.barTrack {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 12%);
+}
+
+.barFill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #6d8cff, #305cff);
+}
+
+.percent {
+  font-family: var(--font-family-display);
+  font-size: 1.8rem;
+  line-height: 0.9;
+  letter-spacing: 0.04em;
+}
+
+.stamp {
+  position: absolute;
+  top: 14px;
+  right: 10px;
+  z-index: 2;
+  padding: 4px 8px;
+  border: 2px solid #ff6b7a;
+  border-radius: 4px;
+  color: #ff6b7a;
+  font-family: var(--font-family-display);
+  font-size: 0.95rem;
+  letter-spacing: 0.08em;
+  transform: rotate(14deg);
+  background: rgb(7 16 52 / 35%);
+}
+
+@media (max-width: 359px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .sticker,
+  .barFill,
+  .stamp {
+    transform: none;
+    transition: none;
+    animation: none;
+  }
+}

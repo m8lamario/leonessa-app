@@ -8,12 +8,22 @@ import { EmptyState, ErrorState, PageContainer } from "@/shared/components";
 import { ShareCardButton } from "@/features/share/components";
 
 import { formatVoteCountdown } from "../lib/week-copy";
+import type { GoalClipFanView } from "../server/goal-clip-service";
 import type { WeeklyFanPageView } from "../server/weekly-service";
 import { CandidateCard, PodiumRow, WinnerSticker } from "./candidate-card";
+import { GoalClipSection } from "./goal-clip-section";
 import { WeekPitch } from "./pitch";
 import styles from "./week-page.module.css";
 
-export function WeekPage({ initial, userId }: { initial: WeeklyFanPageView; userId: string }) {
+export function WeekPage({
+  initial,
+  goals,
+  userId,
+}: {
+  initial: WeeklyFanPageView;
+  goals: GoalClipFanView | null;
+  userId: string;
+}) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -89,7 +99,7 @@ export function WeekPage({ initial, userId }: { initial: WeeklyFanPageView; user
         {initial.status === "CLOSED" && initial.winnerPlayerId
           ? "Il giocatore della settimana è stato svelato."
           : revealed
-            ? `Risultati aggiornati, ${initial.totalVotes} voti.`
+            ? `Risultati aggiornati, ${initial.totalVotes} ${initial.totalVotes === 1 ? "voto" : "voti"}.`
             : null}
       </div>
 
@@ -140,6 +150,32 @@ export function WeekPage({ initial, userId }: { initial: WeeklyFanPageView; user
           </div>
           <WeekPitch candidates={initial.candidates} winnerPlayerId={initial.winnerPlayerId} />
         </>
+      ) : null}
+
+      {goals ? (
+        <GoalClipSection
+          initial={goals}
+          onVote={async (clipId) => {
+            setPending(true);
+            try {
+              const response = await fetch("/api/fan/goals/vote", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ clipId }),
+              });
+              if (!response.ok) {
+                const payload = (await response.json().catch(() => null)) as { message?: string } | null;
+                throw new Error(payload?.message ?? "Voto non riuscito.");
+              }
+              router.refresh();
+            } finally {
+              setPending(false);
+            }
+          }}
+          pending={pending}
+          userId={userId}
+        />
       ) : null}
 
       {initial.previousClosed?.winnerPlayerId ? (

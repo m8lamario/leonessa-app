@@ -3,6 +3,7 @@ import "server-only";
 import { slugForLeonessaCupEdition } from "@/features/cup/lib/competition-identifiers";
 import { syncLeonessaCup } from "@/features/cup/server";
 import {
+  closeDueGoalClipRounds,
   closeDueMvpPolls,
   ensureWeeklyFanRound,
   openMvpPolls,
@@ -161,6 +162,7 @@ export async function runFanTick(now = new Date()) {
     const mvpClosed = await closeDueMvpPolls(now);
     const mvpOpened = await openMvpPolls(now);
     const weekly = await ensureWeeklyFanRound(now);
+    const goalClips = await closeDueGoalClipRounds(now);
 
     // ESL/Fanta last so a slow ESL TTFB cannot starve kickoff, gol, risultati,
     // mercato, scadenze, lock, liquidazione, delivery e purge. I producer gol
@@ -212,6 +214,7 @@ export async function runFanTick(now = new Date()) {
         mvpClosed,
         mvpOpened,
         weekly,
+        goalClips,
       },
       "Fan tick completed",
     );
@@ -240,6 +243,7 @@ export async function runFanTick(now = new Date()) {
       mvpClosed,
       mvpOpened,
       weekly,
+      goalClips,
     };
   } finally {
     await releaseFanTickLease(holder);
