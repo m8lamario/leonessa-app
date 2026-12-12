@@ -43,6 +43,8 @@ model User {
   teamApplications       TeamApplication[]
   reviewedTeamApplications TeamApplication[]       @relation("TeamApplicationReviewer")
   teamMemberships        TeamMember[]
+  createdMatchEvents     MatchEvent[]              @relation("MatchEventCreator")
+  officialMatchMutations OfficialMatchMutation[]
   school                   School?                     @relation(fields: [schoolId], references: [id])
   favoriteTeam             Team?                       @relation("UserFavoriteTeam", fields: [favoriteTeamId], references: [id], onDelete: SetNull)
   badges                 UserBadge[]
@@ -546,7 +548,9 @@ model Team {
 model TeamMember {
   id                String                      @id @default(uuid())
   teamId            String
-  userId            String
+  userId            String?
+  firstName         String?
+  lastName          String?
   eslId             String?                     @unique
   role              TeamMemberRole              @default(PLAYER)
   fantasyRole       String                      @default("CENTROCAMPISTA")
@@ -565,7 +569,7 @@ model TeamMember {
   substitutionsOut  FantasySubstitution[]       @relation("FantasySubstitutionOut")
   substitutionsIn   FantasySubstitution[]       @relation("FantasySubstitutionIn")
   team              Team                        @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  user              User                        @relation(fields: [userId], references: [id])
+  user              User?                       @relation(fields: [userId], references: [id])
   userRoles         UserRole[]
   fanWeekWins       FanWeek[]                   @relation("FanWeekWinner")
   fanWeekCandidates FanWeekCandidate[]
@@ -618,10 +622,15 @@ model Match {
   rankingProcessed       Boolean                @default(false)
   /// Written once by the fan-tick when status is FINISHED and finishedAt is still null. Granularity is the tick (~2 min), not the ESL sync.
   finishedAt             DateTime?
+  managedBy              MatchManagedBy         @default(ESL)
+  version                Int                    @default(0)
+  /// Set while a STAFF match inside the 5-min grace window is temporarily held from ranking (ADR-049).
+  rankingHeldAt          DateTime?
   awayTeam               Team                   @relation("AwayTeam", fields: [awayTeamId], references: [id])
   competition            Competition            @relation(fields: [competitionId], references: [id])
   homeTeam               Team                   @relation("HomeTeam", fields: [homeTeamId], references: [id])
   events                 MatchEvent[]
+  officialMutations      OfficialMatchMutation[]
   fantasyProcessedMatch  FantasyProcessedMatch?
   fantasySubstitutions   FantasySubstitution[]
   followedBy             FollowedMatch[]
@@ -640,21 +649,46 @@ model Match {
 }
 
 model MatchEvent {
-  id              String         @id @default(uuid())
+  id              String           @id @default(uuid())
   matchId         String
-  eslId           String?        @unique
+  eslId           String?          @unique
   type            MatchEventType
   minute          Int
   playerId        String?
   relatedPlayerId String?
-  createdAt       DateTime       @default(now())
-  match           Match          @relation(fields: [matchId], references: [id], onDelete: Cascade)
-  player          TeamMember?    @relation("MatchEventTeamMember", fields: [playerId], references: [id])
-  relatedPlayer   TeamMember?    @relation("MatchEventRelatedTeamMember", fields: [relatedPlayerId], references: [id])
+  source          MatchEventSource @default(ESL)
+  teamSide        MatchSide?
+  voidedAt        DateTime?
+  createdById     String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  match           Match            @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  player          TeamMember?      @relation("MatchEventTeamMember", fields: [playerId], references: [id])
+  relatedPlayer   TeamMember?      @relation("MatchEventRelatedTeamMember", fields: [relatedPlayerId], references: [id])
+  createdBy       User?            @relation("MatchEventCreator", fields: [createdById], references: [id], onDelete: SetNull)
 
   @@index([matchId, minute])
+  @@index([matchId, voidedAt])
   @@index([playerId])
   @@index([relatedPlayerId])
+  @@index([createdById])
+}
+
+model OfficialMatchMutation {
+  id               String   @id @default(uuid())
+  matchId          String
+  actorId          String
+  clientMutationId String
+  kind             String
+  payload          Json
+  resultVersion    Int
+  createdAt        DateTime @default(now())
+  match            Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  actor            User     @relation(fields: [actorId], references: [id])
+
+  @@unique([matchId, clientMutationId])
+  @@index([matchId])
+  @@index([actorId])
 }
 
 model FanWeek {
@@ -1542,6 +1576,21 @@ enum MatchStatus {
   LIVE
   FINISHED
   CANCELLED
+}
+
+enum MatchManagedBy {
+  ESL
+  STAFF
+}
+
+enum MatchEventSource {
+  ESL
+  STAFF
+}
+
+enum MatchSide {
+  HOME
+  AWAY
 }
 
 enum FanWeekStatus {

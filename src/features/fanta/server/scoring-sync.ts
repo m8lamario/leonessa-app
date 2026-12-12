@@ -2,7 +2,9 @@ import "server-only";
 
 import { Prisma } from "@prisma/client";
 
-import { syncLeonessaCup } from "@/features/cup/server";
+import { syncLeonessaCupRespectingStaffGrace } from "@/features/matches/server/ranking-after-grace";
+import { officialMatchEventsWhere } from "@/features/matches/lib/official-events";
+import { staffSettledMatchWhere } from "@/features/matches/lib/staff-grace";
 import {
   SANDBOX_SLUG,
   attachSandboxMatchday,
@@ -20,12 +22,17 @@ type ScoringMatch = Prisma.MatchGetPayload<{
 }>;
 
 function toScorableMatch(match: ScoringMatch): ScorableMatch {
+  const events = match.events.filter((event) => {
+    if (event.voidedAt) return false;
+    if (match.managedBy === "STAFF" && event.source === "ESL") return false;
+    return true;
+  });
   return {
     homeTeamId: match.homeTeamId,
     awayTeamId: match.awayTeamId,
     homeScore: match.homeScore,
     awayScore: match.awayScore,
-    events: match.events.map((event) => ({
+    events: events.map((event) => ({
       playerId: event.playerId,
       type: event.type,
     })),
@@ -212,15 +219,16 @@ export type FantasyScoringSyncResult = {
 
 export async function syncFantasyScoring(): Promise<FantasyScoringSyncResult> {
   const startedAt = Date.now();
-  const cupSync = await syncLeonessaCup();
+  const cupSync = await syncLeonessaCupRespectingStaffGrace();
   const matches = await prisma.match.findMany({
     where: {
       competitionId: cupSync.competitionId || undefined,
       status: "FINISHED",
       deletedAt: null,
       fantasyProcessedMatch: null,
+      AND: [staffSettledMatchWhere()],
     },
-    include: { events: true },
+    include: { events: { where: officialMatchEventsWhere() } },
     orderBy: { startAt: "asc" },
   });
   let matchesProcessed = 0;

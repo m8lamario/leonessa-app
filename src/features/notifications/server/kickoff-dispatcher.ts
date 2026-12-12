@@ -36,6 +36,7 @@ export async function dispatchDueMatchStartNotifications(now = new Date()) {
       id: true,
       startAt: true,
       status: true,
+      managedBy: true,
       homeTeamId: true,
       awayTeamId: true,
       homeTeam: { select: { name: true } },
@@ -70,7 +71,7 @@ export async function dispatchDueMatchStartNotifications(now = new Date()) {
     totals.dryRun += result.dryRun;
     processed += 1;
 
-    if (match.status === "SCHEDULED") {
+    if (match.status === "SCHEDULED" && match.managedBy !== "STAFF") {
       await prisma.match.update({
         where: { id: match.id },
         data: { status: "LIVE" },

@@ -53,6 +53,7 @@ Change policy: an agent may not silently contradict an ACCEPTED decision. It mus
 | ADR-046 | ACCEPTED | Fan extra #43: settimana Rome, snapshot senza replay, fonte candidati intercambiabile (eventi o admin), finishedAt nel tick, sostegno separato, `/player` autenticata, card pubbliche solo iniziali. Sync rose ESL rimandato. |
 | ADR-047 | ACCEPTED | Gol della settimana #43 PR2: upload Cloudinary firmato dal browser, type=upload (URL pubbliche di natura). Niente OG/share. `GoalClipRound` indipendente da `FanWeek.status`. |
 | ADR-048 | ACCEPTED | #46 PR A: school-rep richiede la verifica (niente `team.application.review`); organizer ha `role.assignment.scoped` (STAFF/SCHOOL_REP del proprio torneo); STAFF ha tabellino ufficiale; PLAYER solo da verifica. ADR-038 resta. |
+| ADR-049 | ACCEPTED | #46 PR B: console staff (`Match.managedBy`, `Match.version`, eventi void/source, finestra di grazia 5 min, riapertura FINISHED→LIVE). Punteggio derivato dagli eventi non annullati. Sync ESL non sovrascrive STAFF (updateMany condizionale). Kickoff push senza LIVE automatico per STAFF. |
 
 ## Provisional decisions requiring validation during execution
 
@@ -178,3 +179,13 @@ Consequences: `/admin/verifiche` è organizer/admin. La rosa (PR B) è dello sch
 Migration/rollback: catalogo additivo; `TeamApplication.reviewedById` additiva.
 Supersedes: none (chiude il gate “whether Representatives can directly approve” per questo torneo)
 Evidence: issue #46 decisioni Mario 12/12/2026, `permission-catalog.ts`, `role-assignment-service.ts`, `verification-service.ts`
+
+ID: ADR-049
+Date: 2026-12-12
+Status: ACCEPTED
+Context: Blocco 2 PR B. Console staff per tabellino ufficiale in parallelo a ESL. ADR-033 vieta overwrite silenzioso di ranking/pronostici/Fanta. Ranking-engine e kickoff-dispatcher sotto `src/features/cup/` non sono modificabili in questa PR.
+Decision: `Match.managedBy` è proprietà esclusiva (ESL | STAFF). Presa in carico staff: tabellino staff vuoto, niente import eventi ESL; se la partita ha già eventi ESL solo ADMIN con avviso. Ogni mutazione è transazionale, idempotente su `clientMutationId` per match, con `expectedVersion` (409 CONFLICT). Il punteggio home/away è ricalcolato dagli eventi non annullati (fonte unica). Eventi STAFF usano `source=STAFF` e `teamSide`. Undo = `voidedAt`. Fine partita scrive `FINISHED` + `finishedAt`. Riapertura FINISHED→LIVE solo entro 5 minuti da `finishedAt` (un poll MVP già aperto diventa SKIPPED). Finestra di grazia 5 min: settle pronostici, push risultato, ranking (`processFinishedMatches` dal fan-tick, non dal sync) e Fanta considerano una partita STAFF solo con `finishedAt <= now-5min`. Sync ESL: `updateMany` con `where { id, managedBy: "ESL" }`; se count 0 non tocca status/punteggio/finishedAt/eventi. Kickoff STAFF: push sì, stato LIVE no (dispatcher in `src/features/notifications/`, fuori da cup/). Helper unico `officialMatchEventsWhere` per i lettori MatchEvent fuori da cup/. Placeholder rosa: `TeamMember.userId` nullable + firstName/lastName; il rappresentante crea TEAM application PENDING, non approva.
+Consequences: ESL e staff non mischiano il tabellino. Ranking-engine resta invariato: il fan-tick tiene `rankingProcessed` sulle STAFF in finestra, chiama `processFinishedMatches`, poi rilascia. Il blocco usa `Match.rankingHeldAt` come token: si rilasciano solo le righe bloccate da quella esecuzione, e un blocco più vecchio di 10 minuti (funzione interrotta) viene rilasciato all'esecuzione successiva. Il poll MVP di una partita STAFF si apre solo dopo la finestra, così una riapertura non lo annulla. La console blocca il doppio tap in modo sincrono (ref + 1,5 s tra due gol) e tiene in coda solo gli errori di rete/5xx. Privacy #43: nomi completi solo autenticati; push/card con iniziali anche per placeholder.
+Migration/rollback: migration additiva (`MatchManagedBy`, `Match.version`, campi MatchEvent, `OfficialMatchMutation`, `TeamMember.userId` nullable). Nessun backfill, nessun drop.
+Supersedes: none (integra ADR-033 con finestra di grazia e proprietà managedBy; non introduce replay)
+Evidence: issue #46, `src/features/matches/server/official-mutation-service.ts`, `src/features/cup/server/sync-service.ts` (due punti)

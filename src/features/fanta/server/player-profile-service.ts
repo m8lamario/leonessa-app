@@ -1,5 +1,6 @@
 import "server-only";
 
+import { officialMatchEventsWhere } from "@/features/matches/lib/official-events";
 import { teamMemberDisplayName, teamMemberInitials } from "@/features/team/lib/display-name";
 import { prisma } from "@/lib/prisma";
 import { FORMATION_LIMITS } from "../constants/fanta";
@@ -87,8 +88,10 @@ type EntryRow = {
   schoolYear: string | null;
   avatarUrl: string | null;
   isVerifiedPlayer: boolean;
-  userId: string;
-  user: { name: string | null; surname: string | null };
+  userId: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  user: { name: string | null; surname: string | null } | null;
   team: { school: { name: string; shortName: string } };
 };
 
@@ -185,7 +188,10 @@ async function buildProfile(
         OR: [{ homeTeamId: entry.teamId }, { awayTeamId: entry.teamId }],
       },
       include: {
-        events: { where: { playerId: entry.id }, select: { type: true } },
+        events: {
+          where: { playerId: entry.id, ...officialMatchEventsWhere() },
+          select: { type: true },
+        },
         homeTeam: { select: { name: true, school: { select: { shortName: true } } } },
         awayTeam: { select: { name: true, school: { select: { shortName: true } } } },
       },
@@ -299,6 +305,8 @@ export async function getPlayerProfile(
       avatarUrl: true,
       isVerifiedPlayer: true,
       userId: true,
+      firstName: true,
+      lastName: true,
       user: { select: { name: true, surname: true } },
       team: { select: { school: { select: { name: true, shortName: true } } } },
     },
@@ -320,6 +328,8 @@ export async function getMyPlayerProfile(userId: string): Promise<PlayerProfileD
       avatarUrl: true,
       isVerifiedPlayer: true,
       userId: true,
+      firstName: true,
+      lastName: true,
       user: { select: { name: true, surname: true } },
       team: { select: { school: { select: { name: true, shortName: true } } } },
     },

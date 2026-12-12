@@ -1,5 +1,7 @@
 import "server-only";
 
+import { staffSettledMatchWhere } from "@/features/matches/lib/staff-grace";
+
 import { Prisma } from "@prisma/client";
 
 import { nextRomeMonday, previousRomeWeekKey, romeWeekBounds } from "@/features/challenges/lib/rome-day";
@@ -190,6 +192,8 @@ export async function openMvpPolls(now = new Date()) {
       finishedAt: { not: null },
       mvpPoll: { is: null },
       competition: { slug: CUP_SLUG, deletedAt: null },
+      // STAFF matches: wait the 5-min reopen window so a reopen does not kill the poll.
+      AND: [staffSettledMatchWhere(now)],
     },
     select: {
       id: true,

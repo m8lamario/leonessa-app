@@ -6,6 +6,8 @@ const member = {
   id: "player-1",
   jerseyNumber: 9,
   fantasyRole: "ATTACCANTE",
+  firstName: null,
+  lastName: null,
   user: { name: "Ada", surname: "Azzurri" },
   team: { name: "Fan CAL", school: { shortName: "CAL", primaryColor: "#305cff" } },
 };
@@ -28,5 +30,24 @@ describe("candidate source tagging", () => {
     expect(fromAdmin.source).toBe("ADMIN");
     expect(fromAdmin.goals).toBe(0);
     expect(JSON.stringify(fromAdmin)).not.toMatch(/Ada|Azzurri/);
+  });
+
+  it("uses placeholder initials when the member has no user account", () => {
+    const placeholder = snapshotFromMember(
+      {
+        id: "ph-1",
+        jerseyNumber: 9,
+        fantasyRole: "ATTACCANTE",
+        firstName: "Nora",
+        lastName: "Neri",
+        user: null,
+        team: { name: "Fan CAL", school: { shortName: "CAL", primaryColor: "#305cff" } },
+      },
+      stats,
+      1,
+      "EVENTS",
+    );
+    expect(placeholder.initials).toBe("NN");
+    expect(JSON.stringify(placeholder)).not.toMatch(/Nora|Neri/);
   });
 });

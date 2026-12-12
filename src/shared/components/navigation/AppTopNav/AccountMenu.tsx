@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
-import { signOut } from "next-auth/react";
+import { signOutClearingOfficialQueue } from "@/features/auth/lib/sign-out";
 import { Bell, ClipboardList, LayoutDashboard, LogOut, Settings, UserRound } from "lucide-react";
 import type { Route } from "next";
 
@@ -227,7 +227,7 @@ export function AccountMenu({
           <button
             className={styles.logout}
             data-menu-index={showSwitcher ? contexts.length + (controlCenterHref ? 5 : 4) : controlCenterHref ? 5 : 4}
-            onClick={() => void signOut({ callbackUrl: "/login" })}
+            onClick={() => void signOutClearingOfficialQueue("/login")}
             role="menuitem"
             type="button"
           >

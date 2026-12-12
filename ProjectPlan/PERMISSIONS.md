@@ -118,6 +118,7 @@ Legend: B = base seed; C = explicit grant only; S = also requires resource scope
 | Manage shifts/attendance | — | — | — | — | S | — | C/S | C |
 | Sponsor initiatives / aggregate reports | — | — | — | — | — | S | C | C |
 | Official match/events | — | — | — | B/S | B/S | — | C/S | C |
+| Staff console / managedBy STAFF (#46 PR B) | — | — | — | B/S | B/S | — | C/S | C |
 | Scoped role assignment (STAFF/SCHOOL_REP) | — | — | — | — | — | — | B/S | C |
 | Economy overview/transactions (read) | — | — | — | — | — | — | C | C |
 | Economy source/level/adjust / Fanta rewards | — | — | — | — | — | — | — | C |

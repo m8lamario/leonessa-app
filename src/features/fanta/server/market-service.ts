@@ -2,6 +2,7 @@ import "server-only";
 
 import { Prisma } from "@prisma/client";
 
+import { teamMemberDisplayName } from "@/features/team/lib/display-name";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { AppError } from "@/utils/errors";
@@ -642,6 +643,8 @@ export async function getMarketDashboard(userId: string): Promise<MarketDashboar
         fantasyValue: true,
         fantasyRole: true,
         _count: { select: { fantasySelections: true } },
+        firstName: true,
+        lastName: true,
         user: { select: { name: true, surname: true } },
         team: { select: { school: { select: { shortName: true } } } },
       },
@@ -656,6 +659,8 @@ export async function getMarketDashboard(userId: string): Promise<MarketDashboar
         createdAt: true,
         player: {
           select: {
+            firstName: true,
+            lastName: true,
             user: { select: { name: true, surname: true } },
             team: { select: { school: { select: { shortName: true } } } },
           },
@@ -681,7 +686,7 @@ export async function getMarketDashboard(userId: string): Promise<MarketDashboar
     const change = oldValue !== undefined ? player.fantasyValue - oldValue : 0;
     return {
       id: player.id,
-      name: [player.user.name, player.user.surname].filter(Boolean).join(" ") || "Giocatore",
+      name: teamMemberDisplayName(player),
       school: player.team.school.shortName,
       role: (fantasyRoles.includes(player.fantasyRole as FantasyRole)
         ? player.fantasyRole
@@ -723,9 +728,7 @@ export async function getMarketDashboard(userId: string): Promise<MarketDashboar
     trending: { rising, falling },
     history: history.map((entry) => ({
       playerId: entry.playerId,
-      name:
-        [entry.player.user.name, entry.player.user.surname].filter(Boolean).join(" ") ||
-        "Giocatore",
+      name: teamMemberDisplayName(entry.player),
       school: entry.player.team.school.shortName,
       oldValue: entry.oldValue,
       newValue: entry.newValue,
@@ -744,6 +747,8 @@ export async function getFantasyTeamWithSquad(userId: string, round?: number) {
             select: {
               fantasyValue: true,
               fantasyStat: { select: { totalPoints: true } },
+              firstName: true,
+              lastName: true,
               user: { select: { name: true, surname: true } },
               team: { select: { school: { select: { shortName: true } } } },
             },
@@ -784,9 +789,7 @@ export async function getFantasyTeamWithSquad(userId: string, round?: number) {
     squad: team.players.map((selection) => ({
       id: selection.id,
       playerId: selection.playerId,
-      name:
-        [selection.player.user.name, selection.player.user.surname].filter(Boolean).join(" ") ||
-        "Giocatore",
+      name: teamMemberDisplayName(selection.player),
       school: selection.player.team.school.shortName,
       role: selection.role,
       status: selection.status,
