@@ -10,7 +10,19 @@ import {
 import type { AuthorizationPrincipal } from "@/features/auth/server/principal-service";
 import { LEONESSA_CUP_CANONICAL_SLUG } from "@/features/cup/lib/competition-identifiers";
 import { GOAL_MINUTE_MAX, GOAL_MINUTE_MIN, isRequiredGoalMinute } from "@/features/matches/lib/goal-minute";
+import { buildOfficialEventRows } from "@/features/matches/lib/official-event-rows";
 import { officialMatchEventsWhere } from "@/features/matches/lib/official-events";
+import {
+  STATE_MUTATION_KINDS,
+  type OfficialMutationKind,
+} from "@/features/matches/lib/official-mutation-kinds";
+import {
+  SETTLEMENT_ALERT_KINDS,
+  assertCardPlayerRules,
+  assertGoalAssistRules,
+  isAssistChildVoidForbidden,
+  normalizedOptionalId,
+} from "@/features/matches/lib/official-mutation-rules";
 import type { OfficialEventRow, OfficialMatchSnapshot } from "@/features/matches/lib/official-types";
 import { projectOfficialScore } from "@/features/matches/lib/score-projection";
 import { STAFF_GRACE_MS, isStaffInsideGraceWindow } from "@/features/matches/lib/staff-grace";
@@ -21,16 +33,7 @@ import { AppError } from "@/utils/errors";
 export const OFFICIAL_MUTATION_RATE_LIMIT = 60;
 export const OFFICIAL_MUTATION_WINDOW_MS = 5 * 60 * 1000;
 
-export type OfficialMutationKind =
-  | "TAKEOVER"
-  | "START"
-  | "GOAL"
-  | "OWN_GOAL"
-  | "VOID_EVENT"
-  | "FINISH"
-  | "REOPEN";
-
-const STATE_KINDS = new Set<OfficialMutationKind>(["TAKEOVER", "START", "FINISH", "REOPEN"]);
+export type { OfficialMutationKind };
 
 export type OfficialMutationInput = {
   principal: AuthorizationPrincipal;
@@ -40,6 +43,7 @@ export type OfficialMutationInput = {
   kind: OfficialMutationKind;
   teamSide?: MatchSide;
   playerId?: string | null;
+  assistPlayerId?: string | null;
   minute?: number;
   eventId?: string;
   requestId?: string;
@@ -90,7 +94,9 @@ const memberNameSelect = {
 } as const;
 
 function permissionForKind(kind: OfficialMutationKind) {
-  return STATE_KINDS.has(kind) ? ("match.official.update" as const) : ("match.event.manage" as const);
+  return STATE_MUTATION_KINDS.has(kind)
+    ? ("match.official.update" as const)
+    : ("match.event.manage" as const);
 }
 
 function assertMatchWrite(
@@ -136,6 +142,7 @@ async function loadSnapshot(
           source: true,
           voidedAt: true,
           playerId: true,
+          parentEventId: true,
           player: { select: memberNameSelect },
         },
         orderBy: [{ minute: "asc" }, { createdAt: "asc" }],
@@ -192,16 +199,19 @@ async function loadSnapshot(
     reopenSecondsLeft,
     eslEventCount,
     takeoverRequiresAdmin: eslEventCount > 0,
-    events: match.events.map((event) => ({
-      id: event.id,
-      type: event.type,
-      minute: event.minute,
-      teamSide: event.teamSide,
-      source: event.source,
-      voidedAt: event.voidedAt?.toISOString() ?? null,
-      playerId: event.playerId,
-      playerName: event.player ? teamMemberDisplayName(event.player) : null,
-    })),
+    events: buildOfficialEventRows(
+      match.events.map((event) => ({
+        id: event.id,
+        type: event.type,
+        minute: event.minute,
+        teamSide: event.teamSide,
+        source: event.source,
+        voidedAt: event.voidedAt,
+        playerId: event.playerId,
+        parentEventId: event.parentEventId,
+        playerName: event.player ? teamMemberDisplayName(event.player) : null,
+      })),
+    ),
     homeRoster: homeRoster.map((row) => ({
       id: row.id,
       name: teamMemberDisplayName(row),
@@ -264,7 +274,7 @@ async function maybeAlertAfterSettlement(
   kind: OfficialMutationKind,
   actorId: string,
 ) {
-  if (kind !== "VOID_EVENT" && kind !== "GOAL" && kind !== "OWN_GOAL") return;
+  if (!SETTLEMENT_ALERT_KINDS.has(kind)) return;
   const [settledPrediction, fantasyClaim, mvpPoll] = await Promise.all([
     client.matchPrediction.findFirst({
       where: {
@@ -311,6 +321,23 @@ function assertMinute(minute: number | undefined) {
   return minute;
 }
 
+async function assertActiveSidePlayer(
+  client: Prisma.TransactionClient,
+  match: MatchRow,
+  teamSide: MatchSide,
+  playerId: string,
+  message: string,
+) {
+  const teamId = teamSide === "HOME" ? match.homeTeamId : match.awayTeamId;
+  const member = await client.teamMember.findFirst({
+    where: { id: playerId, teamId, leftAt: null, role: "PLAYER" },
+    select: { id: true },
+  });
+  if (!member) {
+    throw new AppError("BAD_REQUEST", message, 400);
+  }
+}
+
 async function assertScorer(
   client: Prisma.TransactionClient,
   match: MatchRow,
@@ -318,14 +345,13 @@ async function assertScorer(
   playerId: string | null | undefined,
 ) {
   if (!playerId) return;
-  const teamId = teamSide === "HOME" ? match.homeTeamId : match.awayTeamId;
-  const member = await client.teamMember.findFirst({
-    where: { id: playerId, teamId, leftAt: null, role: "PLAYER" },
-    select: { id: true },
-  });
-  if (!member) {
-    throw new AppError("BAD_REQUEST", "Il marcatore non appartiene alla squadra di quel lato.", 400);
-  }
+  await assertActiveSidePlayer(
+    client,
+    match,
+    teamSide,
+    playerId,
+    "Il marcatore non appartiene alla squadra di quel lato.",
+  );
 }
 
 export async function applyOfficialMutation(input: OfficialMutationInput): Promise<OfficialMatchSnapshot> {
@@ -336,9 +362,16 @@ export async function applyOfficialMutation(input: OfficialMutationInput): Promi
   if (!Number.isInteger(input.expectedVersion) || input.expectedVersion < 0) {
     throw new AppError("BAD_REQUEST", "expectedVersion non valida.", 400);
   }
-  if (input.kind === "GOAL" || input.kind === "OWN_GOAL") {
+  if (
+    input.kind === "GOAL" ||
+    input.kind === "OWN_GOAL" ||
+    input.kind === "YELLOW_CARD" ||
+    input.kind === "RED_CARD"
+  ) {
     assertMinute(input.minute);
   }
+  assertGoalAssistRules(input);
+  assertCardPlayerRules(input);
 
   const existingMatch = await prisma.match.findFirst({
     where: { id: input.matchId, deletedAt: null },
@@ -451,23 +484,82 @@ export async function applyOfficialMutation(input: OfficialMutationInput): Promi
             throw new AppError("BAD_REQUEST", "Il lato (casa/ospiti) è obbligatorio.", 400);
           }
           const minute = assertMinute(input.minute);
-          await assertScorer(tx, match, input.teamSide, input.playerId);
+          const playerId = normalizedOptionalId(input.playerId);
+          const assistPlayerId = normalizedOptionalId(input.assistPlayerId);
+          await assertScorer(tx, match, input.teamSide, playerId);
+          if (assistPlayerId) {
+            await assertActiveSidePlayer(
+              tx,
+              match,
+              input.teamSide,
+              assistPlayerId,
+              "L'assistente non appartiene alla squadra di quel lato.",
+            );
+          }
           eventType = input.kind === "OWN_GOAL" ? "OWN_GOAL" : "GOAL";
+          const goal = await tx.matchEvent.create({
+            data: {
+              matchId: match.id,
+              type: eventType,
+              minute,
+              teamSide: input.teamSide,
+              playerId,
+              source: "STAFF",
+              createdById: input.principal.userId,
+            },
+            select: { id: true },
+          });
+          if (assistPlayerId) {
+            await tx.matchEvent.create({
+              data: {
+                matchId: match.id,
+                type: "ASSIST",
+                minute,
+                teamSide: input.teamSide,
+                playerId: assistPlayerId,
+                relatedPlayerId: playerId,
+                parentEventId: goal.id,
+                source: "STAFF",
+                createdById: input.principal.userId,
+              },
+            });
+          }
+          const score = await recalcScore(tx, { ...match, managedBy: "STAFF" });
+          await tx.match.update({
+            where: { id: match.id },
+            data: { homeScore: score.homeScore, awayScore: score.awayScore },
+          });
+          await maybeAlertAfterSettlement(tx, match, input.kind, input.principal.userId);
+        } else if (input.kind === "YELLOW_CARD" || input.kind === "RED_CARD") {
+          if (match.status !== "LIVE") {
+            throw new AppError("CONFLICT", "Si può ammonire o espellere solo a partita in corso.", 409);
+          }
+          if (input.teamSide !== "HOME" && input.teamSide !== "AWAY") {
+            throw new AppError("BAD_REQUEST", "Il lato (casa/ospiti) è obbligatorio.", 400);
+          }
+          const minute = assertMinute(input.minute);
+          const playerId = normalizedOptionalId(input.playerId);
+          if (!playerId) {
+            throw new AppError("BAD_REQUEST", "Il giocatore è obbligatorio per un cartellino.", 400);
+          }
+          await assertActiveSidePlayer(
+            tx,
+            match,
+            input.teamSide,
+            playerId,
+            "Il giocatore non appartiene alla squadra di quel lato.",
+          );
+          eventType = input.kind === "YELLOW_CARD" ? "YELLOW_CARD" : "RED_CARD";
           await tx.matchEvent.create({
             data: {
               matchId: match.id,
               type: eventType,
               minute,
               teamSide: input.teamSide,
-              playerId: input.playerId ?? null,
+              playerId,
               source: "STAFF",
               createdById: input.principal.userId,
             },
-          });
-          const score = await recalcScore(tx, { ...match, managedBy: "STAFF" });
-          await tx.match.update({
-            where: { id: match.id },
-            data: { homeScore: score.homeScore, awayScore: score.awayScore },
           });
           await maybeAlertAfterSettlement(tx, match, input.kind, input.principal.userId);
         } else if (input.kind === "VOID_EVENT") {
@@ -476,15 +568,28 @@ export async function applyOfficialMutation(input: OfficialMutationInput): Promi
           }
           const event = await tx.matchEvent.findFirst({
             where: { id: input.eventId, matchId: match.id, source: "STAFF", voidedAt: null },
-            select: { id: true },
+            select: { id: true, type: true, parentEventId: true },
           });
           if (!event) {
             throw new AppError("NOT_FOUND", "Evento non trovato o già annullato.", 404);
+          }
+          if (isAssistChildVoidForbidden(event)) {
+            throw new AppError(
+              "CONFLICT",
+              "Non si può annullare un assist separatamente: annulla il gol.",
+              409,
+            );
           }
           await tx.matchEvent.update({
             where: { id: event.id },
             data: { voidedAt: now },
           });
+          if (event.type === "GOAL") {
+            await tx.matchEvent.updateMany({
+              where: { parentEventId: event.id, voidedAt: null },
+              data: { voidedAt: now },
+            });
+          }
           const score = await recalcScore(tx, { ...match, managedBy: "STAFF" });
           await tx.match.update({
             where: { id: match.id },
@@ -538,6 +643,7 @@ export async function applyOfficialMutation(input: OfficialMutationInput): Promi
           kind: input.kind,
           teamSide: input.teamSide ?? null,
           playerId: input.playerId ?? null,
+          assistPlayerId: input.assistPlayerId ?? null,
           minute: input.minute ?? null,
           eventId: input.eventId ?? null,
           expectedVersion: input.expectedVersion,

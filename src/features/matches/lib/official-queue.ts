@@ -6,6 +6,7 @@ export type QueuedOfficialMutation = {
   expectedVersion: number;
   teamSide?: "HOME" | "AWAY";
   playerId?: string | null;
+  assistPlayerId?: string | null;
   minute?: number;
   eventId?: string;
 };

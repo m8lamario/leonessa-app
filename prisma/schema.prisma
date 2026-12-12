@@ -656,6 +656,7 @@ model MatchEvent {
   minute          Int
   playerId        String?
   relatedPlayerId String?
+  parentEventId   String?
   source          MatchEventSource @default(ESL)
   teamSide        MatchSide?
   voidedAt        DateTime?
@@ -666,12 +667,15 @@ model MatchEvent {
   player          TeamMember?      @relation("MatchEventTeamMember", fields: [playerId], references: [id])
   relatedPlayer   TeamMember?      @relation("MatchEventRelatedTeamMember", fields: [relatedPlayerId], references: [id])
   createdBy       User?            @relation("MatchEventCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  parentEvent     MatchEvent?      @relation("MatchEventChildren", fields: [parentEventId], references: [id], onDelete: SetNull)
+  childEvents     MatchEvent[]     @relation("MatchEventChildren")
 
   @@index([matchId, minute])
   @@index([matchId, voidedAt])
   @@index([playerId])
   @@index([relatedPlayerId])
   @@index([createdById])
+  @@index([parentEventId])
 }
 
 model OfficialMatchMutation {

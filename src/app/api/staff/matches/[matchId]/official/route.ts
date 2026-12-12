@@ -3,7 +3,8 @@ import { z } from "zod";
 
 import { CAPABILITY } from "@/features/auth/lib/route-capabilities";
 import { requireScopedWrite } from "@/features/auth/server/guards";
-import { GOAL_MINUTE_MAX, GOAL_MINUTE_MIN } from "@/features/matches/lib/goal-minute";
+import { STATE_MUTATION_KINDS } from "@/features/matches/lib/official-mutation-kinds";
+import { officialMutationBodySchema } from "@/features/matches/lib/official-mutation-schema";
 import {
   OfficialVersionConflictError,
   applyOfficialMutation,
@@ -15,31 +16,11 @@ import { assertSameOrigin, createRequestId, jsonError } from "@/utils/http";
 
 export const dynamic = "force-dynamic";
 
-const bodySchema = z
-  .object({
-    clientMutationId: z.string().uuid(),
-    expectedVersion: z.number().int().min(0),
-    kind: z.enum(["TAKEOVER", "START", "GOAL", "OWN_GOAL", "VOID_EVENT", "FINISH", "REOPEN"]),
-    teamSide: z.enum(["HOME", "AWAY"]).optional(),
-    playerId: z.string().min(1).nullable().optional(),
-    minute: z.number().int().min(GOAL_MINUTE_MIN).max(GOAL_MINUTE_MAX).optional(),
-    eventId: z.string().min(1).optional(),
-  })
-  .superRefine((value, ctx) => {
-    if ((value.kind === "GOAL" || value.kind === "OWN_GOAL") && value.minute === undefined) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["minute"],
-        message: "Il minuto è obbligatorio.",
-      });
-    }
-  });
-
 function permissionForKind(kind: OfficialMutationKind) {
-  if (kind === "GOAL" || kind === "OWN_GOAL" || kind === "VOID_EVENT") {
-    return CAPABILITY.matchEventManage;
+  if (STATE_MUTATION_KINDS.has(kind)) {
+    return CAPABILITY.matchOfficialUpdate;
   }
-  return CAPABILITY.matchOfficialUpdate;
+  return CAPABILITY.matchEventManage;
 }
 
 export async function POST(request: Request, context: { params: Promise<{ matchId: string }> }) {
@@ -60,7 +41,7 @@ export async function POST(request: Request, context: { params: Promise<{ matchI
     } catch {
       throw new AppError("BAD_REQUEST", "JSON non valido.", 400);
     }
-    const body = bodySchema.parse(payload);
+    const body = officialMutationBodySchema.parse(payload);
     const principal = await requireScopedWrite(permissionForKind(body.kind), {
       competitionId: match.competitionId,
     });
@@ -72,6 +53,7 @@ export async function POST(request: Request, context: { params: Promise<{ matchI
       kind: body.kind,
       teamSide: body.teamSide,
       playerId: body.playerId,
+      assistPlayerId: body.assistPlayerId,
       minute: body.minute,
       eventId: body.eventId,
       requestId,

@@ -7,6 +7,12 @@ export type OfficialEventRow = {
   voidedAt: string | null;
   playerId: string | null;
   playerName: string | null;
+  /** TeamMember id of the live child ASSIST, if any. */
+  assistPlayerId: string | null;
+  /** Display name of the live child ASSIST. */
+  assistName: string | null;
+  /** Alias of `assistName` for the console list. */
+  assist: string | null;
 };
 
 export type OfficialRosterPlayer = {

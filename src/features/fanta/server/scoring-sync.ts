@@ -13,7 +13,8 @@ import {
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { resolveEffectiveLineup } from "../lib/lineup-resolver";
-import { computeMatchScoring, getMatchdayRound, type ScorableMatch } from "../lib/scoring-engine";
+import { computeMatchScoring, getMatchdayRound } from "../lib/scoring-engine";
+import { toScorableMatch } from "../lib/to-scorable-match";
 import { getPlayedPlayerIdsForMatch } from "./participation-provider";
 import { evaluateScoringAchievementsSafely } from "./social-service";
 
@@ -21,23 +22,7 @@ type ScoringMatch = Prisma.MatchGetPayload<{
   include: { events: true };
 }>;
 
-function toScorableMatch(match: ScoringMatch): ScorableMatch {
-  const events = match.events.filter((event) => {
-    if (event.voidedAt) return false;
-    if (match.managedBy === "STAFF" && event.source === "ESL") return false;
-    return true;
-  });
-  return {
-    homeTeamId: match.homeTeamId,
-    awayTeamId: match.awayTeamId,
-    homeScore: match.homeScore,
-    awayScore: match.awayScore,
-    events: events.map((event) => ({
-      playerId: event.playerId,
-      type: event.type,
-    })),
-  };
-}
+export { toScorableMatch };
 
 export type ProcessMatchOptions = {
   /** Override participation. `undefined` uses the default provider. */

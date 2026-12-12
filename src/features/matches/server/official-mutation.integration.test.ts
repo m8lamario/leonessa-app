@@ -51,10 +51,14 @@ const { ensurePermissionCatalogReady, resolvePrincipal } = await import(
 );
 const { applyOfficialMutation } = await import("./official-mutation-service");
 const { eventCandidateSource } = await import("@/features/fan/server/candidate-source");
+const { toScorableMatch } = await import("@/features/fanta/lib/to-scorable-match");
+const { officialMatchEventsWhere } = await import("@/features/matches/lib/official-events");
 const { settleDuePredictions } = await import("@/features/predictions/server/prediction-service");
+const { getPlayerWorkspace } = await import("@/features/team/server/player-workspace-service");
 const { LEONESSA_CUP_CANONICAL_SLUG } = await import(
   "@/features/cup/lib/competition-identifiers"
 );
+const { romeWeekBounds, romeWeekKey } = await import("@/features/challenges/lib/rome-day");
 
 const ids: {
   school?: string;
@@ -65,21 +69,30 @@ const ids: {
   admin?: string;
   player?: string;
   member?: string;
+  assistant?: string;
+  awayMember?: string;
+  rep?: string;
+  workspaceUser?: string;
   match?: string;
   eslMatch?: string;
   graceMatch?: string;
 } = {};
+const extraMatchIds: string[] = [];
 
 async function cleanup() {
-  const userIds = [ids.staff, ids.admin, ids.player].filter(Boolean) as string[];
-  const matchIds = [ids.match, ids.eslMatch, ids.graceMatch].filter(Boolean) as string[];
+  const userIds = [ids.staff, ids.admin, ids.player, ids.rep, ids.workspaceUser].filter(
+    Boolean,
+  ) as string[];
+  const matchIds = [ids.match, ids.eslMatch, ids.graceMatch, ...extraMatchIds].filter(
+    Boolean,
+  ) as string[];
+  const memberIds = [ids.member, ids.assistant, ids.awayMember].filter(Boolean) as string[];
   if (matchIds.length) {
     await prisma.officialMatchMutation.deleteMany({ where: { matchId: { in: matchIds } } });
     await prisma.matchEvent.deleteMany({ where: { matchId: { in: matchIds } } });
     await prisma.matchPrediction.deleteMany({ where: { matchId: { in: matchIds } } });
     await prisma.match.deleteMany({ where: { id: { in: matchIds } } });
   }
-  if (ids.member) await prisma.teamMember.deleteMany({ where: { id: ids.member } });
   if (userIds.length) {
     await prisma.auditLog.deleteMany({ where: { actorId: { in: userIds } } });
     await prisma.notification.deleteMany({ where: { userId: { in: userIds } } });
@@ -88,8 +101,17 @@ async function cleanup() {
     await prisma.userLPBalance.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.userXPBalance.deleteMany({ where: { userId: { in: userIds } } });
     await prisma.userRole.deleteMany({ where: { userId: { in: userIds } } });
+  }
+  if (memberIds.length) {
+    await prisma.teamMember.updateMany({
+      where: { id: { in: memberIds } },
+      data: { userId: null },
+    });
+  }
+  if (userIds.length) {
     await prisma.user.deleteMany({ where: { id: { in: userIds } } });
   }
+  if (memberIds.length) await prisma.teamMember.deleteMany({ where: { id: { in: memberIds } } });
   if (ids.home) await prisma.team.deleteMany({ where: { id: ids.home } });
   if (ids.away) await prisma.team.deleteMany({ where: { id: ids.away } });
   if (ids.school) await prisma.school.deleteMany({ where: { id: ids.school } });
@@ -153,6 +175,54 @@ describe.skipIf(!ready)("official match mutations (postgres)", () => {
         isVerifiedPlayer: true,
       },
     });
+    const assistant = await prisma.teamMember.create({
+      data: {
+        teamId: home.id,
+        firstName: "Alex",
+        lastName: "Assist",
+        role: "PLAYER",
+        jerseyNumber: 10,
+        isVerifiedPlayer: true,
+      },
+    });
+    const awayMember = await prisma.teamMember.create({
+      data: {
+        teamId: away.id,
+        firstName: "Omar",
+        lastName: "Ospiti",
+        role: "PLAYER",
+        jerseyNumber: 7,
+      },
+    });
+    const workspaceUser = await prisma.user.create({
+      data: {
+        email: `staff-ws-${suffix}@example.com`,
+        name: "Alex",
+        surname: "Assist",
+        schoolId: school.id,
+        roles: { create: { role: "PLAYER", isPrimary: true, teamMemberId: assistant.id } },
+      },
+    });
+    await prisma.teamMember.update({
+      where: { id: assistant.id },
+      data: { userId: workspaceUser.id },
+    });
+    const rep = await prisma.user.create({
+      data: {
+        email: `staff-rep-${suffix}@example.com`,
+        name: "Rita",
+        surname: "Rep",
+        schoolId: school.id,
+        roles: {
+          create: {
+            role: "SCHOOL_REP",
+            isPrimary: true,
+            schoolId: school.id,
+            competitionId: cup.id,
+          },
+        },
+      },
+    });
     const match = await prisma.match.create({
       data: {
         competitionId: cup.id,
@@ -183,6 +253,10 @@ describe.skipIf(!ready)("official match mutations (postgres)", () => {
     ids.staff = staff.id;
     ids.player = player.id;
     ids.member = member.id;
+    ids.assistant = assistant.id;
+    ids.awayMember = awayMember.id;
+    ids.workspaceUser = workspaceUser.id;
+    ids.rep = rep.id;
     ids.match = match.id;
     ids.eslMatch = eslMatch.id;
   });
@@ -545,5 +619,375 @@ describe.skipIf(!ready)("official match mutations (postgres)", () => {
     await prisma.officialMatchMutation.deleteMany({ where: { matchId: match.id } });
     await prisma.matchEvent.deleteMany({ where: { matchId: match.id } });
     await prisma.match.delete({ where: { id: match.id } });
+  });
+
+  async function createLiveStaffMatch() {
+    const match = await prisma.match.create({
+      data: {
+        competitionId: ids.cup!,
+        homeTeamId: ids.home!,
+        awayTeamId: ids.away!,
+        startAt: new Date(),
+        status: "LIVE",
+        managedBy: "STAFF",
+      },
+    });
+    extraMatchIds.push(match.id);
+    return match;
+  }
+
+  it("creates a separate ASSIST event, is idempotent, and hides it from the snapshot list", async () => {
+    const staff = await resolvePrincipal(ids.staff!);
+    if (!staff) throw new Error("staff principal");
+    const match = await createLiveStaffMatch();
+    const mutationId = randomUUID();
+    const scored = await applyOfficialMutation({
+      principal: staff,
+      matchId: match.id,
+      clientMutationId: mutationId,
+      expectedVersion: 0,
+      kind: "GOAL",
+      teamSide: "HOME",
+      playerId: ids.member,
+      assistPlayerId: ids.assistant,
+      minute: 14,
+    });
+    expect(scored.homeScore).toBe(1);
+    expect(scored.events.filter((event) => event.type === "GOAL")).toHaveLength(1);
+    expect(scored.events.some((event) => event.type === "ASSIST")).toBe(false);
+    expect(scored.events[0]).toMatchObject({
+      type: "GOAL",
+      assistName: "Alex Assist",
+      assist: "Alex Assist",
+      assistPlayerId: ids.assistant,
+    });
+    const replay = await applyOfficialMutation({
+      principal: staff,
+      matchId: match.id,
+      clientMutationId: mutationId,
+      expectedVersion: 0,
+      kind: "GOAL",
+      teamSide: "HOME",
+      playerId: ids.member,
+      assistPlayerId: ids.assistant,
+      minute: 14,
+    });
+    expect(replay.homeScore).toBe(1);
+    const dbEvents = await prisma.matchEvent.findMany({
+      where: { matchId: match.id, ...officialMatchEventsWhere() },
+      select: { id: true, type: true, playerId: true, parentEventId: true, relatedPlayerId: true },
+    });
+    expect(dbEvents.filter((event) => event.type === "GOAL")).toHaveLength(1);
+    expect(dbEvents.filter((event) => event.type === "ASSIST")).toHaveLength(1);
+    const assist = dbEvents.find((event) => event.type === "ASSIST");
+    const goal = dbEvents.find((event) => event.type === "GOAL");
+    expect(assist).toMatchObject({
+      playerId: ids.assistant,
+      relatedPlayerId: ids.member,
+      parentEventId: goal?.id,
+    });
+  });
+
+  it("rejects assist on own goal, without scorer, same player, or other team", async () => {
+    const staff = await resolvePrincipal(ids.staff!);
+    if (!staff) throw new Error("staff principal");
+    const match = await createLiveStaffMatch();
+    await expect(
+      applyOfficialMutation({
+        principal: staff,
+        matchId: match.id,
+        clientMutationId: randomUUID(),
+        expectedVersion: 0,
+        kind: "OWN_GOAL",
+        teamSide: "HOME",
+        playerId: ids.member,
+        assistPlayerId: ids.assistant,
+        minute: 15,
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(
+      applyOfficialMutation({
+        principal: staff,
+        matchId: match.id,
+        clientMutationId: randomUUID(),
+        expectedVersion: 0,
+        kind: "GOAL",
+        teamSide: "HOME",
+        assistPlayerId: ids.assistant,
+        minute: 16,
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(
+      applyOfficialMutation({
+        principal: staff,
+        matchId: match.id,
+        clientMutationId: randomUUID(),
+        expectedVersion: 0,
+        kind: "GOAL",
+        teamSide: "HOME",
+        playerId: ids.member,
+        assistPlayerId: ids.member,
+        minute: 17,
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(
+      applyOfficialMutation({
+        principal: staff,
+        matchId: match.id,
+        clientMutationId: randomUUID(),
+        expectedVersion: 0,
+        kind: "GOAL",
+        teamSide: "HOME",
+        playerId: ids.member,
+        assistPlayerId: ids.awayMember,
+        minute: 18,
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    const leftover = await prisma.matchEvent.findMany({
+      where: { matchId: match.id, ...officialMatchEventsWhere() },
+    });
+    expect(leftover).toHaveLength(0);
+  });
+
+  it("voids the child assist with the goal and forbids voiding the assist alone", async () => {
+    const staff = await resolvePrincipal(ids.staff!);
+    if (!staff) throw new Error("staff principal");
+    const match = await createLiveStaffMatch();
+    const scored = await applyOfficialMutation({
+      principal: staff,
+      matchId: match.id,
+      clientMutationId: randomUUID(),
+      expectedVersion: 0,
+      kind: "GOAL",
+      teamSide: "HOME",
+      playerId: ids.member,
+      assistPlayerId: ids.assistant,
+      minute: 21,
+    });
+    const assistRow = await prisma.matchEvent.findFirst({
+      where: { matchId: match.id, type: "ASSIST", ...officialMatchEventsWhere() },
+      select: { id: true },
+    });
+    expect(assistRow).toBeTruthy();
+    await expect(
+      applyOfficialMutation({
+        principal: staff,
+        matchId: match.id,
+        clientMutationId: randomUUID(),
+        expectedVersion: scored.version,
+        kind: "VOID_EVENT",
+        eventId: assistRow!.id,
+      }),
+    ).rejects.toMatchObject({ code: "CONFLICT", status: 409 });
+    const undone = await applyOfficialMutation({
+      principal: staff,
+      matchId: match.id,
+      clientMutationId: randomUUID(),
+      expectedVersion: scored.version,
+      kind: "VOID_EVENT",
+      eventId: scored.events[0]!.id,
+    });
+    expect(undone.homeScore).toBe(0);
+    expect(undone.events).toEqual([]);
+    const liveEvents = await prisma.matchEvent.findMany({
+      where: { matchId: match.id, ...officialMatchEventsWhere() },
+    });
+    expect(liveEvents).toHaveLength(0);
+  });
+
+  it("records cards without changing the score and voids them", async () => {
+    const staff = await resolvePrincipal(ids.staff!);
+    if (!staff) throw new Error("staff principal");
+    const match = await createLiveStaffMatch();
+    const yellow = await applyOfficialMutation({
+      principal: staff,
+      matchId: match.id,
+      clientMutationId: randomUUID(),
+      expectedVersion: 0,
+      kind: "YELLOW_CARD",
+      teamSide: "HOME",
+      playerId: ids.assistant,
+      minute: 33,
+    });
+    expect(yellow.homeScore).toBe(0);
+    expect(yellow.awayScore).toBe(0);
+    expect(yellow.events.some((event) => event.type === "YELLOW_CARD")).toBe(true);
+    const red = await applyOfficialMutation({
+      principal: staff,
+      matchId: match.id,
+      clientMutationId: randomUUID(),
+      expectedVersion: yellow.version,
+      kind: "RED_CARD",
+      teamSide: "AWAY",
+      playerId: ids.awayMember,
+      minute: 70,
+    });
+    expect(red.homeScore).toBe(0);
+    expect(red.events.filter((event) => event.type === "RED_CARD")).toHaveLength(1);
+    const cardId = red.events.find((event) => event.type === "YELLOW_CARD")?.id;
+    const cleared = await applyOfficialMutation({
+      principal: staff,
+      matchId: match.id,
+      clientMutationId: randomUUID(),
+      expectedVersion: red.version,
+      kind: "VOID_EVENT",
+      eventId: cardId,
+    });
+    expect(cleared.events.filter((event) => event.type === "YELLOW_CARD")).toHaveLength(0);
+    expect(cleared.events.filter((event) => event.type === "RED_CARD")).toHaveLength(1);
+    expect(cleared.homeScore).toBe(0);
+  });
+
+  it("forbids a school representative from recording events", async () => {
+    const rep = await resolvePrincipal(ids.rep!);
+    if (!rep) throw new Error("rep principal");
+    const match = await createLiveStaffMatch();
+    await expect(
+      applyOfficialMutation({
+        principal: rep,
+        matchId: match.id,
+        clientMutationId: randomUUID(),
+        expectedVersion: 0,
+        kind: "GOAL",
+        teamSide: "HOME",
+        playerId: ids.member,
+        minute: 10,
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN", status: 403 });
+    await expect(
+      applyOfficialMutation({
+        principal: rep,
+        matchId: match.id,
+        clientMutationId: randomUUID(),
+        expectedVersion: 0,
+        kind: "YELLOW_CARD",
+        teamSide: "HOME",
+        playerId: ids.assistant,
+        minute: 11,
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN", status: 403 });
+  });
+
+  it("feeds assist, cards and voided goals into fanta, POTW and player stats", async () => {
+    const staff = await resolvePrincipal(ids.staff!);
+    const workspace = await resolvePrincipal(ids.workspaceUser!);
+    if (!staff || !workspace) throw new Error("principals");
+    const match = await createLiveStaffMatch();
+    const scored = await applyOfficialMutation({
+      principal: staff,
+      matchId: match.id,
+      clientMutationId: randomUUID(),
+      expectedVersion: 0,
+      kind: "GOAL",
+      teamSide: "HOME",
+      playerId: ids.member,
+      assistPlayerId: ids.assistant,
+      minute: 9,
+    });
+    const loaded = await prisma.match.findUniqueOrThrow({
+      where: { id: match.id },
+      include: { events: { where: officialMatchEventsWhere() } },
+    });
+    const scorable = toScorableMatch(loaded);
+    expect(scorable.events.some((event) => event.type === "ASSIST" && event.playerId === ids.assistant)).toBe(
+      true,
+    );
+
+    const runtimeCup = await prisma.competition.findFirst({
+      where: { slug: LEONESSA_CUP_CANONICAL_SLUG },
+      select: { id: true },
+    });
+    async function withRuntimeCup<T>(run: () => Promise<T>): Promise<T | undefined> {
+      if (!runtimeCup) return undefined;
+      await prisma.match.update({
+        where: { id: match.id },
+        data: { competitionId: runtimeCup.id },
+      });
+      try {
+        return await run();
+      } finally {
+        await prisma.match.update({
+          where: { id: match.id },
+          data: { competitionId: ids.cup! },
+        });
+      }
+    }
+
+    await withRuntimeCup(async () => {
+      const matchCandidates = await eventCandidateSource.matchCandidates(match.id);
+      expect(
+        matchCandidates.some((row) => row.playerId === ids.assistant && row.assists === 1),
+      ).toBe(true);
+      const now = new Date();
+      const bounds = romeWeekBounds(romeWeekKey(now));
+      await prisma.match.update({
+        where: { id: match.id },
+        data: {
+          status: "FINISHED",
+          finishedAt: new Date(now.getTime() - 6 * 60 * 1000),
+          startAt: new Date(bounds.start.getTime() + 60_000),
+        },
+      });
+      const weekCandidates = await eventCandidateSource.weekCandidates(bounds, now);
+      expect(
+        weekCandidates.some((row) => row.playerId === ids.assistant && row.assists >= 1),
+      ).toBe(true);
+      await prisma.match.update({
+        where: { id: match.id },
+        data: { status: "LIVE", finishedAt: null },
+      });
+    });
+
+    const carded = await applyOfficialMutation({
+      principal: staff,
+      matchId: match.id,
+      clientMutationId: randomUUID(),
+      expectedVersion: scored.version,
+      kind: "YELLOW_CARD",
+      teamSide: "HOME",
+      playerId: ids.assistant,
+      minute: 40,
+    });
+    const withRed = await applyOfficialMutation({
+      principal: staff,
+      matchId: match.id,
+      clientMutationId: randomUUID(),
+      expectedVersion: carded.version,
+      kind: "RED_CARD",
+      teamSide: "HOME",
+      playerId: ids.assistant,
+      minute: 81,
+    });
+    await withRuntimeCup(async () => {
+      const matchCandidates = await eventCandidateSource.matchCandidates(match.id);
+      expect(
+        matchCandidates.some(
+          (row) => row.playerId === ids.assistant && row.yellowCards === 1 && row.redCards === 1,
+        ),
+      ).toBe(true);
+    });
+
+    const playerView = await getPlayerWorkspace(workspace);
+    expect(playerView.stats.assists).toBeGreaterThanOrEqual(1);
+    expect(playerView.stats.yellowCards).toBeGreaterThanOrEqual(1);
+    expect(playerView.stats.redCards).toBeGreaterThanOrEqual(1);
+
+    await applyOfficialMutation({
+      principal: staff,
+      matchId: match.id,
+      clientMutationId: randomUUID(),
+      expectedVersion: withRed.version,
+      kind: "VOID_EVENT",
+      eventId: scored.events[0]!.id,
+    });
+    const afterVoid = await prisma.match.findUniqueOrThrow({
+      where: { id: match.id },
+      include: { events: { where: officialMatchEventsWhere() } },
+    });
+    expect(toScorableMatch(afterVoid).events.some((event) => event.type === "ASSIST")).toBe(false);
+    const remaining = await prisma.matchEvent.findMany({
+      where: { matchId: match.id, ...officialMatchEventsWhere() },
+    });
+    expect(remaining.some((event) => event.type === "ASSIST")).toBe(false);
   });
 });

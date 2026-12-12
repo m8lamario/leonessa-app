@@ -33,13 +33,17 @@ export function StaffMatchConsole({ initial }: { initial: OfficialMatchSnapshot 
   const [finishOpen, setFinishOpen] = useState(false);
   const [homePlayer, setHomePlayer] = useState("");
   const [awayPlayer, setAwayPlayer] = useState("");
+  const [homeAssist, setHomeAssist] = useState("");
+  const [awayAssist, setAwayAssist] = useState("");
+  const [homeCardPlayer, setHomeCardPlayer] = useState("");
+  const [awayCardPlayer, setAwayCardPlayer] = useState("");
   const [ownGoal, setOwnGoal] = useState(false);
   const [minute, setMinute] = useState(() => defaultGoalMinute(initial.liveSince));
   const [minuteManual, setMinuteManual] = useState(false);
   const reopenLeft = useReopenCountdown(match);
   // Synchronous guard: React state updates too late to stop a double tap.
   const inFlight = useRef(false);
-  const lastGoalAt = useRef(0);
+  const lastEventAt = useRef(0);
 
   useEffect(() => {
     if (minuteManual) return;
@@ -95,9 +99,10 @@ export function StaffMatchConsole({ initial }: { initial: OfficialMatchSnapshot 
 
   async function run(kind: QueuedOfficialMutation["kind"], extra: Partial<QueuedOfficialMutation> = {}) {
     if (busy || inFlight.current) return;
-    const isGoal = kind === "GOAL" || kind === "OWN_GOAL";
-    // A second goal tap within 1.5s of the last accepted one is treated as a double tap.
-    if (isGoal && Date.now() - lastGoalAt.current < 1500) return;
+    const isTimedEvent =
+      kind === "GOAL" || kind === "OWN_GOAL" || kind === "YELLOW_CARD" || kind === "RED_CARD";
+    // A second goal/card tap within 1.5s of the last accepted one is treated as a double tap.
+    if (isTimedEvent && Date.now() - lastEventAt.current < 1500) return;
     inFlight.current = true;
     const item: QueuedOfficialMutation = {
       clientMutationId: crypto.randomUUID(),
@@ -112,8 +117,8 @@ export function StaffMatchConsole({ initial }: { initial: OfficialMatchSnapshot 
     try {
       const outcome = await sendOne(match, item, setMatch, setError, setConflict);
       if (outcome !== "retry") shiftOfficialQueue(match.id);
-      if (isGoal && outcome === "ok") {
-        lastGoalAt.current = Date.now();
+      if (isTimedEvent && outcome === "ok") {
+        lastEventAt.current = Date.now();
         setMinuteManual(false);
         setMinute(defaultGoalMinute(match.liveSince));
       }
@@ -128,7 +133,7 @@ export function StaffMatchConsole({ initial }: { initial: OfficialMatchSnapshot 
   const scheduled = match.status === "SCHEDULED";
 
   return (
-    <PageContainer>
+    <PageContainer className={styles.console}>
       <PageHeader
         title={`${match.homeTeam.name} – ${match.awayTeam.name}`}
         description={match.venue ?? "Sede da comunicare"}
@@ -178,66 +183,136 @@ export function StaffMatchConsole({ initial }: { initial: OfficialMatchSnapshot 
       ) : null}
 
       {staffOwned && live ? (
-        <div className={styles.section}>
-          <label className={styles.warn}>
-            <input
-              checked={ownGoal}
-              onChange={(event) => setOwnGoal(event.target.checked)}
-              type="checkbox"
-            />{" "}
-            Autogol
-          </label>
-          <GoalPicker
-            label="Casa"
-            players={match.homeRoster}
-            value={homePlayer}
-            onChange={setHomePlayer}
-          />
-          <GoalPicker
-            label="Ospiti"
-            players={match.awayRoster}
-            value={awayPlayer}
-            onChange={setAwayPlayer}
-          />
-          <MinuteStepper
-            value={minute}
-            onChange={(value) => {
-              setMinuteManual(true);
-              setMinute(value);
-            }}
-          />
-          <div className={styles.grid2}>
-            <Button
-              disabled={busy}
-              onClick={() =>
+        <>
+          <div className={styles.minuteShared}>
+            <MinuteStepper
+              value={minute}
+              onChange={(value) => {
+                setMinuteManual(true);
+                setMinute(value);
+              }}
+            />
+          </div>
+
+          <section className={styles.section} aria-labelledby="console-goals">
+            <h2 className={styles.sectionTitle} id="console-goals">
+              Gol
+            </h2>
+            <label className={styles.warn}>
+              <input
+                checked={ownGoal}
+                onChange={(event) => {
+                  const next = event.target.checked;
+                  setOwnGoal(next);
+                  if (next) {
+                    setHomeAssist("");
+                    setAwayAssist("");
+                  }
+                }}
+                type="checkbox"
+              />{" "}
+              Autogol
+            </label>
+            <GoalTeamCard
+              assistDisabled={ownGoal}
+              assistValue={homeAssist}
+              busy={busy}
+              buttonLabel="Gol casa"
+              onAssistChange={setHomeAssist}
+              onScorerChange={(value) => {
+                setHomePlayer(value);
+                if (homeAssist && homeAssist === value) setHomeAssist("");
+              }}
+              onScore={() =>
                 void run(ownGoal ? "OWN_GOAL" : "GOAL", {
                   teamSide: "HOME",
                   playerId: homePlayer || null,
+                  assistPlayerId: ownGoal ? null : homeAssist || null,
                   minute,
                 })
               }
-              type="button"
-            >
-              Gol casa
-            </Button>
-            <Button
-              disabled={busy}
-              onClick={() =>
+              players={match.homeRoster}
+              scorerValue={homePlayer}
+              sideLabel="Casa"
+            />
+            <GoalTeamCard
+              assistDisabled={ownGoal}
+              assistValue={awayAssist}
+              busy={busy}
+              buttonLabel="Gol ospiti"
+              onAssistChange={setAwayAssist}
+              onScorerChange={(value) => {
+                setAwayPlayer(value);
+                if (awayAssist && awayAssist === value) setAwayAssist("");
+              }}
+              onScore={() =>
                 void run(ownGoal ? "OWN_GOAL" : "GOAL", {
                   teamSide: "AWAY",
                   playerId: awayPlayer || null,
+                  assistPlayerId: ownGoal ? null : awayAssist || null,
                   minute,
                 })
               }
-              type="button"
-            >
-              Gol ospiti
+              players={match.awayRoster}
+              scorerValue={awayPlayer}
+              sideLabel="Ospiti"
+            />
+          </section>
+
+          <section className={styles.section} aria-labelledby="console-cards">
+            <h2 className={styles.sectionTitle} id="console-cards">
+              Cartellini
+            </h2>
+            <CardTeamCard
+              busy={busy}
+              onPlayerChange={setHomeCardPlayer}
+              onRed={() =>
+                void run("RED_CARD", {
+                  teamSide: "HOME",
+                  playerId: homeCardPlayer,
+                  minute,
+                })
+              }
+              onYellow={() =>
+                void run("YELLOW_CARD", {
+                  teamSide: "HOME",
+                  playerId: homeCardPlayer,
+                  minute,
+                })
+              }
+              playerValue={homeCardPlayer}
+              players={match.homeRoster}
+              sideLabel="Casa"
+            />
+            <CardTeamCard
+              busy={busy}
+              onPlayerChange={setAwayCardPlayer}
+              onRed={() =>
+                void run("RED_CARD", {
+                  teamSide: "AWAY",
+                  playerId: awayCardPlayer,
+                  minute,
+                })
+              }
+              onYellow={() =>
+                void run("YELLOW_CARD", {
+                  teamSide: "AWAY",
+                  playerId: awayCardPlayer,
+                  minute,
+                })
+              }
+              playerValue={awayCardPlayer}
+              players={match.awayRoster}
+              sideLabel="Ospiti"
+            />
+          </section>
+
+          <div className={styles.section}>
+            <Button disabled={busy} onClick={() => setFinishOpen(true)} type="button" variant="secondary">
+              Fine partita
             </Button>
           </div>
-          <Button disabled={busy} onClick={() => setFinishOpen(true)} type="button" variant="secondary">
-            Fine partita
-          </Button>
-        </div>
+        </>
       ) : null}
 
       {staffOwned && reopenLeft > 0 ? (
@@ -249,31 +324,54 @@ export function StaffMatchConsole({ initial }: { initial: OfficialMatchSnapshot 
       ) : null}
 
       <div className={styles.section}>
-        <h2>Eventi</h2>
+        <h2 className={styles.sectionTitle}>Eventi</h2>
         {match.events.length === 0 ? (
           <EmptyState title="Nessun evento" message="Il tabellino staff è vuoto." />
         ) : (
           <ul className={styles.eventList}>
-            {match.events.map((event) => (
-              <li className={styles.eventRow} key={event.id}>
-                <span>
-                  {event.minute}&apos; {matchEventLabel(event.type)}
-                  {event.teamSide === "HOME" ? " · casa" : event.teamSide === "AWAY" ? " · ospiti" : ""}
-                  {event.playerName ? ` · ${event.playerName}` : " · senza marcatore"}
-                </span>
-                {staffOwned && live && !event.voidedAt ? (
-                  <Button
-                    disabled={busy}
-                    onClick={() => void run("VOID_EVENT", { eventId: event.id })}
-                    size="sm"
-                    type="button"
-                    variant="danger"
-                  >
-                    Annulla
-                  </Button>
-                ) : null}
-              </li>
-            ))}
+            {match.events.map((event) => {
+              const canVoid =
+                staffOwned &&
+                live &&
+                !event.voidedAt &&
+                event.type !== "ASSIST";
+              return (
+                <li className={styles.eventRow} key={event.id}>
+                  <span className={styles.eventCopy}>
+                    <span
+                      aria-hidden
+                      className={styles.eventIcon}
+                      data-type={event.type}
+                    />
+                    <span>
+                      {event.minute}&apos; {matchEventLabel(event.type)}
+                      {event.teamSide === "HOME"
+                        ? " · casa"
+                        : event.teamSide === "AWAY"
+                          ? " · ospiti"
+                          : ""}
+                      {event.playerName
+                        ? ` · ${event.playerName}`
+                        : event.type === "GOAL" || event.type === "OWN_GOAL"
+                          ? " · senza marcatore"
+                          : ""}
+                      {event.assistName ? ` · assist: ${event.assistName}` : ""}
+                    </span>
+                  </span>
+                  {canVoid ? (
+                    <Button
+                      disabled={busy}
+                      onClick={() => void run("VOID_EVENT", { eventId: event.id })}
+                      size="sm"
+                      type="button"
+                      variant="danger"
+                    >
+                      Annulla
+                    </Button>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
@@ -374,30 +472,125 @@ function MinuteStepper({
   );
 }
 
-function GoalPicker({
-  label,
+function playerOptionLabel(player: OfficialMatchSnapshot["homeRoster"][number]) {
+  return `${player.jerseyNumber != null ? `#${player.jerseyNumber} ` : ""}${player.name}`;
+}
+
+function GoalTeamCard({
+  assistDisabled,
+  assistValue,
+  busy,
+  buttonLabel,
+  onAssistChange,
+  onScorerChange,
+  onScore,
   players,
-  value,
-  onChange,
+  scorerValue,
+  sideLabel,
 }: {
-  label: string;
+  assistDisabled: boolean;
+  assistValue: string;
+  busy: boolean;
+  buttonLabel: string;
+  onAssistChange: (value: string) => void;
+  onScorerChange: (value: string) => void;
+  onScore: () => void;
   players: OfficialMatchSnapshot["homeRoster"];
-  value: string;
-  onChange: (value: string) => void;
+  scorerValue: string;
+  sideLabel: string;
 }) {
+  const assistPlayers = players.filter((player) => player.id !== scorerValue);
   return (
-    <label>
-      <span className={styles.warn}>Marcatore {label}</span>
-      <select className={styles.select} onChange={(event) => onChange(event.target.value)} value={value}>
-        <option value="">Senza marcatore</option>
-        {players.map((player) => (
-          <option key={player.id} value={player.id}>
-            {player.jerseyNumber != null ? `#${player.jerseyNumber} ` : ""}
-            {player.name}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className={styles.teamCard}>
+      <h3 className={styles.teamCardTitle}>{sideLabel}</h3>
+      <label>
+        <span className={styles.warn}>Marcatore</span>
+        <select
+          className={styles.select}
+          onChange={(event) => onScorerChange(event.target.value)}
+          value={scorerValue}
+        >
+          <option value="">Senza marcatore</option>
+          {players.map((player) => (
+            <option key={player.id} value={player.id}>
+              {playerOptionLabel(player)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        <span className={styles.warn}>Assist</span>
+        <select
+          className={styles.select}
+          disabled={assistDisabled}
+          onChange={(event) => onAssistChange(event.target.value)}
+          value={assistDisabled ? "" : assistValue}
+        >
+          <option value="">Nessun assist</option>
+          {assistPlayers.map((player) => (
+            <option key={player.id} value={player.id}>
+              {playerOptionLabel(player)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <Button className={styles.goalBtn} disabled={busy} onClick={onScore} type="button">
+        {buttonLabel}
+      </Button>
+    </div>
+  );
+}
+
+function CardTeamCard({
+  busy,
+  onPlayerChange,
+  onRed,
+  onYellow,
+  playerValue,
+  players,
+  sideLabel,
+}: {
+  busy: boolean;
+  onPlayerChange: (value: string) => void;
+  onRed: () => void;
+  onYellow: () => void;
+  playerValue: string;
+  players: OfficialMatchSnapshot["homeRoster"];
+  sideLabel: string;
+}) {
+  const missingPlayer = !playerValue;
+  return (
+    <div className={styles.teamCard}>
+      <h3 className={styles.teamCardTitle}>{sideLabel}</h3>
+      <label>
+        <span className={styles.warn}>Giocatore</span>
+        <select
+          className={styles.select}
+          onChange={(event) => onPlayerChange(event.target.value)}
+          value={playerValue}
+        >
+          <option value="">Scegli giocatore</option>
+          {players.map((player) => (
+            <option key={player.id} value={player.id}>
+              {playerOptionLabel(player)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className={styles.grid2}>
+        <button
+          className={styles.yellowBtn}
+          disabled={busy || missingPlayer}
+          onClick={onYellow}
+          type="button"
+        >
+          Giallo
+        </button>
+        <button className={styles.redBtn} disabled={busy || missingPlayer} onClick={onRed} type="button">
+          Rosso
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -418,6 +611,7 @@ async function sendOne(
         kind: item.kind,
         teamSide: item.teamSide,
         playerId: item.playerId,
+        assistPlayerId: item.assistPlayerId,
         minute: item.minute,
         eventId: item.eventId,
       }),

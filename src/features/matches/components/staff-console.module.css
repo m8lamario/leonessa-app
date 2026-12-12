@@ -1,3 +1,7 @@
+.console {
+  padding-bottom: calc(var(--content-bottom-spacer) + env(safe-area-inset-bottom, 0px));
+}
+
 .list {
   display: grid;
   gap: 12px;
@@ -121,21 +125,44 @@
   margin-top: 16px;
 }
 
+.sectionTitle {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.minuteShared {
+  display: grid;
+  gap: 6px;
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: rgb(19 30 82 / 72%);
+}
+
 .minuteBlock {
   display: grid;
   gap: 6px;
 }
 
+.minuteShared .warn {
+  color: var(--color-text);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
 .minuteRow {
   display: grid;
-  grid-template-columns: 44px 1fr 44px;
+  grid-template-columns: 48px 1fr 48px;
   gap: 8px;
   align-items: center;
 }
 
 .minuteBtn {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: 48px;
+  min-height: 48px;
   padding: 0;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-sm);
@@ -145,4 +172,85 @@
   font-size: 1.25rem;
   font-weight: 700;
   cursor: pointer;
+}
+
+.teamCard {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: rgb(19 30 82 / 72%);
+}
+
+.teamCardTitle {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.goalBtn {
+  min-height: 56px;
+  width: 100%;
+  font-size: 1.05rem;
+}
+
+.yellowBtn,
+.redBtn {
+  min-height: 48px;
+  width: 100%;
+  padding: 0 var(--space-lg);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.yellowBtn:disabled,
+.redBtn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.yellowBtn {
+  border-color: rgb(234 179 8 / 70%);
+  background: #eab308;
+  color: #111827;
+}
+
+.redBtn {
+  border-color: rgb(220 38 38 / 70%);
+  background: #dc2626;
+  color: #fff;
+}
+
+.eventCopy {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.eventIcon {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  margin-top: 6px;
+  border-radius: 2px;
+  background: var(--color-primary-light);
+}
+
+.eventIcon[data-type="GOAL"],
+.eventIcon[data-type="OWN_GOAL"] {
+  border-radius: 999px;
+  background: #f8fafc;
+}
+
+.eventIcon[data-type="YELLOW_CARD"] {
+  background: #eab308;
+}
+
+.eventIcon[data-type="RED_CARD"] {
+  background: #dc2626;
 }

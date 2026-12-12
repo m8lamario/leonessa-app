@@ -56,4 +56,17 @@ describe("projectOfficialScore", () => {
       ),
     ).toEqual({ homeScore: 1, awayScore: 0 });
   });
+
+  it("does not move the score for yellow or red cards", () => {
+    expect(
+      projectOfficialScore(
+        [
+          { type: "GOAL", teamSide: "HOME", source: "STAFF", voidedAt: null },
+          { type: "YELLOW_CARD", teamSide: "HOME", source: "STAFF", voidedAt: null },
+          { type: "RED_CARD", teamSide: "AWAY", source: "STAFF", voidedAt: null },
+        ],
+        "STAFF",
+      ),
+    ).toEqual({ homeScore: 1, awayScore: 0 });
+  });
 });
