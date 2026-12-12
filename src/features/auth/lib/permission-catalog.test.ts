@@ -71,8 +71,8 @@ describe("permission seed matrix (PERMISSIONS.md §4 / ADR-038)", () => {
     for (const key of ORGANIZER_OPTIONAL_GRANTS) {
       expect(organizer.has(key)).toBe(false);
     }
-    expect(organizer.has("communication.global.publish")).toBe(true);
-    expect(organizer.has("partner.manage")).toBe(true);
+    expect(organizer.has("communication.global.publish")).toBe(false);
+    expect(organizer.has("partner.manage")).toBe(false);
     expect(organizer.has("fanta.self.manage")).toBe(true);
     expect(organizer.has("sponsor.initiative.manage")).toBe(false);
     expect(organizer.has("reward.catalog.manage")).toBe(false);

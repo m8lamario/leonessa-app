@@ -165,13 +165,13 @@ function matrixRows() {
       path: "/api/internal/notifications/kickoff",
       body: {},
       admin: { kind: "status", status: 200 },
-      organizer: { kind: "status", status: 200 },
+      organizer: { kind: "status", status: 403 },
     },
     {
       method: "GET",
       path: "/api/admin/partners",
       admin: { kind: "status", status: 200 },
-      organizer: { kind: "status", status: 200 },
+      organizer: { kind: "status", status: 403 },
     },
     {
       method: "GET",

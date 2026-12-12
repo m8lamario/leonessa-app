@@ -173,8 +173,11 @@ describe.skipIf(!ready)("authorization foundation (postgres)", () => {
 
     try {
       expect(await can(adminUser.id, CAPABILITY.fantaSandbox)).toBe(true);
+      expect(await can(adminUser.id, CAPABILITY.partnerManage)).toBe(true);
+      expect(await can(adminUser.id, CAPABILITY.communicationGlobal)).toBe(true);
       expect(await can(organizerUser.id, CAPABILITY.fantaSandbox)).toBe(false);
-      expect(await can(organizerUser.id, CAPABILITY.communicationGlobal)).toBe(true);
+      expect(await can(organizerUser.id, CAPABILITY.communicationGlobal)).toBe(false);
+      expect(await can(organizerUser.id, CAPABILITY.partnerManage)).toBe(false);
       expect(await can(organizerUser.id, CAPABILITY.economyAdjust)).toBe(false);
 
       const playerRole = playerUser.roles.find((role) => role.role === "PLAYER");
@@ -322,8 +325,8 @@ describe.skipIf(!ready)("authorization foundation (postgres)", () => {
       expect(await can(organizerUser.id, CAPABILITY.fantaScoring)).toBe(false);
       expect(await can(organizerUser.id, "role.assignment.manage")).toBe(false);
       expect(await can(organizerUser.id, CAPABILITY.sponsorInitiative)).toBe(false);
-      expect(await can(organizerUser.id, CAPABILITY.partnerManage)).toBe(true);
-      expect(await can(organizerUser.id, CAPABILITY.communicationGlobal)).toBe(true);
+      expect(await can(organizerUser.id, CAPABILITY.partnerManage)).toBe(false);
+      expect(await can(organizerUser.id, CAPABILITY.communicationGlobal)).toBe(false);
 
       await prisma.userRole.update({
         where: { id: revokedUser.roles[0]!.id },
@@ -370,6 +373,34 @@ describe.skipIf(!ready)("authorization foundation (postgres)", () => {
     } finally {
       await prisma.activeContextPreference.deleteMany({ where: { userId: user.id } });
       await prisma.user.delete({ where: { id: user.id } });
+    }
+  });
+
+  it("removes a leftover ORGANIZER partner.manage RolePermission on catalog seed", async () => {
+    await seedPermissionCatalog(prisma);
+    const partnerManage = await prisma.permission.findUniqueOrThrow({
+      where: { key: "partner.manage" },
+      select: { id: true },
+    });
+    const leftover = await prisma.rolePermission.create({
+      data: { role: "ORGANIZER", permissionId: partnerManage.id },
+    });
+
+    try {
+      await seedPermissionCatalog(prisma);
+      expect(await prisma.rolePermission.findUnique({ where: { id: leftover.id } })).toBeNull();
+      expect(
+        await prisma.rolePermission.findUnique({
+          where: { role_permissionId: { role: "ORGANIZER", permissionId: partnerManage.id } },
+        }),
+      ).toBeNull();
+      expect(
+        await prisma.rolePermission.findUnique({
+          where: { role_permissionId: { role: "ADMIN", permissionId: partnerManage.id } },
+        }),
+      ).not.toBeNull();
+    } finally {
+      await prisma.rolePermission.deleteMany({ where: { id: leftover.id } });
     }
   });
 });

@@ -117,6 +117,8 @@ Legend: B = base seed; C = explicit grant only; S = also requires resource scope
 | Own shifts/check-in | — | — | — | S | S | — | C/S | C |
 | Manage shifts/attendance | — | — | — | — | S | — | C/S | C |
 | Sponsor initiatives / aggregate reports | — | — | — | — | — | S | C | C |
+| Partner catalog (`partner.manage`) | — | — | — | — | — | — | — | C |
+| Global communication publish | — | — | — | — | — | — | — | C |
 | Official match/events | — | — | — | B/S | B/S | — | C/S | C |
 | Scoped role assignment (STAFF/SCHOOL_REP) | — | — | — | — | — | — | B/S | C |
 | Economy overview/transactions (read) | — | — | — | — | — | — | C | C |
@@ -130,6 +132,8 @@ Legend: B = base seed; C = explicit grant only; S = also requires resource scope
 | System/security settings | — | — | — | — | — | — | — | C |
 
 Exact grants are seeded in the permission catalog and editable only through an audited Control Center workflow. Safety-critical permissions remain protected system permissions and cannot be removed from the last active administrator.
+
+ORGANIZER is not seeded with `partner.manage` or `communication.global.publish` (ADR-048): Partner has no `competitionId`, and kickoff dispatch is global across tournaments. Kickoff still runs from the fan-tick cron; the manual POST is ADMIN-only.
 
 Do not copy current `requireAnyRole(["ADMIN","ORGANIZER"])` call sites into the seed. Those call sites (internal scoring, kickoff dispatch, `/api/dev` sandbox guard) are migration inventory for Plan 01, not the target policy.
 
