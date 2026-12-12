@@ -17,6 +17,7 @@ import { mvpNotifyCopy, weeklyPlayerNotifyCopy } from "../lib/week-copy";
 import { awardFanBadgeIfUser, MVP_MATCH_BADGE_SLUG, WEEKLY_PLAYER_BADGE_SLUG } from "./badge-service";
 import {
   countFinishedMatchesInWeek,
+  countStaffMatchesInsideGraceInWeek,
   eventCandidateSource,
   toCandidateCreateData,
   toMvpCandidateCreateData,
@@ -235,15 +236,23 @@ export async function openMvpPolls(now = new Date()) {
   return { opened, skipped, awaiting };
 }
 
-async function freezeWeek(weekKey: string) {
+async function freezeWeek(weekKey: string, now = new Date()) {
   const existing = await prisma.fanWeek.findUnique({ where: { weekKey }, select: { id: true } });
   if (existing) return { created: false as const, weekKey, status: null };
 
   const { start, end } = romeWeekBounds(weekKey);
+  const pendingStaff = await countStaffMatchesInsideGraceInWeek({ start, end }, now);
+  if (pendingStaff > 0) {
+    logger.info(
+      { weekKey, pendingStaff },
+      "Fan week freeze deferred: STAFF matches still in the 5-minute grace window",
+    );
+    return { created: false as const, weekKey, status: null };
+  }
   const opensAt = end;
   const closesAt = new Date(end.getTime() + 7 * 24 * 60 * 60 * 1000);
-  const auto = await eventCandidateSource.weekCandidates({ start, end });
-  const finishedMatchCount = await countFinishedMatchesInWeek({ start, end });
+  const auto = await eventCandidateSource.weekCandidates({ start, end }, now);
+  const finishedMatchCount = await countFinishedMatchesInWeek({ start, end }, now);
   const status = weekRoundStatus({ qualified: auto.length, finishedMatchCount });
   const candidates = status === "OPEN" ? auto.map(toCandidateCreateData) : [];
 
@@ -331,7 +340,7 @@ export async function ensureWeeklyFanRound(now = new Date()) {
   try {
     const closed = await closeExpiredWeeks(now);
     const weekKey = previousRomeWeekKey(now);
-    const frozen = await freezeWeek(weekKey);
+    const frozen = await freezeWeek(weekKey, now);
     return { ran: true as const, closed: closed.closed, created: frozen.created, weekKey };
   } catch (error) {
     logger.error({ err: error }, "Weekly fan round failed");

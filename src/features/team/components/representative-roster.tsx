@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button, EmptyState, Input, PageContainer, PageHeader } from "@/shared/components";
+import { maskEmail } from "@/features/team/lib/mask-email";
 
 import styles from "./representative-roster.module.css";
 
@@ -17,21 +18,20 @@ type Member = {
   email: string | null;
 };
 
-type SchoolUser = { id: string; name: string; email: string };
-
 type Pending = { id: string; userId: string; name: string; submittedAt: string };
+
+const LINK_GENERIC_MESSAGE =
+  "Se l'indirizzo corrisponde a un utente della tua scuola, la richiesta di verifica è stata inviata.";
 
 export function RepresentativeRoster({
   teamName,
   schoolName,
   members,
-  schoolUsers,
   pending,
 }: {
   teamName: string;
   schoolName: string;
   members: Member[];
-  schoolUsers: SchoolUser[];
   pending: Pending[];
 }) {
   const router = useRouter();
@@ -41,7 +41,7 @@ export function RepresentativeRoster({
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
-  const [linkUser, setLinkUser] = useState<Record<string, string>>({});
+  const [linkEmail, setLinkEmail] = useState<Record<string, string>>({});
 
   async function post(url: string, body?: unknown) {
     setError(null);
@@ -57,7 +57,7 @@ export function RepresentativeRoster({
       return false;
     }
     router.refresh();
-    return true;
+    return data.message ?? true;
   }
 
   return (
@@ -137,29 +137,28 @@ export function RepresentativeRoster({
                 </p>
                 {member.isPlaceholder ? (
                   <div className={styles.row}>
-                    <select
-                      className={styles.select}
+                    <Input
+                      autoComplete="email"
+                      name={`link-email-${member.id}`}
                       onChange={(event) =>
-                        setLinkUser((current) => ({ ...current, [member.id]: event.target.value }))
+                        setLinkEmail((current) => ({ ...current, [member.id]: event.target.value }))
                       }
-                      value={linkUser[member.id] ?? ""}
-                    >
-                      <option value="">Collega a un utente della scuola</option>
-                      {schoolUsers.map((user) => (
-                        <option key={user.id} value={user.id}>
-                          {user.name} ({user.email})
-                        </option>
-                      ))}
-                    </select>
+                      placeholder="Email esatta dell'utente"
+                      type="email"
+                      value={linkEmail[member.id] ?? ""}
+                    />
                     <Button
-                      disabled={!linkUser[member.id] || pendingId === member.id}
+                      disabled={!linkEmail[member.id]?.trim() || pendingId === member.id}
                       onClick={() => {
-                        const userId = linkUser[member.id];
-                        if (!userId) return;
+                        const email = linkEmail[member.id]?.trim();
+                        if (!email) return;
                         setPendingId(member.id);
-                        void post(`/api/representative/roster/${member.id}/link`, { userId }).then(
+                        void post(`/api/representative/roster/${member.id}/link`, { email }).then(
                           (done) => {
-                            if (done) setOk("Richiesta di verifica inviata. Approva l’organizer.");
+                            if (done) {
+                              setOk(`${LINK_GENERIC_MESSAGE} (${maskEmail(email)})`);
+                              setLinkEmail((current) => ({ ...current, [member.id]: "" }));
+                            }
                             setPendingId(null);
                           },
                         );

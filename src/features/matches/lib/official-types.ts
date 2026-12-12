@@ -26,6 +26,8 @@ export type OfficialMatchSnapshot = {
   awayTeam: { id: string; name: string };
   venue: string | null;
   startAt: string;
+  /** ISO of the last START mutation `createdAt`, else `startAt`. Client default goal minute. */
+  liveSince: string;
   finishedAt: string | null;
   canReopen: boolean;
   reopenSecondsLeft: number;

@@ -17,7 +17,6 @@ export default async function RepresentativePage() {
       teamName={roster.team.name}
       schoolName={roster.team.school.name}
       members={roster.members}
-      schoolUsers={roster.schoolUsers}
       pending={roster.pending}
     />
   );

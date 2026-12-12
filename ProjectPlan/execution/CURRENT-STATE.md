@@ -211,3 +211,5 @@ solo con TeamMember verificato. Squadre/rose/ruoli dev su `leonessa-cup`.
 Console staff e aree workspace restano PR B.
 
 2026-12-12 — #46 PR B console staff: `Match.managedBy`/`version`, `MatchEvent` source/void/teamSide, `OfficialMatchMutation` idempotente, `TeamMember.userId` nullable + placeholder. Guardia sync ESL `updateMany` condizionale. Finestra di grazia 5 min dal fan-tick (ranking/pronostici/Fanta/push risultato). `/staff`, `/representative`, `/player-workspace`. ADR-049.
+
+2026-12-12 — #46 PR B follow-up: minuto gol da `liveSince` (obbligatorio 1..130); POTW/freezeWeek con finestra 5 min STAFF (freeze rimandato se in grazia); rosa per email esatta senza elenco scuola (stessa risposta, rate limit, email mascherata); banner conflitto unico e countdown Riapri 1s; PLAYER senza preferenza atterra su `/player-workspace`.

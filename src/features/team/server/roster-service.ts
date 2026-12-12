@@ -1,5 +1,7 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
+
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { z } from "zod";
 
@@ -13,6 +15,7 @@ import {
 import type { AuthorizationPrincipal } from "@/features/auth/server/principal-service";
 import { LEONESSA_CUP_CANONICAL_SLUG } from "@/features/cup/lib/competition-identifiers";
 import { teamMemberDisplayName } from "@/features/team/lib/display-name";
+import { maskEmail } from "@/features/team/lib/mask-email";
 import { prisma } from "@/lib/prisma";
 import { AppError } from "@/utils/errors";
 
@@ -23,6 +26,19 @@ const placeholderSchema = z.object({
   lastName: z.string().trim().min(1).max(80),
   jerseyNumber: z.number().int().min(1).max(99).nullable().optional(),
 });
+
+export const ROSTER_LINK_GENERIC_MESSAGE =
+  "Se l'indirizzo corrisponde a un utente della tua scuola, la richiesta di verifica è stata inviata.";
+export const ROSTER_LINK_RATE_LIMIT = 20;
+export const ROSTER_LINK_WINDOW_MS = 60 * 60 * 1000;
+
+function hashEmail(email: string) {
+  return createHash("sha256").update(email).digest("hex");
+}
+
+function normalizeRosterEmail(email: string) {
+  return email.trim().toLowerCase();
+}
 
 function assertRosterWrite(
   principal: AuthorizationPrincipal,
@@ -69,7 +85,7 @@ export async function resolveRepresentativeTeam(principal: AuthorizationPrincipa
 
 export async function getRepresentativeRoster(principal: AuthorizationPrincipal, client: Db = prisma) {
   const { competition, team } = await resolveRepresentativeTeam(principal, client);
-  const [members, schoolUsers, pending] = await Promise.all([
+  const [members, pending] = await Promise.all([
     client.teamMember.findMany({
       where: { teamId: team.id, leftAt: null, role: "PLAYER" },
       select: {
@@ -79,19 +95,9 @@ export async function getRepresentativeRoster(principal: AuthorizationPrincipal,
         jerseyNumber: true,
         userId: true,
         isVerifiedPlayer: true,
-        user: { select: { id: true, name: true, surname: true, email: true } },
+        user: { select: { name: true, surname: true, email: true } },
       },
       orderBy: [{ jerseyNumber: "asc" }, { lastName: "asc" }],
-    }),
-    client.user.findMany({
-      where: {
-        schoolId: team.schoolId,
-        deletedAt: null,
-        teamMemberships: { none: { teamId: team.id, leftAt: null } },
-      },
-      select: { id: true, name: true, surname: true, email: true },
-      orderBy: [{ surname: "asc" }, { name: "asc" }],
-      take: 80,
     }),
     client.teamApplication.findMany({
       where: { teamId: team.id, kind: "PLAYER", status: "PENDING" },
@@ -114,12 +120,7 @@ export async function getRepresentativeRoster(principal: AuthorizationPrincipal,
       userId: row.userId,
       isPlaceholder: row.userId == null,
       isVerifiedPlayer: row.isVerifiedPlayer,
-      email: row.user?.email ?? null,
-    })),
-    schoolUsers: schoolUsers.map((user) => ({
-      id: user.id,
-      name: teamMemberDisplayName({ user }),
-      email: user.email,
+      email: row.user?.email ? maskEmail(row.user.email) : null,
     })),
     pending: pending.map((row) => ({
       id: row.id,
@@ -193,24 +194,39 @@ export async function addPlaceholderPlayer(
   });
 }
 
+async function assertRosterLinkRateLimit(
+  tx: Prisma.TransactionClient,
+  actorId: string,
+  now: Date,
+) {
+  const count = await tx.auditLog.count({
+    where: {
+      actorId,
+      action: "UPDATE",
+      entityType: "TeamMember",
+      createdAt: { gte: new Date(now.getTime() - ROSTER_LINK_WINDOW_MS) },
+      metadata: { path: ["attempt"], equals: true },
+    },
+  });
+  if (count >= ROSTER_LINK_RATE_LIMIT) {
+    throw new AppError("RATE_LIMITED", "Troppe azioni, riprova più tardi.", 429);
+  }
+}
+
 export async function linkPlaceholderToUser(
   input: {
     principal: AuthorizationPrincipal;
     memberId: string;
-    userId: string;
+    email: string;
     requestId?: string;
+    now?: Date;
   },
   client: Db = prisma,
 ) {
+  const email = normalizeRosterEmail(input.email);
+  const now = input.now ?? new Date();
   const { team } = await resolveRepresentativeTeam(input.principal, client);
   return client.$transaction(async (tx) => {
-    await assertAuditRateLimit(tx, {
-      actorId: input.principal.userId,
-      actions: ["CREATE", "UPDATE"],
-      entityTypes: ["TeamMember", "TeamApplication"],
-      windowMs: REVIEW_AUDIT_WINDOW_MS,
-      limit: REVIEW_AUDIT_RATE_LIMIT,
-    });
     const member = await tx.teamMember.findFirst({
       where: { id: input.memberId, teamId: team.id, leftAt: null },
       select: { id: true, userId: true },
@@ -218,49 +234,44 @@ export async function linkPlaceholderToUser(
     if (!member) {
       throw new AppError("NOT_FOUND", "Giocatore non trovato.", 404);
     }
-    if (member.userId && member.userId !== input.userId) {
-      throw new AppError("CONFLICT", "Questo posto in rosa è già collegato a un account.", 409);
-    }
+
+    await assertRosterLinkRateLimit(tx, input.principal.userId, now);
+
     const user = await tx.user.findFirst({
-      where: { id: input.userId, deletedAt: null, schoolId: team.schoolId },
+      where: { email, deletedAt: null, schoolId: team.schoolId },
       select: { id: true },
     });
-    if (!user) {
-      throw new AppError("NOT_FOUND", "Utente della scuola non trovato.", 404);
-    }
-    const other = await tx.teamMember.findFirst({
-      where: { teamId: team.id, userId: user.id, id: { not: member.id } },
-      select: { id: true },
-    });
-    if (other) {
-      throw new AppError("CONFLICT", "Questo utente è già in rosa.", 409);
-    }
-    await tx.teamMember.update({
-      where: { id: member.id },
-      data: { userId: user.id },
-    });
-    const existing = await tx.teamApplication.findUnique({
-      where: { teamId_userId_kind: { teamId: team.id, userId: user.id, kind: "PLAYER" } },
-    });
-    let applicationId: string;
-    if (!existing) {
-      const created = await tx.teamApplication.create({
-        data: { teamId: team.id, userId: user.id, kind: "PLAYER", status: "PENDING" },
+
+    let matched = false;
+    if (user && (!member.userId || member.userId === user.id)) {
+      const other = await tx.teamMember.findFirst({
+        where: { teamId: team.id, userId: user.id, id: { not: member.id }, leftAt: null },
         select: { id: true },
       });
-      applicationId = created.id;
-    } else if (existing.status === "REJECTED") {
-      const updated = await tx.teamApplication.update({
-        where: { id: existing.id },
-        data: { status: "PENDING", reviewedAt: null, reviewedById: null, submittedAt: new Date() },
-        select: { id: true },
-      });
-      applicationId = updated.id;
-    } else if (existing.status === "PENDING") {
-      applicationId = existing.id;
-    } else {
-      throw new AppError("CONFLICT", "Questo utente è già verificato in squadra.", 409);
+      if (!other) {
+        const existing = await tx.teamApplication.findUnique({
+          where: { teamId_userId_kind: { teamId: team.id, userId: user.id, kind: "PLAYER" } },
+        });
+        if (!existing || existing.status === "REJECTED" || existing.status === "PENDING") {
+          await tx.teamMember.update({
+            where: { id: member.id },
+            data: { userId: user.id },
+          });
+          if (!existing) {
+            await tx.teamApplication.create({
+              data: { teamId: team.id, userId: user.id, kind: "PLAYER", status: "PENDING" },
+            });
+          } else if (existing.status === "REJECTED") {
+            await tx.teamApplication.update({
+              where: { id: existing.id },
+              data: { status: "PENDING", reviewedAt: null, reviewedById: null, submittedAt: now },
+            });
+          }
+          matched = true;
+        }
+      }
     }
+
     await writeAuditLog(
       {
         actorId: input.principal.userId,
@@ -269,14 +280,15 @@ export async function linkPlaceholderToUser(
         entityId: member.id,
         metadata: {
           requestId: input.requestId ?? null,
-          linkedUserId: user.id,
-          applicationId,
+          attempt: true,
+          matched,
           teamId: team.id,
+          emailHash: hashEmail(email),
         },
       },
       tx,
     );
-    return { memberId: member.id, applicationId };
+    return { message: ROSTER_LINK_GENERIC_MESSAGE };
   });
 }
 

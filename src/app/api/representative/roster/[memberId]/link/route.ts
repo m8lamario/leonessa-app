@@ -10,7 +10,7 @@ import { assertSameOrigin, createRequestId, jsonError } from "@/utils/http";
 export const dynamic = "force-dynamic";
 
 const bodySchema = z.object({
-  userId: z.string().min(1),
+  email: z.string().trim().toLowerCase().email(),
 });
 
 export async function POST(request: Request, context: { params: Promise<{ memberId: string }> }) {
@@ -34,14 +34,14 @@ export async function POST(request: Request, context: { params: Promise<{ member
     const result = await linkPlaceholderToUser({
       principal,
       memberId,
-      userId: body.userId,
+      email: body.email,
       requestId,
     });
     return NextResponse.json({ ...result, requestId });
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json(
-        { code: "BAD_REQUEST", message: "Utente mancante.", requestId },
+        { code: "BAD_REQUEST", message: "Indirizzo email non valido.", requestId },
         { status: 400 },
       );
     }

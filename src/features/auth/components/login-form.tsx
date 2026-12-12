@@ -5,6 +5,7 @@ import { signIn } from "next-auth/react";
 import { FormEvent, useState } from "react";
 import Link from "next/link";
 
+import { postLoginPath } from "@/features/auth/lib/post-login-path";
 import { Button } from "@/shared/components/ui";
 
 import styles from "../auth.module.css";
@@ -39,11 +40,20 @@ export function LoginForm({
       return;
     }
 
-    const destination =
-      callbackUrl === "/dashboard" || callbackUrl === "/onboarding" || callbackUrl === "/profile"
-        ? callbackUrl
-        : "/dashboard";
-    router.push(destination);
+    let activeRole: string | undefined;
+    const destinationGuess = postLoginPath(callbackUrl);
+    if (destinationGuess === "/dashboard") {
+      try {
+        const response = await fetch("/api/account/contexts");
+        if (response.ok) {
+          const payload = (await response.json()) as { data?: { activeRole?: string } };
+          activeRole = payload.data?.activeRole;
+        }
+      } catch {
+        activeRole = undefined;
+      }
+    }
+    router.push(postLoginPath(callbackUrl, activeRole));
     router.refresh();
   }
 

@@ -9,6 +9,7 @@ import {
 } from "@/features/auth/server/audit-service";
 import type { AuthorizationPrincipal } from "@/features/auth/server/principal-service";
 import { LEONESSA_CUP_CANONICAL_SLUG } from "@/features/cup/lib/competition-identifiers";
+import { GOAL_MINUTE_MAX, GOAL_MINUTE_MIN, isRequiredGoalMinute } from "@/features/matches/lib/goal-minute";
 import { officialMatchEventsWhere } from "@/features/matches/lib/official-events";
 import type { OfficialEventRow, OfficialMatchSnapshot } from "@/features/matches/lib/official-types";
 import { projectOfficialScore } from "@/features/matches/lib/score-projection";
@@ -115,7 +116,12 @@ function auditActionForKind(kind: OfficialMutationKind): "CREATE" | "UPDATE" {
   return "CREATE";
 }
 
-async function loadSnapshot(client: Db, matchId: string, now = new Date()): Promise<OfficialMatchSnapshot> {
+async function loadSnapshot(
+  client: Db,
+  matchId: string,
+  now = new Date(),
+  options?: { pendingStartAt?: Date },
+): Promise<OfficialMatchSnapshot> {
   const match = await client.match.findFirst({
     where: { id: matchId, deletedAt: null },
     select: {
@@ -139,7 +145,7 @@ async function loadSnapshot(client: Db, matchId: string, now = new Date()): Prom
   if (!match) {
     throw new AppError("NOT_FOUND", "Partita non trovata.", 404);
   }
-  const [eslEventCount, homeRoster, awayRoster] = await Promise.all([
+  const [eslEventCount, homeRoster, awayRoster, lastStart] = await Promise.all([
     client.matchEvent.count({ where: { matchId, source: "ESL" } }),
     client.teamMember.findMany({
       where: {
@@ -159,6 +165,11 @@ async function loadSnapshot(client: Db, matchId: string, now = new Date()): Prom
       select: memberNameSelect,
       orderBy: [{ jerseyNumber: "asc" }, { lastName: "asc" }],
     }),
+    client.officialMatchMutation.findFirst({
+      where: { matchId, kind: "START" },
+      orderBy: { createdAt: "desc" },
+      select: { createdAt: true },
+    }),
   ]);
   const canReopen = match.status === "FINISHED" && isStaffInsideGraceWindow(match, now);
   const reopenSecondsLeft = canReopen && match.finishedAt
@@ -175,6 +186,7 @@ async function loadSnapshot(client: Db, matchId: string, now = new Date()): Prom
     awayTeam: match.awayTeam,
     venue: match.venue,
     startAt: match.startAt.toISOString(),
+    liveSince: (options?.pendingStartAt ?? lastStart?.createdAt ?? match.startAt).toISOString(),
     finishedAt: match.finishedAt?.toISOString() ?? null,
     canReopen,
     reopenSecondsLeft,
@@ -289,11 +301,14 @@ async function recalcScore(client: Prisma.TransactionClient, match: MatchRow) {
 }
 
 function assertMinute(minute: number | undefined) {
-  const value = minute ?? 0;
-  if (!Number.isInteger(value) || value < 0 || value > 130) {
-    throw new AppError("BAD_REQUEST", "Il minuto deve essere tra 0 e 130.", 400);
+  if (!isRequiredGoalMinute(minute)) {
+    throw new AppError(
+      "BAD_REQUEST",
+      `Il minuto è obbligatorio e deve essere tra ${GOAL_MINUTE_MIN} e ${GOAL_MINUTE_MAX}.`,
+      400,
+    );
   }
-  return value;
+  return minute;
 }
 
 async function assertScorer(
@@ -320,6 +335,9 @@ export async function applyOfficialMutation(input: OfficialMutationInput): Promi
   }
   if (!Number.isInteger(input.expectedVersion) || input.expectedVersion < 0) {
     throw new AppError("BAD_REQUEST", "expectedVersion non valida.", 400);
+  }
+  if (input.kind === "GOAL" || input.kind === "OWN_GOAL") {
+    assertMinute(input.minute);
   }
 
   const existingMatch = await prisma.match.findFirst({
@@ -510,7 +528,12 @@ export async function applyOfficialMutation(input: OfficialMutationInput): Promi
           throw new AppError("BAD_REQUEST", "Mutazione non supportata.", 400);
         }
 
-        const snapshot = await loadSnapshot(tx, match.id, now);
+        const snapshot = await loadSnapshot(
+          tx,
+          match.id,
+          now,
+          input.kind === "START" ? { pendingStartAt: now } : undefined,
+        );
         const requestPayload = {
           kind: input.kind,
           teamSide: input.teamSide ?? null,

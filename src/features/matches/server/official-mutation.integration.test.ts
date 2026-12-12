@@ -213,13 +213,14 @@ describe.skipIf(!ready)("official match mutations (postgres)", () => {
     expect(replay.version).toBe(first.version);
     expect(replay.managedBy).toBe("STAFF");
 
-    await applyOfficialMutation({
+    const started = await applyOfficialMutation({
       principal: staff,
       matchId: ids.match!,
       clientMutationId: randomUUID(),
       expectedVersion: first.version,
       kind: "START",
     });
+    expect(Date.parse(started.liveSince)).toBeGreaterThanOrEqual(Date.parse(started.startAt));
 
     const goalId = randomUUID();
     const scored = await applyOfficialMutation({
@@ -233,6 +234,7 @@ describe.skipIf(!ready)("official match mutations (postgres)", () => {
       minute: 7,
     });
     expect(scored.homeScore).toBe(1);
+    expect(scored.events.some((event) => event.type === "GOAL" && event.minute === 7)).toBe(true);
     const scoredAgain = await applyOfficialMutation({
       principal: staff,
       matchId: ids.match!,
@@ -254,8 +256,48 @@ describe.skipIf(!ready)("official match mutations (postgres)", () => {
         expectedVersion: 0,
         kind: "GOAL",
         teamSide: "AWAY",
+        minute: 9,
       }),
     ).rejects.toBeInstanceOf(OfficialVersionConflictError);
+  });
+
+  it("requires a goal minute between 1 and 130 with no silent 0 default", async () => {
+    const staff = await resolvePrincipal(ids.staff!);
+    if (!staff) throw new Error("staff principal");
+    const match = await prisma.match.create({
+      data: {
+        competitionId: ids.cup!,
+        homeTeamId: ids.home!,
+        awayTeamId: ids.away!,
+        startAt: new Date(),
+        status: "LIVE",
+        managedBy: "STAFF",
+      },
+    });
+    await expect(
+      applyOfficialMutation({
+        principal: staff,
+        matchId: match.id,
+        clientMutationId: randomUUID(),
+        expectedVersion: 0,
+        kind: "GOAL",
+        teamSide: "HOME",
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(
+      applyOfficialMutation({
+        principal: staff,
+        matchId: match.id,
+        clientMutationId: randomUUID(),
+        expectedVersion: 0,
+        kind: "GOAL",
+        teamSide: "HOME",
+        minute: 0,
+      }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    const events = await prisma.matchEvent.findFirst({ where: { matchId: match.id } });
+    expect(events).toBeNull();
+    await prisma.match.delete({ where: { id: match.id } });
   });
 
   it("voids a goal and recalculates the score", async () => {
@@ -384,6 +426,7 @@ describe.skipIf(!ready)("official match mutations (postgres)", () => {
         expectedVersion: 0,
         kind: "GOAL",
         teamSide: "HOME",
+        minute: 12,
       }),
       applyOfficialMutation({
         principal: staff,
@@ -392,6 +435,7 @@ describe.skipIf(!ready)("official match mutations (postgres)", () => {
         expectedVersion: 0,
         kind: "GOAL",
         teamSide: "AWAY",
+        minute: 13,
       }),
     ]);
     const fulfilled = results.filter((row) => row.status === "fulfilled");

@@ -190,4 +190,6 @@ Migration/rollback: migration additiva (`MatchManagedBy`, `Match.version`, campi
 Supersedes: none (integra ADR-033 con finestra di grazia e proprietà managedBy; non introduce replay)
 Evidence: issue #46, `src/features/matches/server/official-mutation-service.ts`, `src/features/cup/server/sync-service.ts` (due punti)
 
+2026-12-12 (follow-up PR B): minuto gol da `liveSince` (createdAt dell'ultima mutazione START, altrimenti startAt; floor(elapsed)+1, 1..130); GOAL/OWN_GOAL senza default silenzioso a 0. POTW e freezeWeek filtrano con `staffSettledMatchWhere(now)`; se una STAFF è ancora in finestra il freeze si rimanda. Collegamento rosa per email esatta, stessa risposta 200 senza enumerazione, email mascherata, 20 tentativi/ora. Console: un solo banner di conflitto; countdown Riapri a 1s da finishedAt. Senza preferenza, primaria USER + PLAYER eleggibile → contesto PLAYER (`/player-workspace`).
+
 Nota #46 PR A: `partner.manage` e `communication.global.publish` sono risorse globali (Partner senza `competitionId`; kickoff per tutti i tornei). Esclusi dal seed ORGANIZER; restano ad ADMIN. I `RolePermission` in eccesso vengono cancellati da `seedPermissionCatalog` al primo `resolvePrincipal`. Il dispatch kickoff resta sul cron fan-tick.

@@ -120,3 +120,29 @@
   gap: 10px;
   margin-top: 16px;
 }
+
+.minuteBlock {
+  display: grid;
+  gap: 6px;
+}
+
+.minuteRow {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  gap: 8px;
+  align-items: center;
+}
+
+.minuteBtn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: rgb(7 16 52 / 70%);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 1.25rem;
+  font-weight: 700;
+  cursor: pointer;
+}

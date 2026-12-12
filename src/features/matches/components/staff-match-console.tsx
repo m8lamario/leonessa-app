@@ -9,6 +9,7 @@ import {
   PageContainer,
   PageHeader,
 } from "@/shared/components";
+import { clampGoalMinute, defaultGoalMinute } from "@/features/matches/lib/goal-minute";
 import type { OfficialMatchSnapshot } from "@/features/matches/lib/official-types";
 import {
   enqueueOfficialMutation,
@@ -17,8 +18,12 @@ import {
   type QueuedOfficialMutation,
 } from "@/features/matches/lib/official-queue";
 import { matchEventLabel } from "@/features/matches/lib/event-labels";
+import { reopenSecondsLeft } from "@/features/matches/lib/staff-grace";
 
 import styles from "./staff-console.module.css";
+
+const CONFLICT_MESSAGE =
+  "Un altro staff ha aggiornato la partita. Stato ricaricato: ripeti l'azione se serve.";
 
 export function StaffMatchConsole({ initial }: { initial: OfficialMatchSnapshot }) {
   const [match, setMatch] = useState(initial);
@@ -29,9 +34,22 @@ export function StaffMatchConsole({ initial }: { initial: OfficialMatchSnapshot 
   const [homePlayer, setHomePlayer] = useState("");
   const [awayPlayer, setAwayPlayer] = useState("");
   const [ownGoal, setOwnGoal] = useState(false);
+  const [minute, setMinute] = useState(() => defaultGoalMinute(initial.liveSince));
+  const [minuteManual, setMinuteManual] = useState(false);
+  const reopenLeft = useReopenCountdown(match);
   // Synchronous guard: React state updates too late to stop a double tap.
   const inFlight = useRef(false);
   const lastGoalAt = useRef(0);
+
+  useEffect(() => {
+    if (minuteManual) return;
+    function tick() {
+      setMinute(defaultGoalMinute(match.liveSince));
+    }
+    tick();
+    const timer = window.setInterval(tick, 30_000);
+    return () => window.clearInterval(timer);
+  }, [match.liveSince, minuteManual]);
 
   const flushQueue = useCallback(async () => {
     const queued = readOfficialQueue(match.id);
@@ -94,7 +112,11 @@ export function StaffMatchConsole({ initial }: { initial: OfficialMatchSnapshot 
     try {
       const outcome = await sendOne(match, item, setMatch, setError, setConflict);
       if (outcome !== "retry") shiftOfficialQueue(match.id);
-      if (isGoal && outcome === "ok") lastGoalAt.current = Date.now();
+      if (isGoal && outcome === "ok") {
+        lastGoalAt.current = Date.now();
+        setMinuteManual(false);
+        setMinute(defaultGoalMinute(match.liveSince));
+      }
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -112,11 +134,10 @@ export function StaffMatchConsole({ initial }: { initial: OfficialMatchSnapshot 
         description={match.venue ?? "Sede da comunicare"}
       />
       {conflict ? (
-        <p className={styles.banner}>
-          Un altro staff ha aggiornato. Stato ricaricato. Ripeti l&apos;azione se serve.
-        </p>
+        <p className={styles.banner}>{CONFLICT_MESSAGE}</p>
+      ) : error ? (
+        <p className={styles.banner}>{error}</p>
       ) : null}
-      {error ? <p className={styles.banner}>{error}</p> : null}
 
       <div className={styles.score}>
         <strong>
@@ -178,6 +199,13 @@ export function StaffMatchConsole({ initial }: { initial: OfficialMatchSnapshot 
             value={awayPlayer}
             onChange={setAwayPlayer}
           />
+          <MinuteStepper
+            value={minute}
+            onChange={(value) => {
+              setMinuteManual(true);
+              setMinute(value);
+            }}
+          />
           <div className={styles.grid2}>
             <Button
               disabled={busy}
@@ -185,6 +213,7 @@ export function StaffMatchConsole({ initial }: { initial: OfficialMatchSnapshot 
                 void run(ownGoal ? "OWN_GOAL" : "GOAL", {
                   teamSide: "HOME",
                   playerId: homePlayer || null,
+                  minute,
                 })
               }
               type="button"
@@ -197,6 +226,7 @@ export function StaffMatchConsole({ initial }: { initial: OfficialMatchSnapshot 
                 void run(ownGoal ? "OWN_GOAL" : "GOAL", {
                   teamSide: "AWAY",
                   playerId: awayPlayer || null,
+                  minute,
                 })
               }
               type="button"
@@ -210,10 +240,10 @@ export function StaffMatchConsole({ initial }: { initial: OfficialMatchSnapshot 
         </div>
       ) : null}
 
-      {staffOwned && match.canReopen ? (
+      {staffOwned && reopenLeft > 0 ? (
         <div className={styles.section}>
           <Button disabled={busy} onClick={() => void run("REOPEN")} type="button" variant="secondary">
-            Riapri ({match.reopenSecondsLeft}s)
+            Riapri ({reopenLeft}s)
           </Button>
         </div>
       ) : null}
@@ -271,6 +301,79 @@ export function StaffMatchConsole({ initial }: { initial: OfficialMatchSnapshot 
   );
 }
 
+function useReopenCountdown(match: OfficialMatchSnapshot) {
+  const { finishedAt, managedBy, status } = match;
+  const [seconds, setSeconds] = useState(() => secondsLeft({ finishedAt, managedBy, status }));
+
+  useEffect(() => {
+    function tick() {
+      setSeconds(secondsLeft({ finishedAt, managedBy, status }));
+    }
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => window.clearInterval(timer);
+  }, [finishedAt, managedBy, status]);
+
+  return seconds;
+}
+
+function secondsLeft(match: Pick<OfficialMatchSnapshot, "finishedAt" | "managedBy" | "status">) {
+  if (match.status !== "FINISHED") return 0;
+  return reopenSecondsLeft(
+    {
+      managedBy: match.managedBy,
+      finishedAt: match.finishedAt ? new Date(match.finishedAt) : null,
+    },
+    new Date(),
+  );
+}
+
+function MinuteStepper({
+  value,
+  onChange,
+}: {
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <div className={styles.minuteBlock}>
+      <span className={styles.warn}>Minuto</span>
+      <div className={styles.minuteRow}>
+        <button
+          aria-label="Diminuisci minuto"
+          className={styles.minuteBtn}
+          onClick={() => onChange(clampGoalMinute(value - 1))}
+          type="button"
+        >
+          −
+        </button>
+        <input
+          aria-label="Minuto"
+          className={styles.input}
+          inputMode="numeric"
+          max={130}
+          min={1}
+          onChange={(event) => {
+            const parsed = Number(event.target.value);
+            if (!Number.isFinite(parsed)) return;
+            onChange(clampGoalMinute(parsed));
+          }}
+          type="number"
+          value={value}
+        />
+        <button
+          aria-label="Aumenta minuto"
+          className={styles.minuteBtn}
+          onClick={() => onChange(clampGoalMinute(value + 1))}
+          type="button"
+        >
+          +
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function GoalPicker({
   label,
   players,
@@ -315,7 +418,7 @@ async function sendOne(
         kind: item.kind,
         teamSide: item.teamSide,
         playerId: item.playerId,
-        minute: item.minute ?? 0,
+        minute: item.minute,
         eventId: item.eventId,
       }),
     });
@@ -326,7 +429,7 @@ async function sendOne(
     if (response.status === 409 && data.match) {
       setMatch(data.match);
       setConflict(true);
-      setError(data.message ?? "Conflitto di versione.");
+      setError(null);
       return "drop";
     }
     if (response.status >= 500) {

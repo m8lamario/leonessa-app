@@ -121,6 +121,18 @@ describe("active context fallback", () => {
     expect(resolveActiveAssignment([user, player], null)?.id).toBe("user");
   });
 
+  it("prefers an eligible PLAYER over a primary USER when no preference is saved", () => {
+    const user = assignment({ id: "user", role: "USER", isPrimary: true });
+    const player = assignment({ id: "player", role: "PLAYER" });
+    const stalePlayer = assignment({ id: "stale", role: "PLAYER", teamMemberActive: false });
+    const staff = assignment({ id: "staff", role: "STAFF", isPrimary: true });
+
+    expect(resolveActiveAssignment([user, player], null)?.id).toBe("player");
+    expect(resolveActiveAssignment([user, stalePlayer], null)?.id).toBe("user");
+    expect(resolveActiveAssignment([user, player], "user")?.id).toBe("user");
+    expect(resolveActiveAssignment([staff, player], null)?.id).toBe("staff");
+  });
+
   it("requires a verified active TeamMember for PLAYER eligibility", () => {
     expect(
       isPlayerMembershipActive({
