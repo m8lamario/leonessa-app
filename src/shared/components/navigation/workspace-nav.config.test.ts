@@ -96,11 +96,15 @@ describe("workspace navigation", () => {
 
   it("lands an ORGANIZER on /admin instead of /admin/leghe", () => {
     const organizer = new Set(ROLE_PERMISSION_GRANTS.ORGANIZER);
-    expect(organizer.has("partner.manage")).toBe(true);
+    expect(organizer.has("partner.manage")).toBe(false);
+    expect(organizer.has("communication.global.publish")).toBe(false);
     expect(organizer.has("sponsor.initiative.manage")).toBe(false);
     expect(organizer.has("competition.manage")).toBe(true);
     expect(firstControlCenterHref(organizer)).toBe("/admin");
-    expect(controlCenterSectionLinks(organizer)).toEqual([]);
+    expect(controlCenterSectionLinks(organizer).map((link) => link.href)).toEqual([
+      "/admin/ruoli",
+      "/admin/verifiche",
+    ]);
   });
 
   it("exposes the fan extra panel only with content.publish", () => {

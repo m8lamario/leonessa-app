@@ -15,6 +15,9 @@ export const CAPABILITY = {
   sponsorInitiative: "sponsor.initiative.manage",
   communicationGlobal: "communication.global.publish",
   contentPublish: "content.publish",
+  roleAssignmentScoped: "role.assignment.scoped",
+  roleAssignmentManage: "role.assignment.manage",
+  teamApplicationReview: "team.application.review",
 } as const satisfies Record<string, PermissionKey>;
 
 export const INVENTORIED_ROUTE_CAPABILITIES = {
@@ -40,4 +43,8 @@ export const INVENTORIED_ROUTE_CAPABILITIES = {
   "api.admin.fan": CAPABILITY.contentPublish,
   "page.admin.gol": CAPABILITY.contentPublish,
   "api.admin.goals": CAPABILITY.contentPublish,
+  "page.admin.ruoli": CAPABILITY.roleAssignmentScoped,
+  "api.admin.roles": CAPABILITY.roleAssignmentScoped,
+  "page.admin.verifiche": CAPABILITY.teamApplicationReview,
+  "api.teams.applications.review": CAPABILITY.teamApplicationReview,
 } as const satisfies Record<string, PermissionKey>;

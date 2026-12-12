@@ -2,8 +2,10 @@ import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 
 import type { PermissionKey } from "@/features/auth/lib/permission-catalog";
+import { coveringAssignmentAllowsScopedWrite } from "@/features/auth/lib/scoped-write";
 import {
   assertCapability,
+  principalCan,
   resolvePrincipal,
   type AuthorizationPrincipal,
   type ResourceScope,
@@ -144,6 +146,59 @@ export async function requireCapability(permission: PermissionKey, resource?: Re
 
 export async function requireScopedCapability(permission: PermissionKey, resource: ResourceScope) {
   return requireCapability(permission, resource);
+}
+
+export async function requireAnyCapability(permissions: PermissionKey[], resource?: ResourceScope) {
+  const principal = await requirePrincipal();
+  const allowed = permissions.some((permission) => principalCan(principal, permission, resource));
+  if (!allowed) {
+    throw new AppError("FORBIDDEN", "Permessi insufficienti.", 403);
+  }
+  return principal;
+}
+
+export async function requireAnyCapabilityForPage(
+  permissions: PermissionKey[],
+  resource?: ResourceScope,
+) {
+  try {
+    return await requireAnyCapability(permissions, resource);
+  } catch (error) {
+    if (error instanceof AppError && error.code === "UNAUTHORIZED") {
+      redirect("/login");
+    }
+    if (error instanceof AppError && error.code === "FORBIDDEN") {
+      redirect("/dashboard");
+    }
+    throw error;
+  }
+}
+
+/** Capability + resource from DB, then reject a global non-ADMIN assignment on write keys. */
+export async function requireScopedWrite(permission: PermissionKey, resource: ResourceScope) {
+  const principal = await requireCapability(permission, resource);
+  if (!coveringAssignmentAllowsScopedWrite(principal.assignments, permission, resource)) {
+    throw new AppError(
+      "FORBIDDEN",
+      "Serve uno scope di torneo o scuola: un'assegnazione globale non basta.",
+      403,
+    );
+  }
+  return principal;
+}
+
+export async function requireScopedWriteForPage(permission: PermissionKey, resource: ResourceScope) {
+  try {
+    return await requireScopedWrite(permission, resource);
+  } catch (error) {
+    if (error instanceof AppError && error.code === "UNAUTHORIZED") {
+      redirect("/login");
+    }
+    if (error instanceof AppError && error.code === "FORBIDDEN") {
+      redirect("/dashboard");
+    }
+    throw error;
+  }
 }
 
 export async function requireCapabilityForPage(permission: PermissionKey, resource?: ResourceScope) {

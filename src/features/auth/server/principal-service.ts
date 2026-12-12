@@ -8,6 +8,7 @@ import {
   assignmentCoversResource,
   contextHomePath,
   isAssignmentEligible,
+  isPlayerMembershipActive,
   resolveActiveAssignment,
   type AssignmentScope,
   type EligibleAssignment,
@@ -127,6 +128,7 @@ export async function resolvePrincipal(userId: string): Promise<AuthorizationPri
                 id: true,
                 leftAt: true,
                 role: true,
+                isVerifiedPlayer: true,
                 team: { select: { name: true, school: { select: { shortName: true } } } },
               },
             },
@@ -167,9 +169,12 @@ export async function resolvePrincipal(userId: string): Promise<AuthorizationPri
       scope: scopeFromRole(role),
       teamMemberActive:
         role.role !== "PLAYER" ||
-        (role.teamMemberId == null
-          ? true
-          : Boolean(role.teamMember && role.teamMember.leftAt == null && role.teamMember.role === "PLAYER")),
+        isPlayerMembershipActive({
+          teamMemberId: role.teamMemberId,
+          leftAt: role.teamMember?.leftAt,
+          memberRole: role.teamMember?.role,
+          isVerifiedPlayer: role.teamMember?.isVerifiedPlayer,
+        }),
       scopeDeleted: Boolean(
         role.competition?.deletedAt || role.school?.deletedAt || role.partner?.deletedAt,
       ),

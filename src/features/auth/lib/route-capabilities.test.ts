@@ -17,14 +17,25 @@ describe("inventoried route capabilities", () => {
     expect(organizer.has(CAPABILITY.economyAdjust)).toBe(false);
     expect(organizer.has(CAPABILITY.economySource)).toBe(false);
     expect(organizer.has(CAPABILITY.fantaScoring)).toBe(false);
-    expect(organizer.has(CAPABILITY.communicationGlobal)).toBe(true);
+    expect(organizer.has(CAPABILITY.communicationGlobal)).toBe(false);
+    expect(organizer.has(CAPABILITY.partnerManage)).toBe(false);
     expect(organizer.has(CAPABILITY.contentPublish)).toBe(false);
     expect(INVENTORIED_ROUTE_CAPABILITIES["page.admin.gol"]).toBe(CAPABILITY.contentPublish);
     expect(INVENTORIED_ROUTE_CAPABILITIES["api.admin.goals"]).toBe(CAPABILITY.contentPublish);
+    expect(INVENTORIED_ROUTE_CAPABILITIES["page.admin.ruoli"]).toBe(CAPABILITY.roleAssignmentScoped);
+    expect(INVENTORIED_ROUTE_CAPABILITIES["api.admin.roles"]).toBe(CAPABILITY.roleAssignmentScoped);
+    expect(INVENTORIED_ROUTE_CAPABILITIES["page.admin.verifiche"]).toBe(
+      CAPABILITY.teamApplicationReview,
+    );
+    expect(organizer.has(CAPABILITY.roleAssignmentScoped)).toBe(true);
+    expect(organizer.has(CAPABILITY.roleAssignmentManage)).toBe(false);
+    expect(organizer.has(CAPABILITY.teamApplicationReview)).toBe(true);
 
     expect(admin.has(CAPABILITY.fantaSandbox)).toBe(true);
     expect(admin.has(CAPABILITY.contentPublish)).toBe(true);
     expect(admin.has(CAPABILITY.economyAdjust)).toBe(true);
     expect(admin.has(CAPABILITY.fantaScoring)).toBe(true);
+    expect(admin.has(CAPABILITY.communicationGlobal)).toBe(true);
+    expect(admin.has(CAPABILITY.partnerManage)).toBe(true);
   });
 });
