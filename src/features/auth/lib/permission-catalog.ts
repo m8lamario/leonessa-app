@@ -203,14 +203,12 @@ export const ORGANIZER_EXTRA_PERMISSIONS: PermissionKey[] = [
   "staff.attendance.read",
   "staff.communication.publish",
   "communication.scoped.publish",
-  "communication.global.publish",
   "fanta.admin.read",
-  "partner.manage",
   "content.draft.manage",
   "system.health.read",
 ];
 
-/** ADR-038 plus Sandbox/replay: never in ORGANIZER default seed. */
+/** ADR-038 plus Sandbox/replay and global partner/kickoff: never in ORGANIZER default seed. */
 export const ORGANIZER_EXCLUDED_PERMISSIONS: PermissionKey[] = [
   "role.assignment.manage",
   "permission.catalog.manage",
@@ -224,6 +222,8 @@ export const ORGANIZER_EXCLUDED_PERMISSIONS: PermissionKey[] = [
   "reward.redemption.manage",
   "fanta.sandbox.manage",
   "fanta.replay.execute",
+  "partner.manage",
+  "communication.global.publish",
 ];
 
 /** Optional ORGANIZER grants — not seeded by default. */

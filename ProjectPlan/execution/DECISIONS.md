@@ -52,7 +52,7 @@ Change policy: an agent may not silently contradict an ACCEPTED decision. It mus
 | ADR-045 | ACCEPTED | Blocco 1 / #37: draw predictions settle `VOID` with `rewardAmount` 0 from now on (history not replayed). Daily challenge defaults: `daily.checkin` 5 LP, `daily.prediction` 10 XP, both `enabled: false`. |
 | ADR-046 | ACCEPTED | Fan extra #43: settimana Rome, snapshot senza replay, fonte candidati intercambiabile (eventi o admin), finishedAt nel tick, sostegno separato, `/player` autenticata, card pubbliche solo iniziali. Sync rose ESL rimandato. |
 | ADR-047 | ACCEPTED | Gol della settimana #43 PR2: upload Cloudinary firmato dal browser, type=upload (URL pubbliche di natura). Niente OG/share. `GoalClipRound` indipendente da `FanWeek.status`. |
-| ADR-048 | ACCEPTED | #46 PR A: school-rep richiede la verifica (niente `team.application.review`); organizer ha `role.assignment.scoped` (STAFF/SCHOOL_REP del proprio torneo); STAFF ha tabellino ufficiale; PLAYER solo da verifica. ADR-038 resta. |
+| ADR-048 | ACCEPTED | #46 PR A: school-rep richiede la verifica (niente `team.application.review`); organizer ha `role.assignment.scoped` (STAFF/SCHOOL_REP del proprio torneo); STAFF ha tabellino ufficiale; PLAYER solo da verifica. ORGANIZER senza `partner.manage` né `communication.global.publish` (risorse globali). ADR-038 resta. |
 | ADR-049 | ACCEPTED | #46 PR B: console staff (`Match.managedBy`, `Match.version`, eventi void/source, finestra di grazia 5 min, riapertura FINISHED→LIVE). Punteggio derivato dagli eventi non annullati. Sync ESL non sovrascrive STAFF (updateMany condizionale). Kickoff push senza LIVE automatico per STAFF. |
 
 ## Provisional decisions requiring validation during execution
@@ -189,3 +189,5 @@ Consequences: ESL e staff non mischiano il tabellino. Ranking-engine resta invar
 Migration/rollback: migration additiva (`MatchManagedBy`, `Match.version`, campi MatchEvent, `OfficialMatchMutation`, `TeamMember.userId` nullable). Nessun backfill, nessun drop.
 Supersedes: none (integra ADR-033 con finestra di grazia e proprietà managedBy; non introduce replay)
 Evidence: issue #46, `src/features/matches/server/official-mutation-service.ts`, `src/features/cup/server/sync-service.ts` (due punti)
+
+Nota #46 PR A: `partner.manage` e `communication.global.publish` sono risorse globali (Partner senza `competitionId`; kickoff per tutti i tornei). Esclusi dal seed ORGANIZER; restano ad ADMIN. I `RolePermission` in eccesso vengono cancellati da `seedPermissionCatalog` al primo `resolvePrincipal`. Il dispatch kickoff resta sul cron fan-tick.
