@@ -32,7 +32,7 @@ describe("workspace navigation", () => {
     );
     expect(userBar).toEqual(consumerNavigationItems);
     expect(adminBar).toBeNull();
-    expect(playerBar).toHaveLength(4);
+    expect(playerBar).toHaveLength(1);
   });
 
   it("exposes serializable icon keys instead of Lucide components", () => {
@@ -103,6 +103,7 @@ describe("workspace navigation", () => {
     expect(controlCenterSectionLinks(organizer).map((link) => link.href)).toEqual([
       "/admin/ruoli",
       "/admin/verifiche",
+      "/staff",
     ]);
   });
 

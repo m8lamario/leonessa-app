@@ -1,6 +1,6 @@
 "use client";
 
-import { signOut } from "next-auth/react";
+import { signOutClearingOfficialQueue } from "@/features/auth/lib/sign-out";
 import Link from "next/link";
 import type { Route } from "next";
 
@@ -68,7 +68,7 @@ export function SettingsPage() {
           <button
             className={styles.logoutButton}
             type="button"
-            onClick={() => signOut({ callbackUrl: "/login" })}
+            onClick={() => void signOutClearingOfficialQueue("/login")}
           >
             Esci dall&apos;account
           </button>

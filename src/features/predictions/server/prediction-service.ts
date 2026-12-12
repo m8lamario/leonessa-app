@@ -4,6 +4,7 @@ import { Prisma, type MatchPredictionChoice, type MatchStatus } from "@prisma/cl
 
 import { awardDailyChallengeInTransaction } from "@/features/challenges/server";
 import { slugForLeonessaCupEdition } from "@/features/cup/lib/competition-identifiers";
+import { staffGraceCutoff } from "@/features/matches/lib/staff-grace";
 import { prisma } from "@/lib/prisma";
 import {
   awardLPInTransaction,
@@ -420,6 +421,11 @@ export async function settleDuePredictions() {
       deletedAt: null,
       status: { in: ["FINISHED", "CANCELLED"] },
       predictions: { some: { status: { in: ["OPEN", "LOCKED"] } } },
+      OR: [
+        { status: "CANCELLED" },
+        { managedBy: "ESL" },
+        { managedBy: "STAFF", finishedAt: { lte: staffGraceCutoff() } },
+      ],
     },
     select: { id: true },
   });

@@ -216,8 +216,8 @@ async function syncMatchEvents(
       players.find(
         (player) =>
           player.team.eslId === event.teamEslId &&
-          normalizeName(player.user.name) === normalizeName(event.playerFirstName) &&
-          normalizeName(player.user.surname) === normalizeName(event.playerLastName),
+          normalizeName(player.user?.name ?? null) === normalizeName(event.playerFirstName) &&
+          normalizeName(player.user?.surname ?? null) === normalizeName(event.playerLastName),
       )?.id ?? null
     );
   };
@@ -327,10 +327,24 @@ async function persistSync(matches: Match[]): Promise<PersistedSync> {
           });
         }
 
-        const persistedMatch = existing
-          ? await transaction.match.update({ where: { id: existing.id }, data: matchData })
-          : await transaction.match.create({ data: matchData });
+        if (existing) {
+          const guarded = await transaction.match.updateMany({
+            where: { id: existing.id, managedBy: "ESL" },
+            data: matchData,
+          });
+          if (guarded.count === 0) {
+            logger.warn(
+              { eslId: sourceMatch.id, matchId: existing.id },
+              "Skip ESL overwrite: match managed by staff",
+            );
+            continue;
+          }
+          await syncMatchEvents(transaction, existing.id, sourceMatch.events);
+          matchesUpdated += 1;
+          continue;
+        }
 
+        const persistedMatch = await transaction.match.create({ data: matchData });
         await syncMatchEvents(transaction, persistedMatch.id, sourceMatch.events);
         matchesUpdated += 1;
       }

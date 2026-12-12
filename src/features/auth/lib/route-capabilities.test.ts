@@ -29,6 +29,11 @@ describe("inventoried route capabilities", () => {
     expect(organizer.has(CAPABILITY.roleAssignmentScoped)).toBe(true);
     expect(organizer.has(CAPABILITY.roleAssignmentManage)).toBe(false);
     expect(organizer.has(CAPABILITY.teamApplicationReview)).toBe(true);
+    expect(INVENTORIED_ROUTE_CAPABILITIES["page.staff"]).toBe(CAPABILITY.matchOfficialUpdate);
+    expect(INVENTORIED_ROUTE_CAPABILITIES["api.staff"]).toBe(CAPABILITY.matchOfficialUpdate);
+    expect(INVENTORIED_ROUTE_CAPABILITIES["page.representative"]).toBe(CAPABILITY.teamRosterManage);
+    expect(INVENTORIED_ROUTE_CAPABILITIES["page.playerWorkspace"]).toBe(CAPABILITY.playerSelfRead);
+    expect(organizer.has(CAPABILITY.matchOfficialUpdate)).toBe(true);
 
     expect(admin.has(CAPABILITY.fantaSandbox)).toBe(true);
     expect(admin.has(CAPABILITY.contentPublish)).toBe(true);

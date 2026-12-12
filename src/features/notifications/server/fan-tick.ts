@@ -1,7 +1,10 @@
 import "server-only";
 
 import { slugForLeonessaCupEdition } from "@/features/cup/lib/competition-identifiers";
-import { syncLeonessaCup } from "@/features/cup/server";
+import {
+  processRuntimeCupRankingAfterStaffGrace,
+  syncLeonessaCupRespectingStaffGrace,
+} from "@/features/matches/server/ranking-after-grace";
 import {
   closeDueGoalClipRounds,
   closeDueMvpPolls,
@@ -155,6 +158,7 @@ export async function runFanTick(now = new Date()) {
     const deadlines = await dispatchPredictionDeadlines(now);
     const locked = await lockPredictionsAtKickoff(now);
     const settled = await settleDuePredictions();
+    const ranking = await processRuntimeCupRankingAfterStaffGrace(now);
     const deliveries = await flushFanDeliveries(now);
     const purged = await purgeRevokedPushDevices(now);
 
@@ -172,7 +176,7 @@ export async function runFanTick(now = new Date()) {
     const remainingEslBudgetMs = () => ESL_SYNC_BUDGET_MS - (Date.now() - eslStartedAt);
 
     let fantaSync: FantaSyncTickResult = { ran: false, ok: true };
-    let sync: Awaited<ReturnType<typeof syncLeonessaCup>> | null = null;
+    let sync: Awaited<ReturnType<typeof syncLeonessaCupRespectingStaffGrace>> | null = null;
 
     try {
       fantaSync = await withTimeout(
@@ -189,7 +193,7 @@ export async function runFanTick(now = new Date()) {
       try {
         sync = await withTimeout(
           remainingEslBudgetMs(),
-          syncLeonessaCup(),
+          syncLeonessaCupRespectingStaffGrace(),
           "ESL tick budget exhausted before live cup sync",
         );
       } catch (error) {
@@ -208,6 +212,7 @@ export async function runFanTick(now = new Date()) {
         deadlines,
         locked,
         settled,
+        ranking,
         deliveries,
         purged,
         finished,
@@ -237,6 +242,7 @@ export async function runFanTick(now = new Date()) {
       deadlines,
       locked,
       settled,
+      ranking,
       deliveries,
       purged,
       finished,

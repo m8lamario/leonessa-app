@@ -1,6 +1,6 @@
 # Current State
 
-Last verified: 2026-12-12 (#46 PR A ruoli; #43 PR2 gol della settimana; #37 follow-up instrumentation/build; PR 2 gioco fan; PR 1 fondamenta fan; Fase 1 chiusura #23/#24/#25; Plan 01 still IN PROGRESS)  
+Last verified: 2026-12-12 (#46 PR B console staff; #46 PR A ruoli; #43 PR2 gol della settimana; #37 follow-up instrumentation/build; PR 2 gioco fan; PR 1 fondamenta fan; Fase 1 chiusura #23/#24/#25; Plan 01 still IN PROGRESS)  
 Allowed statuses: `COMPLETE`, `IN PROGRESS`, `BLOCKED`, `NOT STARTED`  
 Policy: code existence is insufficient for COMPLETE; global Definition of Done and the owning execution plan must pass.
 
@@ -27,16 +27,16 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 | Consumer Dashboard | IN PROGRESS | real profile/Fanta/prediction/school/activity read model | final contextual UX, full states/E2E |
 | Profile identity | IN PROGRESS | `/u/[userId]` showcase behind authenticated layout; `/player/[teamMemberId]` autenticata (ADR-040/#43) con chip weekly-player; comparison/follow; ADMIN no longer labeled Organizzatore | legacy fantasy-value “LP” in player OpenGraph; consenso media `mediaConsentAt` futuro |
 | Account/settings | IN PROGRESS | password and settings pages/routes; `/profile/impostazioni/notifiche` with 5 push toggles | consent model and remaining IA |
-| Candidatures | IN PROGRESS | PLAYER/team STAFF submission; REJECTED→PENDING; organizer/admin review on `/admin/verifiche` (atomic TeamMember + UserRole PLAYER, `isVerifiedPlayer`) | school-rep roster UI (PR B); withdraw |
+| Candidatures | IN PROGRESS | PLAYER/team STAFF submission; REJECTED→PENDING; organizer/admin review on `/admin/verifiche` (atomic TeamMember + UserRole PLAYER, `isVerifiedPlayer`); school-rep collega placeholder = TeamApplication PENDING | withdraw |
 | Users/social search | IN PROGRESS | server search, public profile, follow and comparison | privacy/rate-limit/pagination audit |
 | Schools/Teams | IN PROGRESS | Prisma, ESL mapping, team page, roster/read API | scoped management and lifecycle |
-| Players | IN PROGRESS | TeamMember model, Fanta stats, public player page | Player workspace, role consistency, private field policy |
-| Representatives | NOT STARTED | SCHOOL_REP enum/display labels only | scope, permissions, workspace, workflows |
-| Staff | NOT STARTED | Shift/Assignment/CheckIn schema only; feature index empty | full services/API/UI/security/rewards |
+| Players | IN PROGRESS | TeamMember model, Fanta stats, public player page, `/player-workspace` (squadra, partite, gol ufficiali, verifica) | private field policy, editor anagrafico |
+| Representatives | IN PROGRESS | `/representative` rosa (placeholder, link = TeamApplication PENDING, `leftAt`); niente review | comunicazioni, candidature UI, withdraw |
+| Staff | IN PROGRESS | Console `/staff` tabellino ufficiale (`managedBy`, version, finestra 5 min). Shift/CheckIn schema only | turni, check-in, bundle manager, reward turno |
 | Staff Manager | NOT STARTED | no capability model | capability bundle on STAFF |
 | Sponsors/Partners | IN PROGRESS | Partner + SponsorLeague models/admin/user ranking | SPONSOR role/scope/workspace, published benefits/report privacy |
 | Competitions | IN PROGRESS | Distinct edition slugs, no alias/merge (ADR-044). Edizione di aprile = `leonessa-cup` per seed, rose e ruoli (Mario 12/12/2026); `leonessa-cup-2026` resta | Archive UI (#32); Control Center lifecycle |
-| Matches/events | IN PROGRESS | ESL sync, Match/MatchEvent, live/follow/prediction/Fanta hooks; `Match.finishedAt` scritto dal fan-tick (granularità ~2 min) | approved-result revision/replay across ranking, predictions, Fanta and Economy |
+| Matches/events | IN PROGRESS | ESL sync con guardia `managedBy=STAFF` (updateMany condizionale); console staff, `Match.version`, eventi void/source, punteggio derivato, finestra di grazia 5 min; `Match.finishedAt` dal fischio staff o dal tick ESL | approved-result revision/replay across ranking, predictions, Fanta and Economy (ADR-033) |
 | School ranking | IN PROGRESS | idempotent finished-match processing | hardcoded rule governance/correction/reconciliation |
 | Missions | IN PROGRESS | schema and read UI; email verification mission integration; daily challenges (`daily.checkin` / `daily.prediction`, default disabled, cap 15 LP / 25 XP) | general creation/progress/claim engine and Economy adapter; enable daily keys from Control Center |
 | Badges | IN PROGRESS | Badge/UserBadge and profile/UI | general award service, optional Economy/event integration |
@@ -207,3 +207,5 @@ STAFF +`match.event.manage`/`match.official.update`, ORGANIZER +`match.official.
 `/admin/ruoli`, `/admin/verifiche`, `TeamApplication.reviewedById`, PLAYER idoneo
 solo con TeamMember verificato. Squadre/rose/ruoli dev su `leonessa-cup`.
 Console staff e aree workspace restano PR B.
+
+2026-12-12 — #46 PR B console staff: `Match.managedBy`/`version`, `MatchEvent` source/void/teamSide, `OfficialMatchMutation` idempotente, `TeamMember.userId` nullable + placeholder. Guardia sync ESL `updateMany` condizionale. Finestra di grazia 5 min dal fan-tick (ranking/pronostici/Fanta/push risultato). `/staff`, `/representative`, `/player-workspace`. ADR-049.

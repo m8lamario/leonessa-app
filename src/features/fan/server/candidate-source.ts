@@ -2,6 +2,7 @@ import "server-only";
 
 import { slugForLeonessaCupEdition } from "@/features/cup/lib/competition-identifiers";
 import { getEventPointsForType } from "@/features/fanta/lib/scoring-engine";
+import { officialMatchEventsWhere } from "@/features/matches/lib/official-events";
 import { teamMemberInitials } from "@/features/team/lib/display-name";
 import { prisma } from "@/lib/prisma";
 
@@ -43,6 +44,8 @@ const memberSelect = {
   id: true,
   jerseyNumber: true,
   fantasyRole: true,
+  firstName: true,
+  lastName: true,
   user: { select: { name: true, surname: true } },
   team: { select: { name: true, school: { select: { shortName: true, primaryColor: true } } } },
 } as const;
@@ -51,7 +54,9 @@ type MemberRow = {
   id: string;
   jerseyNumber: number | null;
   fantasyRole: string;
-  user: { name: string | null; surname: string | null };
+  firstName: string | null;
+  lastName: string | null;
+  user: { name: string | null; surname: string | null } | null;
   team: { name: string; school: { shortName: string; primaryColor: string | null } };
 };
 
@@ -158,7 +163,7 @@ export class EventCandidateSource implements CandidateSource {
         competition: { slug: CUP_SLUG, deletedAt: null },
       },
       select: {
-        events: { select: { playerId: true, type: true } },
+        events: { where: officialMatchEventsWhere(), select: { playerId: true, type: true } },
       },
     });
     const shortlist = buildWeekShortlist(matches.flatMap((match) => match.events));
@@ -173,7 +178,10 @@ export class EventCandidateSource implements CandidateSource {
         competition: { slug: CUP_SLUG, deletedAt: null },
       },
       select: {
-        events: { where: { playerId: { not: null } }, select: { playerId: true, type: true } },
+        events: {
+          where: { playerId: { not: null }, ...officialMatchEventsWhere() },
+          select: { playerId: true, type: true },
+        },
       },
     });
     if (!match) return [];
