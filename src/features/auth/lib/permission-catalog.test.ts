@@ -3,12 +3,17 @@ import { describe, expect, it } from "vitest";
 import {
   ORGANIZER_EXCLUDED_PERMISSIONS,
   ORGANIZER_OPTIONAL_GRANTS,
+  PERMISSION_DEFINITIONS,
   ROLE_PERMISSION_GRANTS,
   SCHOOL_REP_EXTRA_PERMISSIONS,
   USER_BASE_PERMISSIONS,
 } from "./permission-catalog";
 import { mergeAssignmentPermissions, permissionSatisfied } from "./permission-merge";
-import { resolveActiveAssignment, type EligibleAssignment } from "./context-resolver";
+import {
+  isPlayerMembershipActive,
+  resolveActiveAssignment,
+  type EligibleAssignment,
+} from "./context-resolver";
 
 function assignment(
   overrides: Partial<EligibleAssignment> & Pick<EligibleAssignment, "id" | "role">,
@@ -39,6 +44,23 @@ describe("permission seed matrix (PERMISSIONS.md §4 / ADR-038)", () => {
   it("does not seed SCHOOL_REP with team.application.review", () => {
     expect(ROLE_PERMISSION_GRANTS.SCHOOL_REP).not.toContain("team.application.review");
     expect(SCHOOL_REP_EXTRA_PERMISSIONS).not.toContain("team.application.review");
+    expect(ROLE_PERMISSION_GRANTS.SCHOOL_REP).toContain("team.roster.manage");
+  });
+
+  it("seeds STAFF with official match writes and ORGANIZER with scoped assignment", () => {
+    expect(ROLE_PERMISSION_GRANTS.STAFF).toContain("match.event.manage");
+    expect(ROLE_PERMISSION_GRANTS.STAFF).toContain("match.official.update");
+    expect(ROLE_PERMISSION_GRANTS.ORGANIZER).toContain("match.official.update");
+    expect(ROLE_PERMISSION_GRANTS.ORGANIZER).toContain("team.application.review");
+    expect(ROLE_PERMISSION_GRANTS.ORGANIZER).toContain("role.assignment.scoped");
+    expect(ROLE_PERMISSION_GRANTS.ORGANIZER).not.toContain("role.assignment.manage");
+    expect(ROLE_PERMISSION_GRANTS.ADMIN).toContain("role.assignment.scoped");
+  });
+
+  it("marks role.assignment.scoped as HIGH risk", () => {
+    expect(PERMISSION_DEFINITIONS.find((row) => row.key === "role.assignment.scoped")?.risk).toBe(
+      "HIGH",
+    );
   });
 
   it("excludes ORGANIZER from economy mutation, sandbox, roles, and system settings", () => {
@@ -97,6 +119,33 @@ describe("active context fallback", () => {
     expect(resolveActiveAssignment([user, admin, player], "player")?.id).toBe("player");
     expect(resolveActiveAssignment([user, admin, player], "missing")?.id).toBe("admin");
     expect(resolveActiveAssignment([user, player], null)?.id).toBe("user");
+  });
+
+  it("requires a verified active TeamMember for PLAYER eligibility", () => {
+    expect(
+      isPlayerMembershipActive({
+        teamMemberId: null,
+        leftAt: null,
+        memberRole: "PLAYER",
+        isVerifiedPlayer: true,
+      }),
+    ).toBe(false);
+    expect(
+      isPlayerMembershipActive({
+        teamMemberId: "tm-1",
+        leftAt: null,
+        memberRole: "PLAYER",
+        isVerifiedPlayer: false,
+      }),
+    ).toBe(false);
+    expect(
+      isPlayerMembershipActive({
+        teamMemberId: "tm-1",
+        leftAt: null,
+        memberRole: "PLAYER",
+        isVerifiedPlayer: true,
+      }),
+    ).toBe(true);
   });
 
   it("skips revoked and invalid PLAYER membership", () => {

@@ -248,16 +248,42 @@ export function firstControlCenterHref(granted: ReadonlySet<string>): string | n
   return null;
 }
 
+type ControlCenterHref =
+  | "/admin/ruoli"
+  | "/admin/verifiche"
+  | "/admin/economy"
+  | "/admin/leghe"
+  | "/admin/fanta"
+  | "/admin/fan"
+  | "/admin/gol";
+
 export function controlCenterSectionLinks(granted: ReadonlySet<string>): Array<{
-  href: "/admin/economy" | "/admin/leghe" | "/admin/fanta" | "/admin/fan" | "/admin/gol";
+  href: ControlCenterHref;
   label: string;
   description: string;
 }> {
   const links: Array<{
-    href: "/admin/economy" | "/admin/leghe" | "/admin/fanta" | "/admin/fan" | "/admin/gol";
+    href: ControlCenterHref;
     label: string;
     description: string;
   }> = [];
+  if (
+    permissionSatisfied(granted, "role.assignment.manage") ||
+    permissionSatisfied(granted, "role.assignment.scoped")
+  ) {
+    links.push({
+      href: "/admin/ruoli",
+      label: "Ruoli",
+      description: "Assegna e revoca staff e rappresentanti.",
+    });
+  }
+  if (permissionSatisfied(granted, "team.application.review")) {
+    links.push({
+      href: "/admin/verifiche",
+      label: "Verifiche",
+      description: "Candidature e verifica giocatori.",
+    });
+  }
   if (permissionSatisfied(granted, "economy.overview.read")) {
     links.push({
       href: "/admin/economy",

@@ -38,7 +38,7 @@ Codes are data and API contracts. Display labels are localized UI content.
 - `profile.self.read`, `profile.self.update`, `profile.public.read`
 - `account.settings.read`, `account.settings.update`
 - `application.self.read`, `application.self.create`, `application.self.withdraw`
-- `role.assignment.read`, `role.assignment.manage`
+- `role.assignment.read`, `role.assignment.manage`, `role.assignment.scoped`
 - `permission.catalog.manage`, `permission.assignment.manage`
 
 Own-context switching is not a permission (ADR-039). Do not add `workspace.switch`.
@@ -112,12 +112,13 @@ Legend: B = base seed; C = explicit grant only; S = also requires resource scope
 | Consumer/self features | B | B | B | B | B | B | B | B |
 | Player private workspace | — | S | — | — | — | — | C | C |
 | School dashboard / team profile | — | — | S | — | — | — | C/S | C |
-| Review team applications | — | — | C/S | — | — | — | C/S | C |
-| Manage team roster | — | — | C/S | — | — | — | C/S | C |
+| Review team applications | — | — | — | — | — | — | B/S | C |
+| Manage team roster | — | — | B/S | — | — | — | C/S | C |
 | Own shifts/check-in | — | — | — | S | S | — | C/S | C |
 | Manage shifts/attendance | — | — | — | — | S | — | C/S | C |
 | Sponsor initiatives / aggregate reports | — | — | — | — | — | S | C | C |
-| Official match/events | — | — | — | — | — | — | C/S | C |
+| Official match/events | — | — | — | B/S | B/S | — | C/S | C |
+| Scoped role assignment (STAFF/SCHOOL_REP) | — | — | — | — | — | — | B/S | C |
 | Economy overview/transactions (read) | — | — | — | — | — | — | C | C |
 | Economy source/level/adjust / Fanta rewards | — | — | — | — | — | — | — | C |
 | Fanta self team | B | B | B | B | B | B | B | B |

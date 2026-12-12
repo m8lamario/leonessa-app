@@ -100,7 +100,10 @@ describe("workspace navigation", () => {
     expect(organizer.has("sponsor.initiative.manage")).toBe(false);
     expect(organizer.has("competition.manage")).toBe(true);
     expect(firstControlCenterHref(organizer)).toBe("/admin");
-    expect(controlCenterSectionLinks(organizer)).toEqual([]);
+    expect(controlCenterSectionLinks(organizer).map((link) => link.href)).toEqual([
+      "/admin/ruoli",
+      "/admin/verifiche",
+    ]);
   });
 
   it("exposes the fan extra panel only with content.publish", () => {

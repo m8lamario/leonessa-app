@@ -25,6 +25,20 @@ export type ResourceScope = {
   partnerId?: string;
 };
 
+export function isPlayerMembershipActive(input: {
+  teamMemberId: string | null;
+  leftAt?: Date | null;
+  memberRole?: string | null;
+  isVerifiedPlayer?: boolean | null;
+}): boolean {
+  return Boolean(
+    input.teamMemberId &&
+      input.leftAt == null &&
+      input.memberRole === "PLAYER" &&
+      input.isVerifiedPlayer === true,
+  );
+}
+
 export function isAssignmentEligible(assignment: EligibleAssignment): boolean {
   if (assignment.revokedAt) return false;
   if (assignment.scopeDeleted) return false;

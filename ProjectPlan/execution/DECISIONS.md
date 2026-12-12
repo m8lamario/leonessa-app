@@ -48,10 +48,11 @@ Change policy: an agent may not silently contradict an ACCEPTED decision. It mus
 | ADR-041 | ACCEPTED | The Player workspace must not be mounted under `src/app/player/`. That tree is the public TeamMember profile. Private player routes use `/player-workspace`. |
 | ADR-042 | ACCEPTED | `execution/AGENT-INSTRUCTIONS.md` is the canonical operating contract for coding agents. It does not replace architecture documents; it defines how to execute them. Status tokens remain the spaced CURRENT-STATE values. |
 | ADR-043 | SUPERSEDED | Canonical Leonessa Cup slug is runtime `leonessa-cup`. Seed slug `leonessa-cup-2026` is an alias. Reads may dual-lookup both rows. Existing `UserRole` assignments remain global (`competitionId` null) until a later scoped backfill. Do not merge or delete either Competition row in Foundation. Superseded by ADR-044. |
-| ADR-044 | ACCEPTED | D13: `leonessa-cup` and `leonessa-cup-2026` are distinct Competition editions. No read alias, merge, or global `UserRole.competitionId` backfill. Past-edition archive is backlog (#32). Which slug is the past edition is unconfirmed — ask Mario before moving role scope or data. |
+| ADR-044 | ACCEPTED | D13: `leonessa-cup` and `leonessa-cup-2026` are distinct Competition editions. No read alias, merge, or global `UserRole.competitionId` backfill. Past-edition archive is backlog (#32). Edizione di aprile = `leonessa-cup` per tutto (decisione Mario 12/12/2026). |
 | ADR-045 | ACCEPTED | Blocco 1 / #37: draw predictions settle `VOID` with `rewardAmount` 0 from now on (history not replayed). Daily challenge defaults: `daily.checkin` 5 LP, `daily.prediction` 10 XP, both `enabled: false`. |
 | ADR-046 | ACCEPTED | Fan extra #43: settimana Rome, snapshot senza replay, fonte candidati intercambiabile (eventi o admin), finishedAt nel tick, sostegno separato, `/player` autenticata, card pubbliche solo iniziali. Sync rose ESL rimandato. |
 | ADR-047 | ACCEPTED | Gol della settimana #43 PR2: upload Cloudinary firmato dal browser, type=upload (URL pubbliche di natura). Niente OG/share. `GoalClipRound` indipendente da `FanWeek.status`. |
+| ADR-048 | ACCEPTED | #46 PR A: school-rep richiede la verifica (niente `team.application.review`); organizer ha `role.assignment.scoped` (STAFF/SCHOOL_REP del proprio torneo); STAFF ha tabellino ufficiale; PLAYER solo da verifica. ADR-038 resta. |
 
 ## Provisional decisions requiring validation during execution
 
@@ -157,3 +158,23 @@ Consequences: Chi possiede l'URL può vedere il video anche senza login. Mitigaz
 Migration/rollback: Additive `20261210220000_goal_clips` (GoalClipRound, GoalClip, GoalClipVote). Rollback: drop tabelle/enum nuovi.
 Supersedes: none
 Evidence: issue #43 decisioni Mario 10/12/2026, `src/features/fan/lib/cloudinary-sign.ts`, `src/app/admin/gol`, `src/app/api/admin/goals/**`
+
+ID: ADR-044
+Date: 2026-12-12
+Status: ACCEPTED
+Context: Blocco 2 / #46. Seed e ruoli dev erano su `leonessa-cup-2026`; i producer leggono `leonessa-cup`.
+Decision: Edizione di aprile = `leonessa-cup` per tutto (decisione Mario 12/12/2026). Seed squadre/rose e ruoli dev si allineano a quello slug. `leonessa-cup-2026` resta una riga distinta: niente merge, delete o alias.
+Consequences: Dev STAFF/ORGANIZER/SCHOOL_REP/PLAYER puntano a `leonessa-cup`. Le squadre già su `leonessa-cup-2026` non si cancellano.
+Migration/rollback: seed additivo; nessuna delete di Competition.
+Supersedes: none (integra ADR-044)
+Evidence: issue #46, `prisma/seed.mjs`, `prisma/dev-accounts.mjs`
+
+ID: ADR-048
+Date: 2026-12-12
+Status: ACCEPTED
+Context: Blocco 2 PR A. Gate aperto su chi approva la rosa (ADR-P01) e su chi assegna ruoli (ADR-038).
+Decision: Il rappresentante di scuola richiede la verifica; approvano organizer o admin. `SCHOOL_REP` riceve `team.roster.manage`, non `team.application.review`. L'organizer riceve `role.assignment.scoped` (solo STAFF e SCHOOL_REP del proprio torneo); ADR-038 resta: niente `role.assignment.manage`. STAFF riceve `match.event.manage` e `match.official.update`. PLAYER nasce solo dalla verifica, non dalla UI ruoli. Scope globale su scritture elencate rifiutato se l'assegnazione non è ADMIN.
+Consequences: `/admin/verifiche` è organizer/admin. La rosa (PR B) è dello school-rep. L'ultimo ADMIN attivo non si revoca.
+Migration/rollback: catalogo additivo; `TeamApplication.reviewedById` additiva.
+Supersedes: none (chiude il gate “whether Representatives can directly approve” per questo torneo)
+Evidence: issue #46 decisioni Mario 12/12/2026, `permission-catalog.ts`, `role-assignment-service.ts`, `verification-service.ts`

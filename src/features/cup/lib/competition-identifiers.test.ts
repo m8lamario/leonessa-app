@@ -32,14 +32,15 @@ describe("Leonessa Cup identifiers", () => {
     expect(isLeonessaCupSlug("other-cup")).toBe(false);
   });
 
-  it("keeps both edition slugs in the seed and attaches teams to the seed slug", () => {
+  it("keeps both edition slugs in the seed and attaches teams to leonessa-cup", () => {
     expect(seedSource).toContain(`slug: "${slugForLeonessaCupEdition("runtime")}"`);
     expect(seedSource).toContain(`slug: "${slugForLeonessaCupEdition("seed")}"`);
     const teamUpsertStart = seedSource.indexOf("prisma.team.upsert");
     const teamUpsert = seedSource.slice(teamUpsertStart, seedSource.indexOf("const roles ="));
     expect(teamUpsert).toContain("competitionId: competition.id");
     expect(seedSource.slice(0, teamUpsertStart)).toMatch(
-      /const competition = await prisma\.competition\.upsert\(\{[\s\S]*slug: "leonessa-cup-2026"/,
+      /const competition = await prisma\.competition\.upsert\(\{[\s\S]*slug: "leonessa-cup"/,
     );
+    expect(seedSource).toContain('slug: "leonessa-cup-2026"');
   });
 });

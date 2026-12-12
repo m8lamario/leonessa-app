@@ -1,6 +1,6 @@
 # Current State
 
-Last verified: 2026-12-10 (#43 PR2 gol della settimana; #37 follow-up instrumentation/build; PR 2 gioco fan; PR 1 fondamenta fan; Fase 1 chiusura #23/#24/#25; Plan 01 still IN PROGRESS)  
+Last verified: 2026-12-12 (#46 PR A ruoli; #43 PR2 gol della settimana; #37 follow-up instrumentation/build; PR 2 gioco fan; PR 1 fondamenta fan; Fase 1 chiusura #23/#24/#25; Plan 01 still IN PROGRESS)  
 Allowed statuses: `COMPLETE`, `IN PROGRESS`, `BLOCKED`, `NOT STARTED`  
 Policy: code existence is insufficient for COMPLETE; global Definition of Done and the owning execution plan must pass.
 
@@ -10,7 +10,7 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 |---|---|---|---|
 | Stack/foundation | IN PROGRESS | Next 16 App Router, React 19, TS strict, CSS Modules, Prisma/PostgreSQL, Auth.js, Capacitor, Sentry/Pino | clean runtime boundaries, integration/E2E coverage, deployment scheduler |
 | Authentication | IN PROGRESS | Google/Credentials, bcrypt, JWT session, Prisma adapter, registration, onboarding, fan onboarding (`/onboarding/fan`, skippable), verification, password recovery/change | broad rate limiting, consistent errors, security/E2E audit |
-| Roles | IN PROGRESS | multi-row UserRole with nullable scope FKs, assignment/revocation timestamps, primary role | SPONSOR role, CHECK constraints after data validation, scoped backfill |
+| Roles | IN PROGRESS | multi-row UserRole; `/admin/ruoli` assign/revoke (admin: ORGANIZER/STAFF/SCHOOL_REP + ADMIN; organizer: STAFF/SCHOOL_REP of `leonessa-cup` via `role.assignment.scoped`); PLAYER only from verification | SPONSOR role, CHECK constraints after data validation |
 | Permissions/RBAC | IN PROGRESS | Catalog + DENY/scope/revocation Postgres tests; route/page guard inventory + allowlist; `guardAdminSandbox` authz before sandbox-off; ORGANIZER exclusions include reward catalog/redemption (partner + kickoff still granted). HTTP matrix is local-only (`scripts/dev/authz-matrix.mjs`). ORGANIZER `/admin` lands on the hub (`competition.manage`), not `/admin/leghe`. | Control Center permission admin UI; no mass migrate of consumer `requireUser` |
 | Active workspace | IN PROGRESS | Preference → primary → USER fallback unit-tested; HTTP matrix checks `dev-multi` (PLAYER+STAFF) and `dev-revoked` (USER only). One task bar: existing `workspace-nav.config.test.ts` (file frozen) | deep-link auto-switch UX; device-specific preference excluded by ADR-P02 |
 | Navigation shell | IN PROGRESS | Logo+XP+LP+Avatar, account menu with context switch, permission-filtered task bar (one bar per workspace), `/fanta/team` hide, duplicate Account item removed, Dashboard identity/Profilo uses `/u/[userId]` | remaining workspace pages (later plans), Control Center dedicated shell (Plan 06) |
@@ -27,7 +27,7 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 | Consumer Dashboard | IN PROGRESS | real profile/Fanta/prediction/school/activity read model | final contextual UX, full states/E2E |
 | Profile identity | IN PROGRESS | `/u/[userId]` showcase behind authenticated layout; `/player/[teamMemberId]` autenticata (ADR-040/#43) con chip weekly-player; comparison/follow; ADMIN no longer labeled Organizzatore | legacy fantasy-value “LP” in player OpenGraph; consenso media `mediaConsentAt` futuro |
 | Account/settings | IN PROGRESS | password and settings pages/routes; `/profile/impostazioni/notifiche` with 5 push toggles | consent model and remaining IA |
-| Candidatures | IN PROGRESS | PLAYER/team STAFF submission and status | review/approval/withdraw workflow, role/membership creation |
+| Candidatures | IN PROGRESS | PLAYER/team STAFF submission; REJECTED→PENDING; organizer/admin review on `/admin/verifiche` (atomic TeamMember + UserRole PLAYER, `isVerifiedPlayer`) | school-rep roster UI (PR B); withdraw |
 | Users/social search | IN PROGRESS | server search, public profile, follow and comparison | privacy/rate-limit/pagination audit |
 | Schools/Teams | IN PROGRESS | Prisma, ESL mapping, team page, roster/read API | scoped management and lifecycle |
 | Players | IN PROGRESS | TeamMember model, Fanta stats, public player page | Player workspace, role consistency, private field policy |
@@ -35,7 +35,7 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 | Staff | NOT STARTED | Shift/Assignment/CheckIn schema only; feature index empty | full services/API/UI/security/rewards |
 | Staff Manager | NOT STARTED | no capability model | capability bundle on STAFF |
 | Sponsors/Partners | IN PROGRESS | Partner + SponsorLeague models/admin/user ranking | SPONSOR role/scope/workspace, published benefits/report privacy |
-| Competitions | IN PROGRESS | Distinct edition slugs (`leonessa-cup` runtime vs `leonessa-cup-2026` seed); no read alias (ADR-044). Seed keeps teams on the seed row | Which slug is the past edition (ask Mario); archive UI (#32); Control Center lifecycle |
+| Competitions | IN PROGRESS | Distinct edition slugs, no alias/merge (ADR-044). Edizione di aprile = `leonessa-cup` per seed, rose e ruoli (Mario 12/12/2026); `leonessa-cup-2026` resta | Archive UI (#32); Control Center lifecycle |
 | Matches/events | IN PROGRESS | ESL sync, Match/MatchEvent, live/follow/prediction/Fanta hooks; `Match.finishedAt` scritto dal fan-tick (granularità ~2 min) | approved-result revision/replay across ranking, predictions, Fanta and Economy |
 | School ranking | IN PROGRESS | idempotent finished-match processing | hardcoded rule governance/correction/reconciliation |
 | Missions | IN PROGRESS | schema and read UI; email verification mission integration; daily challenges (`daily.checkin` / `daily.prediction`, default disabled, cap 15 LP / 25 XP) | general creation/progress/claim engine and Economy adapter; enable daily keys from Control Center |
@@ -78,13 +78,13 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 
 | Item | Status | Detail |
 |---|---|---|
-| Representative approval authority | BLOCKED | Product decision: direct approval vs recommendation materially changes membership workflow. Architecture supports either by permission. |
+| Representative approval authority | IN PROGRESS | Decisione Mario 12/12/2026: il rappresentante richiede la verifica; approvano organizer/admin. `SCHOOL_REP` ha `team.roster.manage`, non `team.application.review`. |
 | Sponsor publication/analytics | BLOCKED | Contract/product policy is required before exposing sponsor writes or low-count analytics. |
 | Accreditation rules | BLOCKED | Entitlement types, transferability, validity, and reward eligibility are not defined. |
 | Production Fanta corrections | BLOCKED | Reversal/replay product and audit policy is not approved. |
 | Fanta lineup determinism | BLOCKED | Production scoring can use `FantasyTeam.players` after kickoff because `FantasyLineupConfirmation` has no player snapshot. |
 | Sandbox data isolation | IN PROGRESS | Write paths scoped to `sandbox-` + `@leonessacup.test` and competition `leonessa-cup-sandbox`; production `processMatch` default unchanged. Snapshot recalc test no longer needs `sandbox:seed`. Seed news delete uses slug + sandbox competition. Isolation of `FantasyMatchday` remains approximate until a later additive schema change. |
-| Seed/runtime Cup slug drift | IN PROGRESS | ADR-044: two edition rows, no alias. Product reads stay on `leonessa-cup`; seed teams stay on `leonessa-cup-2026`. Dev role scopes unchanged. Confirm with Mario which slug is the past edition before moving roles/data. Archive of past editions is backlog (#32). |
+| Seed/runtime Cup slug drift | IN PROGRESS | ADR-044: two edition rows, no alias/merge. Mario 12/12/2026: edizione di aprile = `leonessa-cup` per tutto (seed squadre/rose e ruoli dev). `leonessa-cup-2026` non si cancella. Archive (#32) resta backlog. |
 | ORGANIZER vs ADMIN call sites | IN PROGRESS | Catalog + Postgres + local HTTP matrix: ORGANIZER denied economy mutation/sandbox/scoring/leghe; granted `partner.manage` and `communication.global.publish`. `guardAdminSandbox` returns 401/403 before sandbox-off. Optional ORGANIZER grants via assignment overrides. `/admin` no longer bounces ORGANIZER via `/admin/leghe` to `/dashboard`. |
 | Public technical surfaces | IN PROGRESS | `/cup/dev` and `src/app/sentry-example-page` are routable; `/api/dev/*` exists (most gated by sandbox+ADMIN\|ORGANIZER). Production gating is Plan 08. |
 | Build runtime warning | IN PROGRESS | `next build` (Turbopack) no longer emits the two Edge instrumentation `node:crypto` warnings from `fcm.ts` and `reward-catalog-service.ts` after moving Node startup to `instrumentation-node.ts`. |
@@ -198,3 +198,12 @@ applica `migrate deploy` solo con `VERCEL_ENV=production`. Sync Fanta ogni 30
 min ripristinato nel cron fan-tick (`CronLease` `fanta-sync`). `migrate deploy`
 sceglie un URL diretto (`DATABASE_URL_UNPOOLED` / `DIRECT_URL` /
 `POSTGRES_URL_NON_POOLING`, altrimenti `DATABASE_URL` senza `-pooler`).
+
+2026-12-12 — #46 PR A ruoli e permessi: catalogo `role.assignment.scoped` (ORGANIZER),
+STAFF +`match.event.manage`/`match.official.update`, ORGANIZER +`match.official.update`/
+`team.application.review`, SCHOOL_REP +`team.roster.manage` (non review). Seed
+`RolePermission` additivo e idempotente via `seedPermissionCatalog` (runtime su
+`resolvePrincipal`: upsert + insert missing + delete extra rispetto al catalogo).
+`/admin/ruoli`, `/admin/verifiche`, `TeamApplication.reviewedById`, PLAYER idoneo
+solo con TeamMember verificato. Squadre/rose/ruoli dev su `leonessa-cup`.
+Console staff e aree workspace restano PR B.
