@@ -239,7 +239,7 @@ async function requireSeededContext(prisma) {
   const [castelli, copernico, competition] = await Promise.all([
     prisma.school.findUnique({ where: { shortName: "CASTELLI" } }),
     prisma.school.findUnique({ where: { shortName: "COPERNICO" } }),
-    prisma.competition.findUnique({ where: { slug: "leonessa-cup-2026" } }),
+    prisma.competition.findUnique({ where: { slug: "leonessa-cup" } }),
   ]);
 
   if (!castelli || !copernico || !competition) {
@@ -294,6 +294,7 @@ async function upsertTeamMember(prisma, teamId, userId) {
       jerseyNumber: null,
       fantasyRole: "CENTROCAMPISTA",
       fantasyValue: 5,
+      isVerifiedPlayer: true,
     },
     create: {
       teamId,
@@ -303,6 +304,7 @@ async function upsertTeamMember(prisma, teamId, userId) {
       jerseyNumber: null,
       fantasyRole: "CENTROCAMPISTA",
       fantasyValue: 5,
+      isVerifiedPlayer: true,
     },
   });
 }
@@ -316,7 +318,12 @@ async function requireFantaMember(prisma, email) {
     throw new Error(PREREQUISITE_MESSAGE);
   }
   const member = await prisma.teamMember.findFirst({
-    where: { userId: user.id, leftAt: null, role: "PLAYER" },
+    where: {
+      userId: user.id,
+      leftAt: null,
+      role: "PLAYER",
+      team: { competition: { slug: "leonessa-cup" } },
+    },
     select: { id: true, fantasyRole: true, fantasyValue: true },
   });
   if (!member) {
@@ -422,7 +429,15 @@ async function main() {
       },
       {
         user: accounts.player,
-        roles: [{ role: "PLAYER", isPrimary: true, teamMemberId: playerMember.id }],
+        roles: [
+          {
+            role: "PLAYER",
+            isPrimary: true,
+            teamMemberId: playerMember.id,
+            schoolId: ctx.castelli.id,
+            competitionId: ctx.competition.id,
+          },
+        ],
         summary: [{ role: "PLAYER", scope: "CASTELLI" }],
       },
       {
@@ -432,7 +447,14 @@ async function main() {
       },
       {
         user: accounts.schoolRep,
-        roles: [{ role: "SCHOOL_REP", isPrimary: true, schoolId: ctx.castelli.id }],
+        roles: [
+          {
+            role: "SCHOOL_REP",
+            isPrimary: true,
+            schoolId: ctx.castelli.id,
+            competitionId: ctx.competition.id,
+          },
+        ],
         summary: [{ role: "SCHOOL_REP", scope: "CASTELLI" }],
       },
       {
@@ -448,7 +470,13 @@ async function main() {
       {
         user: accounts.multi,
         roles: [
-          { role: "PLAYER", isPrimary: true, teamMemberId: multiMember.id },
+          {
+            role: "PLAYER",
+            isPrimary: true,
+            teamMemberId: multiMember.id,
+            schoolId: ctx.copernico.id,
+            competitionId: ctx.competition.id,
+          },
           { role: "STAFF", isPrimary: false, competitionId: ctx.competition.id },
         ],
         summary: [

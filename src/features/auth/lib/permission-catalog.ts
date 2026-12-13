@@ -11,6 +11,7 @@ export const PERMISSION_KEYS = [
   "application.self.withdraw",
   "role.assignment.read",
   "role.assignment.manage",
+  "role.assignment.scoped",
   "permission.catalog.manage",
   "permission.assignment.manage",
   "competition.public.read",
@@ -119,7 +120,8 @@ function riskFor(key: PermissionKey): PermissionRisk {
     key === "match.official.update" ||
     key === "fanta.sandbox.manage" ||
     key === "fanta.scoring.execute" ||
-    key === "team.application.review"
+    key === "team.application.review" ||
+    key === "role.assignment.scoped"
   ) {
     return "HIGH";
   }
@@ -161,12 +163,15 @@ export const SCHOOL_REP_EXTRA_PERMISSIONS: PermissionKey[] = [
   "school.dashboard.read",
   "team.scoped.read",
   "team.profile.update",
+  "team.roster.manage",
 ];
 
 export const STAFF_EXTRA_PERMISSIONS: PermissionKey[] = [
   "staff.shift.self.read",
   "staff.shift.self.confirm",
   "staff.checkin.self",
+  "match.event.manage",
+  "match.official.update",
 ];
 
 export const STAFF_MANAGER_BUNDLE: PermissionKey[] = [
@@ -188,21 +193,22 @@ export const ORGANIZER_EXTRA_PERMISSIONS: PermissionKey[] = [
   "team.scoped.read",
   "team.profile.update",
   "team.roster.manage",
+  "team.application.review",
   "player.manage",
+  "match.official.update",
+  "role.assignment.scoped",
   "staff.shift.manage",
   "staff.assignment.manage",
   "staff.checkin.record",
   "staff.attendance.read",
   "staff.communication.publish",
   "communication.scoped.publish",
-  "communication.global.publish",
   "fanta.admin.read",
-  "partner.manage",
   "content.draft.manage",
   "system.health.read",
 ];
 
-/** ADR-038 plus Sandbox/replay: never in ORGANIZER default seed. */
+/** ADR-038 plus Sandbox/replay and global partner/kickoff: never in ORGANIZER default seed. */
 export const ORGANIZER_EXCLUDED_PERMISSIONS: PermissionKey[] = [
   "role.assignment.manage",
   "permission.catalog.manage",
@@ -216,6 +222,8 @@ export const ORGANIZER_EXCLUDED_PERMISSIONS: PermissionKey[] = [
   "reward.redemption.manage",
   "fanta.sandbox.manage",
   "fanta.replay.execute",
+  "partner.manage",
+  "communication.global.publish",
 ];
 
 /** Optional ORGANIZER grants — not seeded by default. */
@@ -224,7 +232,6 @@ export const ORGANIZER_OPTIONAL_GRANTS: PermissionKey[] = [
   "economy.overview.read",
   "economy.transaction.read",
   "fanta.scoring.execute",
-  "match.official.update",
 ];
 
 function unique(keys: PermissionKey[]): PermissionKey[] {

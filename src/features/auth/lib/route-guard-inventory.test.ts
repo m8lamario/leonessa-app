@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 const APP_ROOT = join(process.cwd(), "src/app");
 
 const GUARD_RE =
-  /requireCapability|requireUser|requirePrincipal|guardAdminSandbox|isAuthorizedCronRequest/;
+  /requireCapability|requireScopedWrite|requireAnyCapability|requireUser|requirePrincipal|guardAdminSandbox|isAuthorizedCronRequest/;
 
 /** Public surfaces listed in the Fase 1 audit. Do not add product APIs here. */
 const PUBLIC_ALLOWLIST = new Set([

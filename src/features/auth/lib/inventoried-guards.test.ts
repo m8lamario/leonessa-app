@@ -30,7 +30,7 @@ describe("legacy role-guard inventory", () => {
         expect(source).toContain("requirePrincipalForPage");
         continue;
       }
-      expect(source).toContain("requireCapability");
+      expect(source).toMatch(/require(Capability|ScopedWrite|AnyCapability)/);
     }
   });
 });

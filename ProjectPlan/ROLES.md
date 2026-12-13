@@ -70,8 +70,8 @@ The role enables the workspace; `TeamMember` is the source of truth for team own
 - Writes: team profile fields; application decisions only if `team.application.review` is granted; scoped announcements only if `communication.scoped.publish` is granted.
 - Forbidden: Economy configuration, global roles, official score/events, another school's data, sensitive student data not required for the workflow, Leonessa operational STAFF grants.
 - Navigation: Dashboard, Squadra, Candidature, Comunicazioni (workspace bar replaces consumer bottom nav).
-- Default permissions: `school.dashboard.read`, `team.scoped.read`, `team.profile.update`.
-- Capability (not default): `team.application.review`, `team.roster.manage`, `communication.scoped.publish`.
+- Default permissions: `school.dashboard.read`, `team.scoped.read`, `team.profile.update`, `team.roster.manage`.
+- Capability (not default): `team.application.review` (non seedato: il rappresentante richiede la verifica, approvano organizer/admin), `communication.scoped.publish`.
 
 If product has not confirmed direct approval vs recommendation (ADR-P01), `team.application.review` stays unseeded for SCHOOL_REP and the Candidature UI is read-only or recommend-only.
 
@@ -86,7 +86,7 @@ Approval of applications is an atomic service operation. It may create membershi
 - Writes: confirm assignment, perform eligible check-in/check-out, report operational status.
 - Forbidden by default: create shifts, assign people, override check-ins, edit competition data.
 - Navigation: Oggi, Turni, Check-in, Comunicazioni.
-- Default permissions: `staff.shift.self.read`, `staff.shift.self.confirm`, `staff.checkin.self`.
+- Default permissions: `staff.shift.self.read`, `staff.shift.self.confirm`, `staff.checkin.self`, `match.event.manage`, `match.official.update`.
 
 ### STAFF_MANAGER capability bundle
 
@@ -121,7 +121,8 @@ The existing `Partner` remains the organization record. Adding SPONSOR means add
 - Reads/writes: competition, match, team, staff, communications, operational dashboards according to **seeded** permissions.
 - Default seed (ADR-038): operational competition/staff/communication reads and granted writes; not Economy mutation, not role/permission catalog, not system settings.
 - Forbidden by default: `role.assignment.manage`, `permission.catalog.manage`, `permission.assignment.manage`, `system.settings.manage`, `economy.source.manage`, `economy.level.manage`, `economy.adjust`, `economy.fanta-reward.manage`, ADMIN grant/revoke, secret management, unrestricted personal-data exports.
-- Optional explicit grants: `audit.read`, `economy.overview.read`, `economy.transaction.read`, `fanta.scoring.execute`, `match.official.update`.
+- Optional explicit grants: `audit.read`, `economy.overview.read`, `economy.transaction.read`, `fanta.scoring.execute`.
+- Default operational writes for this tournament: `match.official.update`, `team.application.review`, `role.assignment.scoped` (solo STAFF/SCHOOL_REP del proprio torneo; ADR-038 resta).
 - Navigation: Control Center sections allowed by permissions.
 
 ORGANIZER is not a junior ADMIN. Display labels must not render ADMIN as “Organizzatore” (current `ProfileDashboard` does). It is an independent operational role. Current code is inconsistent: some internal/Sandbox APIs allow ORGANIZER while `/admin/fanta` is ADMIN-only. Target seed follows this section, not the accidental API split.

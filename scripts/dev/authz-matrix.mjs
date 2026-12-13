@@ -165,19 +165,32 @@ function matrixRows() {
       path: "/api/internal/notifications/kickoff",
       body: {},
       admin: { kind: "status", status: 200 },
-      organizer: { kind: "status", status: 200 },
+      organizer: { kind: "status", status: 403 },
     },
     {
       method: "GET",
       path: "/api/admin/partners",
       admin: { kind: "status", status: 200 },
-      organizer: { kind: "status", status: 200 },
+      organizer: { kind: "status", status: 403 },
     },
     {
       method: "GET",
       path: "/api/admin/leagues",
       admin: { kind: "status", status: 200 },
       organizer: { kind: "status", status: 403 },
+    },
+    {
+      method: "GET",
+      path: "/api/admin/roles/users?q=dev",
+      admin: { kind: "status", status: 200 },
+      organizer: { kind: "status", status: 200 },
+    },
+    {
+      method: "POST",
+      path: "/api/admin/roles",
+      body: {},
+      admin: { kind: "statuses", statuses: [400] },
+      organizer: { kind: "statuses", statuses: [400] },
     },
   ];
 
