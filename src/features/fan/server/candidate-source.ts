@@ -2,6 +2,8 @@ import "server-only";
 
 import { slugForLeonessaCupEdition } from "@/features/cup/lib/competition-identifiers";
 import { getEventPointsForType } from "@/features/fanta/lib/scoring-engine";
+import { officialMatchEventsWhere } from "@/features/matches/lib/official-events";
+import { staffGraceCutoff, staffSettledMatchWhere } from "@/features/matches/lib/staff-grace";
 import { teamMemberInitials } from "@/features/team/lib/display-name";
 import { prisma } from "@/lib/prisma";
 
@@ -33,7 +35,7 @@ export type WeekBounds = { start: Date; end: Date };
  * Il futuro sync ESL dei giocatori arricchirà EventCandidateSource collegando MatchEvent.playerId; votazioni e UI restano invariate.
  */
 export interface CandidateSource {
-  weekCandidates(bounds: WeekBounds): Promise<CandidateSnapshot[]>;
+  weekCandidates(bounds: WeekBounds, now?: Date): Promise<CandidateSnapshot[]>;
   matchCandidates(matchId: string): Promise<CandidateSnapshot[]>;
 }
 
@@ -43,6 +45,8 @@ const memberSelect = {
   id: true,
   jerseyNumber: true,
   fantasyRole: true,
+  firstName: true,
+  lastName: true,
   user: { select: { name: true, surname: true } },
   team: { select: { name: true, school: { select: { shortName: true, primaryColor: true } } } },
 } as const;
@@ -51,7 +55,9 @@ type MemberRow = {
   id: string;
   jerseyNumber: number | null;
   fantasyRole: string;
-  user: { name: string | null; surname: string | null };
+  firstName: string | null;
+  lastName: string | null;
+  user: { name: string | null; surname: string | null } | null;
   team: { name: string; school: { shortName: string; primaryColor: string | null } };
 };
 
@@ -148,17 +154,24 @@ function accumulateMatchStats(events: Array<{ playerId: string | null; type: str
   );
 }
 
+function cupWeekFinishedWhere(bounds: WeekBounds) {
+  return {
+    deletedAt: null,
+    status: "FINISHED" as const,
+    startAt: { gte: bounds.start, lt: bounds.end },
+    competition: { slug: CUP_SLUG, deletedAt: null },
+  };
+}
+
 export class EventCandidateSource implements CandidateSource {
-  async weekCandidates(bounds: WeekBounds): Promise<CandidateSnapshot[]> {
+  async weekCandidates(bounds: WeekBounds, now = new Date()): Promise<CandidateSnapshot[]> {
     const matches = await prisma.match.findMany({
       where: {
-        deletedAt: null,
-        status: "FINISHED",
-        startAt: { gte: bounds.start, lt: bounds.end },
-        competition: { slug: CUP_SLUG, deletedAt: null },
+        ...cupWeekFinishedWhere(bounds),
+        AND: [staffSettledMatchWhere(now)],
       },
       select: {
-        events: { select: { playerId: true, type: true } },
+        events: { where: officialMatchEventsWhere(), select: { playerId: true, type: true } },
       },
     });
     const shortlist = buildWeekShortlist(matches.flatMap((match) => match.events));
@@ -173,7 +186,10 @@ export class EventCandidateSource implements CandidateSource {
         competition: { slug: CUP_SLUG, deletedAt: null },
       },
       select: {
-        events: { where: { playerId: { not: null } }, select: { playerId: true, type: true } },
+        events: {
+          where: { playerId: { not: null }, ...officialMatchEventsWhere() },
+          select: { playerId: true, type: true },
+        },
       },
     });
     if (!match) return [];
@@ -183,13 +199,25 @@ export class EventCandidateSource implements CandidateSource {
 
 export const eventCandidateSource = new EventCandidateSource();
 
-export async function countFinishedMatchesInWeek(bounds: WeekBounds): Promise<number> {
+export async function countFinishedMatchesInWeek(bounds: WeekBounds, now = new Date()): Promise<number> {
   return prisma.match.count({
     where: {
-      deletedAt: null,
-      status: "FINISHED",
-      startAt: { gte: bounds.start, lt: bounds.end },
-      competition: { slug: CUP_SLUG, deletedAt: null },
+      ...cupWeekFinishedWhere(bounds),
+      AND: [staffSettledMatchWhere(now)],
+    },
+  });
+}
+
+/** STAFF matches in the week that are still inside the 5-minute reopen window. */
+export async function countStaffMatchesInsideGraceInWeek(
+  bounds: WeekBounds,
+  now = new Date(),
+): Promise<number> {
+  return prisma.match.count({
+    where: {
+      ...cupWeekFinishedWhere(bounds),
+      managedBy: "STAFF",
+      OR: [{ finishedAt: null }, { finishedAt: { gt: staffGraceCutoff(now) } }],
     },
   });
 }

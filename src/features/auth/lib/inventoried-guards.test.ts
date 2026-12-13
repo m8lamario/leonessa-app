@@ -16,6 +16,8 @@ function walk(dir: string, fileName: string): string[] {
 const inventoried = [
   ...walk(join(process.cwd(), "src/app/api/admin"), "route.ts"),
   ...walk(join(process.cwd(), "src/app/api/internal"), "route.ts"),
+  ...walk(join(process.cwd(), "src/app/api/staff"), "route.ts"),
+  ...walk(join(process.cwd(), "src/app/api/representative"), "route.ts"),
   "src/app/api/dev/sandbox-guard.ts",
   ...walk(join(process.cwd(), "src/app/admin"), "page.tsx"),
 ];

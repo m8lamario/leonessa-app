@@ -6,6 +6,7 @@ import type { Route } from "next";
 import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Coins, FlaskConical, RefreshCw, ShieldAlert } from "lucide-react";
 import { PageContainer } from "@/shared/components";
+import { teamMemberDisplayName } from "@/features/team/lib/display-name";
 import styles from "./control-center.module.css";
 
 type Data = {
@@ -310,7 +311,7 @@ export function FantaControlCenter({ initialData }: { initialData: Data }) {
                     []),
                 ].map((player: any) => (
                   <option key={player.id} value={player.id}>
-                    {[player.user.name, player.user.surname].filter(Boolean).join(" ")}
+                    {teamMemberDisplayName(player)}
                   </option>
                 ))}
               </select>
@@ -363,9 +364,9 @@ export function FantaControlCenter({ initialData }: { initialData: Data }) {
                   </button>
                   <b>
                     {event.player
-                      ? [event.player.user.name, event.player.user.surname]
+                      ? [event.player.user?.name, event.player.user?.surname]
                           .filter(Boolean)
-                          .join(" ")
+                          .join(" ") || "Giocatore"
                       : "-"}
                   </b>
                   <button

@@ -1,6 +1,6 @@
 "use client";
 
-import { signOut } from "next-auth/react";
+import { signOutClearingOfficialQueue } from "@/features/auth/lib/sign-out";
 
 import styles from "../auth.module.css";
 
@@ -9,7 +9,7 @@ export function LogoutButton() {
     <button
       className={styles.secondaryButton}
       type="button"
-      onClick={() => signOut({ callbackUrl: "/login" })}
+      onClick={() => void signOutClearingOfficialQueue("/login")}
     >
       Esci
     </button>

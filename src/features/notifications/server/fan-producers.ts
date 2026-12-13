@@ -1,6 +1,8 @@
 import "server-only";
 
 import { slugForLeonessaCupEdition } from "@/features/cup/lib/competition-identifiers";
+import { officialMatchEventsWhere } from "@/features/matches/lib/official-events";
+import { staffSettledMatchWhere } from "@/features/matches/lib/staff-grace";
 import { MARKET } from "@/features/fanta/constants/fanta";
 import { getMatchdayRound } from "@/features/fanta/lib/scoring-engine";
 import { prisma } from "@/lib/prisma";
@@ -44,6 +46,7 @@ export async function dispatchGoalNotifications(now = new Date()) {
     where: {
       type: { in: ["GOAL", "OWN_GOAL"] },
       createdAt: { gte: from },
+      ...officialMatchEventsWhere(),
       match: {
         deletedAt: null,
         competition: { slug: LEONESSA_CUP_SLUG, deletedAt: null },
@@ -104,6 +107,7 @@ export async function dispatchResultNotifications(now = new Date()) {
       status: "FINISHED",
       updatedAt: { gte: from },
       competition: { slug: LEONESSA_CUP_SLUG, deletedAt: null },
+      AND: [staffSettledMatchWhere(now)],
     },
     select: {
       id: true,
