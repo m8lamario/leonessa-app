@@ -47,6 +47,8 @@ export async function getFantasyDashboardData(userId: string) {
               fantasyRole: true,
               fantasyStat: { select: { totalPoints: true, goals: true, assists: true } },
               jerseyNumber: true,
+              firstName: true,
+              lastName: true,
               user: { select: { name: true, surname: true } },
               team: { select: { school: { select: { shortName: true, name: true } } } },
             },
@@ -93,6 +95,8 @@ export async function getFantasyDashboardData(userId: string) {
         fantasyValue: true,
         fantasyStat: { select: { totalPoints: true } },
         _count: { select: { fantasySelections: true } },
+        firstName: true,
+        lastName: true,
         user: { select: { name: true, surname: true } },
         team: { select: { school: { select: { shortName: true } } } },
       },
@@ -210,13 +214,15 @@ export async function hasFantasyTeam(userId: string) {
 
 export async function getAvailableFantasyPlayers() {
   const players = await prisma.teamMember.findMany({
-    where: { role: "PLAYER", leftAt: null, user: { deletedAt: null } },
+    where: { role: "PLAYER", leftAt: null, OR: [{ userId: null }, { user: { deletedAt: null } }] },
     select: {
       id: true,
       fantasyRole: true,
       fantasyValue: true,
       jerseyNumber: true,
       avatarUrl: true,
+      firstName: true,
+      lastName: true,
       user: { select: { name: true, surname: true } },
       team: { select: { school: { select: { shortName: true } } } },
       fantasyStat: {
@@ -228,7 +234,7 @@ export async function getAvailableFantasyPlayers() {
 
   return players.map((player) => ({
     id: player.id,
-    name: [player.user.name, player.user.surname].filter(Boolean).join(" ") || "Giocatore",
+    name: teamMemberDisplayName(player),
     school: player.team.school.shortName,
     role: (fantasyRoles.includes(player.fantasyRole as FantasyRole)
       ? player.fantasyRole

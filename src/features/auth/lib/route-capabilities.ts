@@ -18,6 +18,10 @@ export const CAPABILITY = {
   roleAssignmentScoped: "role.assignment.scoped",
   roleAssignmentManage: "role.assignment.manage",
   teamApplicationReview: "team.application.review",
+  matchOfficialUpdate: "match.official.update",
+  matchEventManage: "match.event.manage",
+  teamRosterManage: "team.roster.manage",
+  playerSelfRead: "player.self.read",
 } as const satisfies Record<string, PermissionKey>;
 
 export const INVENTORIED_ROUTE_CAPABILITIES = {
@@ -47,4 +51,9 @@ export const INVENTORIED_ROUTE_CAPABILITIES = {
   "api.admin.roles": CAPABILITY.roleAssignmentScoped,
   "page.admin.verifiche": CAPABILITY.teamApplicationReview,
   "api.teams.applications.review": CAPABILITY.teamApplicationReview,
+  "page.staff": CAPABILITY.matchOfficialUpdate,
+  "api.staff": CAPABILITY.matchOfficialUpdate,
+  "page.representative": CAPABILITY.teamRosterManage,
+  "api.representative.roster": CAPABILITY.teamRosterManage,
+  "page.playerWorkspace": CAPABILITY.playerSelfRead,
 } as const satisfies Record<string, PermissionKey>;

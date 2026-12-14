@@ -1,6 +1,7 @@
 import "server-only";
 
 import { matchEventLabel } from "@/features/matches/lib/event-labels";
+import { officialMatchEventsWhere } from "@/features/matches/lib/official-events";
 import { teamMemberDisplayName } from "@/features/team/lib/display-name";
 import { prisma } from "@/lib/prisma";
 import { AppError } from "@/utils/errors";
@@ -43,6 +44,7 @@ export async function getLiveMatchView(matchId: string, userId?: string): Promis
       homeTeam: { select: { name: true } },
       awayTeam: { select: { name: true } },
       events: {
+        where: officialMatchEventsWhere(),
         select: {
           id: true,
           type: true,
@@ -50,6 +52,8 @@ export async function getLiveMatchView(matchId: string, userId?: string): Promis
           player: {
             select: {
               jerseyNumber: true,
+              firstName: true,
+              lastName: true,
               user: { select: { name: true, surname: true } },
             },
           },

@@ -59,7 +59,13 @@ export function resolveActiveAssignment<T extends EligibleAssignment>(
   }
 
   const primary = eligible.find((assignment) => assignment.isPrimary);
-  if (primary) return primary;
+  if (primary) {
+    if (primary.role === "USER") {
+      const player = eligible.find((assignment) => assignment.role === "PLAYER");
+      if (player) return player;
+    }
+    return primary;
+  }
 
   return eligible.find((assignment) => assignment.role === "USER") ?? eligible[0] ?? null;
 }

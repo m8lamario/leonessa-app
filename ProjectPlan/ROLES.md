@@ -57,6 +57,7 @@ Every account must retain one active global USER assignment. Other roles are add
 - Writes: limited player profile fields, availability/acknowledgements introduced by an approved workflow.
 - Forbidden: official results/events, roster approval, other teams' private data, Fanta scoring/value changes.
 - Navigation: Overview, Squadra, Partite, Profilo giocatore (`/player/[teamMemberId]`).
+- Workspace PR B (#46): `/player-workspace` (Il mio gioco) con squadra, prossime partite, gol/statistiche ufficiali e stato verifica.
 - Eligibility invariant: active PLAYER role and active `TeamMember(role=PLAYER, leftAt=null)` must agree.
 
 The role enables the workspace; `TeamMember` is the source of truth for team ownership and player identity. The existing public route at `src/app/player/[playerId]` identifies a player by `TeamMember.id` and must be preserved. Private workspace routes live at `/player-workspace` and must not be added under `src/app/player/` (ADR-041).
@@ -70,6 +71,7 @@ The role enables the workspace; `TeamMember` is the source of truth for team own
 - Writes: team profile fields; application decisions only if `team.application.review` is granted; scoped announcements only if `communication.scoped.publish` is granted.
 - Forbidden: Economy configuration, global roles, official score/events, another school's data, sensitive student data not required for the workflow, Leonessa operational STAFF grants.
 - Navigation: Dashboard, Squadra, Candidature, Comunicazioni (workspace bar replaces consumer bottom nav).
+- Workspace PR B (#46): `/representative` gestisce la rosa (placeholder, collegamento account = richiesta di verifica, `leftAt`). Niente `team.application.review`.
 - Default permissions: `school.dashboard.read`, `team.scoped.read`, `team.profile.update`, `team.roster.manage`.
 - Capability (not default): `team.application.review` (non seedato: il rappresentante richiede la verifica, approvano organizer/admin), `communication.scoped.publish`.
 
@@ -86,6 +88,7 @@ Approval of applications is an atomic service operation. It may create membershi
 - Writes: confirm assignment, perform eligible check-in/check-out, report operational status.
 - Forbidden by default: create shifts, assign people, override check-ins, edit competition data.
 - Navigation: Oggi, Turni, Check-in, Comunicazioni.
+- Workspace PR B (#46): `/staff` console partite (tabellino ufficiale). Turni e check-in restano fuori scope.
 - Default permissions: `staff.shift.self.read`, `staff.shift.self.confirm`, `staff.checkin.self`, `match.event.manage`, `match.official.update`.
 
 ### STAFF_MANAGER capability bundle

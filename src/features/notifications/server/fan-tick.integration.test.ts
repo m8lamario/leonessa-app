@@ -28,6 +28,18 @@ vi.mock("@/features/predictions/server", () => ({
   settleDuePredictions: vi.fn(async () => ({ matches: 0, settled: 0 })),
 }));
 
+vi.mock("@/features/matches/server/ranking-after-grace", () => ({
+  processRuntimeCupRankingAfterStaffGrace: vi.fn(async () => ({ processed: 0 })),
+  processFinishedMatchesAfterStaffGrace: vi.fn(async () => ({ processed: 0 })),
+  syncLeonessaCupRespectingStaffGrace: vi.fn(async () => ({
+    competitionId: "cup",
+    matchesRetrieved: 0,
+    teamsUpdated: 0,
+    matchesUpdated: 0,
+    rankingProcessed: 0,
+  })),
+}));
+
 vi.mock("@/features/fan/server", () => ({
   stampFinishedMatches: vi.fn(async () => ({ stamped: 0 })),
   closeDueMvpPolls: vi.fn(async () => ({ closed: 0, skippedAwaiting: 0 })),
@@ -110,9 +122,14 @@ const {
   tryAcquireFantaSyncLease,
 } = await import("./fan-tick");
 const { syncFantasyScoring } = await import("@/features/fanta/server");
-const { syncLeonessaCup } = await import("@/features/cup/server");
+const { syncLeonessaCupRespectingStaffGrace } = await import(
+  "@/features/matches/server/ranking-after-grace"
+);
 const { lockPredictionsAtKickoff, settleDuePredictions } = await import(
   "@/features/predictions/server"
+);
+const { processRuntimeCupRankingAfterStaffGrace } = await import(
+  "@/features/matches/server/ranking-after-grace"
 );
 const { dispatchDueMatchStartNotifications } = await import("./kickoff-dispatcher");
 const { closeDueGoalClipRounds, closeDueMvpPolls, ensureWeeklyFanRound, openMvpPolls, stampFinishedMatches } = await import(
@@ -126,7 +143,7 @@ const {
   flushFanDeliveries,
 } = await import("./fan-producers");
 const mockedFantaSync = vi.mocked(syncFantasyScoring);
-const mockedCupSync = vi.mocked(syncLeonessaCup);
+const mockedCupSync = vi.mocked(syncLeonessaCupRespectingStaffGrace);
 const mockedKickoff = vi.mocked(dispatchDueMatchStartNotifications);
 const mockedGoals = vi.mocked(dispatchGoalNotifications);
 const mockedResults = vi.mocked(dispatchResultNotifications);
@@ -134,6 +151,7 @@ const mockedMarket = vi.mocked(dispatchMarketReminders);
 const mockedDeadlines = vi.mocked(dispatchPredictionDeadlines);
 const mockedLock = vi.mocked(lockPredictionsAtKickoff);
 const mockedSettle = vi.mocked(settleDuePredictions);
+const mockedRanking = vi.mocked(processRuntimeCupRankingAfterStaffGrace);
 const mockedDeliveries = vi.mocked(flushFanDeliveries);
 const mockedFinished = vi.mocked(stampFinishedMatches);
 const mockedMvpClose = vi.mocked(closeDueMvpPolls);
@@ -316,6 +334,10 @@ describe.skipIf(!ready)("fan tick order (postgres)", () => {
       calls.push("settled");
       return { matches: 0, settled: 0 };
     });
+    mockedRanking.mockImplementation(async () => {
+      calls.push("ranking");
+      return { processed: 0 };
+    });
     mockedDeliveries.mockImplementation(async () => {
       calls.push("deliveries");
       return { processed: 0, sent: 0, failed: 0, skipped: 0, dryRun: 0 };
@@ -374,6 +396,7 @@ describe.skipIf(!ready)("fan tick order (postgres)", () => {
       "deadlines",
       "locked",
       "settled",
+      "ranking",
       "deliveries",
       "finished",
       "mvpClose",

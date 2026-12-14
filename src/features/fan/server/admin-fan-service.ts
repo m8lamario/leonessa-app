@@ -3,7 +3,7 @@ import "server-only";
 import { writeAuditLog } from "@/features/auth/server/audit-service";
 import { previousRomeWeekKey, romeWeekBounds, romeWeekKey } from "@/features/challenges/lib/rome-day";
 import { slugForLeonessaCupEdition } from "@/features/cup/lib/competition-identifiers";
-import { teamMemberDisplayName } from "@/features/team/lib/display-name";
+import { teamMemberDisplayName, teamMemberInitials } from "@/features/team/lib/display-name";
 import { prisma } from "@/lib/prisma";
 import { AppError } from "@/utils/errors";
 
@@ -103,6 +103,8 @@ export async function searchFanPlayers(input: {
     select: {
       id: true,
       jerseyNumber: true,
+      firstName: true,
+      lastName: true,
       user: { select: { name: true, surname: true } },
       team: {
         select: {
@@ -119,9 +121,7 @@ export async function searchFanPlayers(input: {
   return rows.map((row) => ({
     id: row.id,
     name: teamMemberDisplayName(row),
-    initials: [row.user.name, row.user.surname]
-      .map((value) => value?.trim().slice(0, 1).toUpperCase() ?? "")
-      .join(""),
+    initials: teamMemberInitials(row),
     jerseyNumber: row.jerseyNumber,
     teamName: row.team.name,
     schoolShortName: row.team.school.shortName,

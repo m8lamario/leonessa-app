@@ -1,5 +1,7 @@
 import "server-only";
 
+import { officialMatchEventsWhere } from "@/features/matches/lib/official-events";
+import { teamMemberDisplayName } from "@/features/team/lib/display-name";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { ACHIEVEMENTS, type AchievementCode } from "../achievements";
@@ -155,7 +157,7 @@ async function findMvp(matchday: { id: string }): Promise<MvpDto | null> {
 
   const playerIds = topScore.fantasyTeam.players.map((player) => player.playerId);
   const events = await prisma.matchEvent.findMany({
-    where: { playerId: { in: playerIds } },
+    where: { playerId: { in: playerIds }, ...officialMatchEventsWhere() },
     select: { playerId: true, type: true },
   });
   const pointsByPlayer = new Map<string, number>();
@@ -178,6 +180,9 @@ async function findMvp(matchday: { id: string }): Promise<MvpDto | null> {
   const player = await prisma.teamMember.findFirst({
     where: { id: bestPlayerId },
     select: {
+      firstName: true,
+      lastName: true,
+      jerseyNumber: true,
       user: { select: { name: true, surname: true } },
       team: { select: { school: { select: { shortName: true } } } },
     },
@@ -185,7 +190,7 @@ async function findMvp(matchday: { id: string }): Promise<MvpDto | null> {
   if (!player) return null;
 
   return {
-    name: fullName(player.user.name, player.user.surname),
+    name: teamMemberDisplayName(player),
     school: player.team.school.shortName,
     points: best,
   };
@@ -361,18 +366,36 @@ async function buildHallOfFame(): Promise<HallOfFameDto> {
     }),
     prisma.fantasyPlayerStat.findFirst({
       orderBy: { goals: "desc" },
-      include: { player: { select: { user: { select: { name: true, surname: true } } } } },
+      include: {
+      player: {
+        select: {
+          firstName: true,
+          lastName: true,
+          jerseyNumber: true,
+          user: { select: { name: true, surname: true } },
+        },
+      },
+    },
     }),
     prisma.fantasyPlayerValueHistory.findMany({
       orderBy: { createdAt: "desc" },
       take: 500,
-      include: { player: { select: { user: { select: { name: true, surname: true } } } } },
+      include: {
+      player: {
+        select: {
+          firstName: true,
+          lastName: true,
+          jerseyNumber: true,
+          user: { select: { name: true, surname: true } },
+        },
+      },
+    },
     }),
   ]);
 
   const growthMap = new Map<string, { name: string; min: number; max: number }>();
   for (const history of valueHistory) {
-    const name = fullName(history.player.user.name, history.player.user.surname);
+    const name = teamMemberDisplayName(history.player);
     const current = growthMap.get(history.playerId) ?? {
       name,
       min: history.oldValue,
@@ -401,7 +424,7 @@ async function buildHallOfFame(): Promise<HallOfFameDto> {
       : null,
     topGoals: topGoals
       ? {
-          playerName: fullName(topGoals.player.user.name, topGoals.player.user.surname),
+          playerName: teamMemberDisplayName(topGoals.player),
           goals: topGoals.goals,
         }
       : null,
@@ -416,10 +439,19 @@ async function buildTopScorers() {
   const rows = await prisma.fantasyPlayerStat.findMany({
     orderBy: { goals: "desc" },
     take: 3,
-    include: { player: { select: { user: { select: { name: true, surname: true } } } } },
+    include: {
+      player: {
+        select: {
+          firstName: true,
+          lastName: true,
+          jerseyNumber: true,
+          user: { select: { name: true, surname: true } },
+        },
+      },
+    },
   });
   return rows.map((row) => ({
-    name: fullName(row.player.user.name, row.player.user.surname),
+    name: teamMemberDisplayName(row.player),
     goals: row.goals,
   }));
 }
@@ -427,11 +459,17 @@ async function buildTopScorers() {
 async function buildBestBuyers() {
   const players = await prisma.teamMember.findMany({
     where: { role: "PLAYER", leftAt: null },
-    select: { id: true, user: { select: { name: true, surname: true } } },
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      jerseyNumber: true,
+      user: { select: { name: true, surname: true } },
+    },
   });
   const result = await Promise.all(
     players.map(async (player) => ({
-      name: fullName(player.user.name, player.user.surname),
+      name: teamMemberDisplayName(player),
       count: await prisma.fantasyTeamPlayer.count({ where: { playerId: player.id } }),
     })),
   );

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { teamMemberDisplayName } from "@/features/team/lib/display-name";
 import { prisma } from "@/lib/prisma";
 import { isSandboxMode } from "@/lib/sandbox";
 import { AppError } from "@/utils/errors";
@@ -280,15 +281,9 @@ export async function getScoringInspector(matchId: string) {
       fantasyTeamId: substitution.fantasyTeamId,
       fantasyTeamName: substitution.fantasyTeam.name,
       playerOutId: substitution.playerOutId,
-      playerOutName:
-        [substitution.playerOut.user.name, substitution.playerOut.user.surname]
-          .filter(Boolean)
-          .join(" ") || "Giocatore",
+      playerOutName: teamMemberDisplayName(substitution.playerOut),
       playerInId: substitution.playerInId,
-      playerInName:
-        [substitution.playerIn.user.name, substitution.playerIn.user.surname]
-          .filter(Boolean)
-          .join(" ") || "Giocatore",
+      playerInName: teamMemberDisplayName(substitution.playerIn),
       reason: substitution.reason,
       sequence: substitution.sequence,
     })),
@@ -303,7 +298,7 @@ export async function getScoringInspector(matchId: string) {
       });
       return {
         playerId: player.id,
-        name: [player.user.name, player.user.surname].filter(Boolean).join(" ") || "Giocatore",
+        name: teamMemberDisplayName(player),
         role: scored.role,
         lineup: player.fantasySelections.map((selection) => ({
           fantasyTeamId: selection.fantasyTeamId,

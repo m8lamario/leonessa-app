@@ -36,7 +36,12 @@ const ACCOUNT_EMAILS = [
   "dev-unverified@leonessa.test",
 ];
 
-const MATCH_ESL_IDS = ["dev-castelli-copernico", "dev-copernico-castelli"];
+const MATCH_ESL_IDS = [
+  "dev-castelli-copernico",
+  "dev-copernico-castelli",
+  "dev-staff-scheduled",
+  "dev-staff-live",
+];
 
 const FANTASY_ROSTER = [
   {
@@ -538,6 +543,59 @@ async function main() {
         homeScore: 2,
         awayScore: 1,
         eslId: "dev-castelli-copernico",
+        rankingProcessed: false,
+      },
+    });
+
+    const scheduledStart = new Date(Date.now() + 20 * 60 * 1000);
+    const liveStart = new Date(Date.now() - 10 * 60 * 1000);
+    await prisma.match.upsert({
+      where: { eslId: "dev-staff-scheduled" },
+      update: {
+        competitionId: ctx.competition.id,
+        homeTeamId: ctx.castelliTeam.id,
+        awayTeamId: ctx.copernicoTeam.id,
+        startAt: scheduledStart,
+        status: "SCHEDULED",
+        homeScore: 0,
+        awayScore: 0,
+        rankingProcessed: false,
+        deletedAt: null,
+      },
+      create: {
+        competitionId: ctx.competition.id,
+        homeTeamId: ctx.castelliTeam.id,
+        awayTeamId: ctx.copernicoTeam.id,
+        startAt: scheduledStart,
+        status: "SCHEDULED",
+        homeScore: 0,
+        awayScore: 0,
+        eslId: "dev-staff-scheduled",
+        rankingProcessed: false,
+      },
+    });
+    await prisma.match.upsert({
+      where: { eslId: "dev-staff-live" },
+      update: {
+        competitionId: ctx.competition.id,
+        homeTeamId: ctx.copernicoTeam.id,
+        awayTeamId: ctx.castelliTeam.id,
+        startAt: liveStart,
+        status: "LIVE",
+        homeScore: 0,
+        awayScore: 0,
+        rankingProcessed: false,
+        deletedAt: null,
+      },
+      create: {
+        competitionId: ctx.competition.id,
+        homeTeamId: ctx.copernicoTeam.id,
+        awayTeamId: ctx.castelliTeam.id,
+        startAt: liveStart,
+        status: "LIVE",
+        homeScore: 0,
+        awayScore: 0,
+        eslId: "dev-staff-live",
         rankingProcessed: false,
       },
     });

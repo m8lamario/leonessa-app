@@ -2,6 +2,7 @@ import "server-only";
 
 import type { TeamApplicationKind, TeamApplicationStatus, TeamMemberRole } from "@prisma/client";
 
+import { teamMemberDisplayName } from "@/features/team/lib/display-name";
 import { prisma } from "@/lib/prisma";
 
 import type { TeamMatch, TeamMember, TeamPageData, TeamSupporter } from "../types";
@@ -45,14 +46,17 @@ function mapMember(
   member: {
     id: string;
     role: TeamMemberRole;
-    user: { name: string | null; surname: string | null; image: string | null };
+    firstName?: string | null;
+    lastName?: string | null;
+    jerseyNumber?: number | null;
+    user: { name: string | null; surname: string | null; image: string | null } | null;
   },
   role: string,
 ): TeamMember {
   return {
     id: member.id,
-    name: getFullName(member.user.name, member.user.surname),
-    image: member.user.image,
+    name: teamMemberDisplayName(member),
+    image: member.user?.image ?? null,
     role,
   };
 }
@@ -170,7 +174,7 @@ export async function getTeamPageData(
       where: {
         teamId: team.id,
         leftAt: null,
-        user: { deletedAt: null },
+        OR: [{ userId: null }, { user: { deletedAt: null } }],
       },
       include: {
         user: { select: { name: true, surname: true, image: true } },

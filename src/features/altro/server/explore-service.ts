@@ -1,6 +1,7 @@
 import "server-only";
 
 import { LEONESSA_CUP_SLUG } from "@/features/cup/server";
+import { teamMemberDisplayName } from "@/features/team/lib/display-name";
 import { prisma } from "@/lib/prisma";
 
 import type {
@@ -88,13 +89,15 @@ export async function getExploreData(
       where: {
         role: "PLAYER",
         leftAt: null,
-        user: { deletedAt: null },
+        OR: [{ userId: null }, { user: { deletedAt: null } }],
         team: { competitionId: competition.id, deletedAt: null },
       },
       select: {
         id: true,
         fantasyRole: true,
         jerseyNumber: true,
+        firstName: true,
+        lastName: true,
         teamId: true,
         team: { select: { name: true, school: { select: { shortName: true } } } },
         user: { select: { name: true, surname: true } },
@@ -169,7 +172,7 @@ export async function getExploreData(
 
   const players: ExplorePlayer[] = members.map((member) => ({
     id: member.id,
-    name: fullName(member.user.name, member.user.surname, "Giocatore"),
+    name: teamMemberDisplayName(member),
     school: member.team.school.shortName,
     teamId: member.teamId,
     teamName: member.team.name,

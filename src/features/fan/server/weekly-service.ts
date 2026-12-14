@@ -8,6 +8,8 @@ import { formatRomeWeekRange } from "../lib/week-copy";
 
 const playerNameSelect = {
   jerseyNumber: true,
+  firstName: true,
+  lastName: true,
   user: { select: { name: true, surname: true } },
 } as const;
 
@@ -63,13 +65,17 @@ type CandidateRow = {
   teamName: string;
   player: {
     jerseyNumber: number | null;
-    user: { name: string | null; surname: string | null };
+    firstName: string | null;
+    lastName: string | null;
+    user: { name: string | null; surname: string | null } | null;
   };
 };
 
 function displayNameOf(candidate: CandidateRow): string {
   return teamMemberDisplayName({
     jerseyNumber: candidate.player.jerseyNumber ?? candidate.jerseyNumber,
+    firstName: candidate.player.firstName,
+    lastName: candidate.player.lastName,
     user: candidate.player.user,
   });
 }

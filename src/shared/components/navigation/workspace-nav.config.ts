@@ -71,93 +71,31 @@ export const consumerNavigationItems: TaskNavigationItemConfig[] = [
 export const playerWorkspaceNavItems: TaskNavigationItemConfig[] = [
   {
     id: "player-overview",
-    label: "Overview",
+    label: "Il mio gioco",
     href: "/player-workspace" as Route,
     icon: "layout-dashboard",
-    permission: "player.self.read",
-  },
-  {
-    id: "player-team",
-    label: "Squadra",
-    href: "/player-workspace/team" as Route,
-    icon: "users",
-    permission: "player.self.read",
-  },
-  {
-    id: "player-matches",
-    label: "Partite",
-    href: "/player-workspace/matches" as Route,
-    icon: "volleyball",
-    permission: "player.self.read",
-  },
-  {
-    id: "player-profile",
-    label: "Profilo",
-    href: "/player-workspace" as Route,
-    icon: "user-round",
     permission: "player.self.read",
   },
 ];
 
 export const representativeWorkspaceNavItems: TaskNavigationItemConfig[] = [
   {
-    id: "rep-dashboard",
-    label: "Dashboard",
+    id: "rep-roster",
+    label: "Rosa",
     href: "/representative" as Route,
-    icon: "layout-dashboard",
-    permission: "school.dashboard.read",
-  },
-  {
-    id: "rep-team",
-    label: "Squadra",
-    href: "/representative/team" as Route,
     icon: "users",
-    permission: "team.scoped.read",
-  },
-  {
-    id: "rep-applications",
-    label: "Candidature",
-    href: "/representative/applications" as Route,
-    icon: "clipboard-list",
-    permission: "school.dashboard.read",
-  },
-  {
-    id: "rep-comms",
-    label: "Comunicazioni",
-    href: "/representative/communications" as Route,
-    icon: "message-square",
-    permission: "school.dashboard.read",
+    permission: "team.roster.manage",
   },
 ];
 
 export const staffWorkspaceNavItems: TaskNavigationItemConfig[] = [
   {
-    id: "staff-today",
-    label: "Oggi",
+    id: "staff-matches",
+    label: "Partite",
     href: "/staff" as Route,
-    icon: "layout-dashboard",
-    permission: "staff.shift.self.read",
-  },
-  {
-    id: "staff-shifts",
-    label: "Turni",
-    href: "/staff/shifts" as Route,
-    icon: "shield",
-    permission: "staff.shift.self.read",
-  },
-  {
-    id: "staff-checkin",
-    label: "Check-in",
-    href: "/staff/check-in" as Route,
-    icon: "clipboard-list",
-    permission: "staff.checkin.self",
-  },
-  {
-    id: "staff-comms",
-    label: "Comunicazioni",
-    href: "/staff/communications" as Route,
-    icon: "message-square",
-    permission: "staff.shift.self.read",
+    icon: "volleyball",
+    permission: "match.official.update",
+    matchPrefix: true,
   },
 ];
 
@@ -251,6 +189,7 @@ export function firstControlCenterHref(granted: ReadonlySet<string>): string | n
 type ControlCenterHref =
   | "/admin/ruoli"
   | "/admin/verifiche"
+  | "/staff"
   | "/admin/economy"
   | "/admin/leghe"
   | "/admin/fanta"
@@ -282,6 +221,13 @@ export function controlCenterSectionLinks(granted: ReadonlySet<string>): Array<{
       href: "/admin/verifiche",
       label: "Verifiche",
       description: "Candidature e verifica giocatori.",
+    });
+  }
+  if (permissionSatisfied(granted, "match.official.update")) {
+    links.push({
+      href: "/staff",
+      label: "Console partite",
+      description: "Tabellino ufficiale in campo.",
     });
   }
   if (permissionSatisfied(granted, "economy.overview.read")) {

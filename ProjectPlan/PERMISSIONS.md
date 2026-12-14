@@ -120,6 +120,7 @@ Legend: B = base seed; C = explicit grant only; S = also requires resource scope
 | Partner catalog (`partner.manage`) | — | — | — | — | — | — | — | C |
 | Global communication publish | — | — | — | — | — | — | — | C |
 | Official match/events | — | — | — | B/S | B/S | — | C/S | C |
+| Staff console / managedBy STAFF (#46 PR B) | — | — | — | B/S | B/S | — | C/S | C |
 | Scoped role assignment (STAFF/SCHOOL_REP) | — | — | — | — | — | — | B/S | C |
 | Economy overview/transactions (read) | — | — | — | — | — | — | C | C |
 | Economy source/level/adjust / Fanta rewards | — | — | — | — | — | — | — | C |

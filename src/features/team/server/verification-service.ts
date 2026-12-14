@@ -129,7 +129,7 @@ export async function listVerificationQueue(
       id: row.id,
       teamId: row.teamId,
       userId: row.userId,
-      userName: displayName(row.user),
+      userName: row.user ? displayName(row.user) : "Giocatore",
       teamName: row.team.name,
       schoolShortName: row.team.school.shortName,
       jerseyNumber: row.jerseyNumber,
