@@ -75,6 +75,23 @@ export function cloudinaryVideoDestroyUrl(cloudName: string): string {
   return `https://api.cloudinary.com/v1_1/${cloudName}/video/destroy`;
 }
 
+export function cloudinaryImageUploadUrl(cloudName: string): string {
+  return `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`;
+}
+
+export function cloudinaryImageDestroyUrl(cloudName: string): string {
+  return `https://api.cloudinary.com/v1_1/${cloudName}/image/destroy`;
+}
+
+export function sponsorLogoFolder(partnerId: string): string {
+  return `leonessa/sponsors/${partnerId}`;
+}
+
+export function publicIdInSponsorFolder(partnerId: string, publicId: string): boolean {
+  const prefix = `${sponsorLogoFolder(partnerId)}/`;
+  return publicId.startsWith(prefix) && publicId.length > prefix.length && !publicId.includes("..");
+}
+
 export function cloudinaryPosterUrl(cloudName: string, publicId: string): string {
   const trimmed = publicId.replace(/^\/+/, "").replace(/\.+$/, "");
   return `https://res.cloudinary.com/${cloudName}/video/upload/so_0/${trimmed}.jpg`;

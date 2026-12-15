@@ -4,6 +4,7 @@ import { CAPABILITY } from "@/features/auth/lib/route-capabilities";
 import { requireCapability } from "@/features/auth/server/guards";
 import { createPartner, listPartners } from "@/features/leagues/server";
 import { AppError } from "@/utils/errors";
+import { assertSameOrigin, jsonError } from "@/utils/http";
 
 export const dynamic = "force-dynamic";
 
@@ -13,16 +14,13 @@ export async function GET() {
     const partners = await listPartners();
     return NextResponse.json({ partners });
   } catch (error) {
-    if (error instanceof AppError) {
-      return NextResponse.json({ message: error.message }, { status: error.status });
-    }
-    const message = error instanceof Error ? error.message : "Errore interno del server";
-    return NextResponse.json({ message }, { status: 500 });
+    return jsonError(error);
   }
 }
 
 export async function POST(request: Request) {
   try {
+    assertSameOrigin(request);
     await requireCapability(CAPABILITY.partnerManage);
     const body = await request.json();
     const partner = await createPartner(body);

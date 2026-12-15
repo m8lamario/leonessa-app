@@ -42,5 +42,12 @@ describe("inventoried route capabilities", () => {
     expect(admin.has(CAPABILITY.fantaScoring)).toBe(true);
     expect(admin.has(CAPABILITY.communicationGlobal)).toBe(true);
     expect(admin.has(CAPABILITY.partnerManage)).toBe(true);
+    expect(INVENTORIED_ROUTE_CAPABILITIES["api.admin.sponsorPlacements"]).toBe(
+      CAPABILITY.partnerManage,
+    );
+    expect(INVENTORIED_ROUTE_CAPABILITIES["api.admin.partners.logo"]).toBe(CAPABILITY.partnerManage);
+    expect(organizer.has(CAPABILITY.partnerManage)).toBe(false);
+    expect(new Set(ROLE_PERMISSION_GRANTS.STAFF).has(CAPABILITY.partnerManage)).toBe(false);
+    expect(new Set(ROLE_PERMISSION_GRANTS.USER).has(CAPABILITY.partnerManage)).toBe(false);
   });
 });

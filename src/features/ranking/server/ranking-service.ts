@@ -3,6 +3,7 @@ import "server-only";
 import { LEONESSA_CUP_SLUG } from "@/features/cup/server";
 import { getSchoolSupportRanking } from "@/features/fan/server";
 import { getPublishedLeagues } from "@/features/leagues/server";
+import { getPublishedSponsors } from "@/features/sponsors/server";
 import { formatUserInitials, formatUserName } from "@/features/profile/lib/identity";
 import { getLevelForXP } from "@/features/rewards/levels";
 import { getActiveLevelThresholds } from "@/features/rewards/server/economy-levels";
@@ -102,7 +103,7 @@ export async function getRankingData(userId: string): Promise<RankingData> {
         isCurrentUser: true,
       };
 
-  const [schoolsWithSupport, teams, supportBoard] = await Promise.all([
+  const [schoolsWithSupport, teams, supportBoard, schoolSponsors] = await Promise.all([
     prisma.school.findMany({
       where: { deletedAt: null },
       include: { supportBalance: true },
@@ -115,6 +116,7 @@ export async function getRankingData(userId: string): Promise<RankingData> {
         })
       : Promise.resolve([]),
     getSchoolSupportRanking(user?.schoolId ?? null),
+    getPublishedSponsors("SCHOOL_RANKING", competition ? { competitionId: competition.id } : undefined),
   ]);
 
   const teamBySchoolId = new Map(teams.map((team) => [team.schoolId, team.id]));
@@ -153,5 +155,6 @@ export async function getRankingData(userId: string): Promise<RankingData> {
     supportRanking: supportBoard.entries,
     supportNote: supportBoard.note,
     leagues,
+    schoolSponsors,
   };
 }

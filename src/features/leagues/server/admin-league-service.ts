@@ -2,7 +2,9 @@ import "server-only";
 
 import { Prisma, type SponsorLeagueStatus } from "@prisma/client";
 
+import { env } from "@/env";
 import { formatUserName } from "@/features/profile/lib/identity";
+import { isAllowedPartnerLogoUrl, parseWebsiteUrl } from "@/features/sponsors/lib/urls";
 import { prisma } from "@/lib/prisma";
 import { AppError } from "@/utils/errors";
 
@@ -69,6 +71,8 @@ function serializePartner(partner: {
   slug: string;
   description: string | null;
   logoUrl: string | null;
+  logoPublicId: string | null;
+  websiteUrl: string | null;
   active: boolean;
   createdAt: Date;
 }): AdminPartner {
@@ -78,9 +82,37 @@ function serializePartner(partner: {
     slug: partner.slug,
     description: partner.description,
     logoUrl: partner.logoUrl,
+    logoPublicId: partner.logoPublicId,
+    websiteUrl: partner.websiteUrl,
     active: partner.active,
     createdAt: partner.createdAt.toISOString(),
   };
+}
+
+function websiteUrlOrThrow(value: unknown): string | null {
+  try {
+    return parseWebsiteUrl(value);
+  } catch (error) {
+    throw new AppError(
+      "BAD_REQUEST",
+      error instanceof Error ? error.message : "URL sito non valido.",
+      400,
+    );
+  }
+}
+
+function logoUrlOrThrow(value: unknown, existing: string | null | undefined): string | null {
+  if (value === undefined) return existing ?? null;
+  const text = optionalText(value);
+  if (!text) return existing ?? null;
+  if (!isAllowedPartnerLogoUrl(text, env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME)) {
+    throw new AppError(
+      "BAD_REQUEST",
+      "URL logo non ammesso. Carica il logo con Cloudinary.",
+      400,
+    );
+  }
+  return text;
 }
 
 function serializeLeague(league: {
@@ -145,7 +177,8 @@ export async function createPartner(input: CreatePartnerInput): Promise<AdminPar
       name,
       slug: await uniquePartnerSlug(name),
       description: optionalText(input.description),
-      logoUrl: optionalText(input.logoUrl),
+      logoUrl: logoUrlOrThrow(input.logoUrl, null),
+      websiteUrl: websiteUrlOrThrow(input.websiteUrl),
       active: input.active ?? true,
     },
   });
@@ -167,7 +200,8 @@ export async function updatePartner(input: UpdatePartnerInput): Promise<AdminPar
       name,
       slug: name === existing.name ? existing.slug : await uniquePartnerSlug(name, input.id),
       description: optionalText(input.description),
-      logoUrl: optionalText(input.logoUrl),
+      logoUrl: logoUrlOrThrow(input.logoUrl, existing.logoUrl),
+      websiteUrl: websiteUrlOrThrow(input.websiteUrl === undefined ? existing.websiteUrl : input.websiteUrl),
       active: input.active ?? existing.active,
     },
   });

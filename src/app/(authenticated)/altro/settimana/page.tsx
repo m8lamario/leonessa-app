@@ -4,6 +4,10 @@ import { redirect } from "next/navigation";
 import { isOnboardingComplete, requireUserForPage } from "@/features/auth/server/guards";
 import { WeekPage } from "@/features/fan/components/week-page";
 import { getGoalClipsFanView, getWeeklyFanView } from "@/features/fan/server";
+import {
+  getPublishedSponsors,
+  resolveLeonessaCupCompetitionId,
+} from "@/features/sponsors/server";
 
 export const dynamic = "force-dynamic";
 
@@ -25,5 +29,10 @@ export default async function WeeklyFanPage() {
     emailVerified: Boolean(user.emailVerified),
     weekKey: view.weekKey,
   });
-  return <WeekPage goals={goals} initial={view} userId={user.id} />;
+  const competitionId = await resolveLeonessaCupCompetitionId();
+  const potwSponsors = await getPublishedSponsors(
+    "POTW_AWARD",
+    competitionId ? { competitionId } : undefined,
+  );
+  return <WeekPage goals={goals} initial={view} sponsors={potwSponsors} userId={user.id} />;
 }

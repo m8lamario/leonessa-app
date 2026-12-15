@@ -36,6 +36,8 @@ export const INVENTORIED_ROUTE_CAPABILITIES = {
   "api.admin.fanta": CAPABILITY.fantaSandbox,
   "api.admin.leagues": CAPABILITY.sponsorInitiative,
   "api.admin.partners": CAPABILITY.partnerManage,
+  "api.admin.partners.logo": CAPABILITY.partnerManage,
+  "api.admin.sponsorPlacements": CAPABILITY.partnerManage,
   "api.internal.fanta.scoring": CAPABILITY.fantaScoring,
   "api.internal.notifications.kickoff": CAPABILITY.communicationGlobal,
   "api.dev.sandbox": CAPABILITY.fantaSandbox,
