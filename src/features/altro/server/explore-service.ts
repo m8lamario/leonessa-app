@@ -1,6 +1,7 @@
 import "server-only";
 
 import { LEONESSA_CUP_SLUG } from "@/features/cup/server";
+import { hasPublishedPartnerPage } from "@/features/sponsors/server";
 import { teamMemberDisplayName } from "@/features/team/lib/display-name";
 import { prisma } from "@/lib/prisma";
 
@@ -50,7 +51,7 @@ export async function getExploreData(
     return emptyExploreData();
   }
 
-  const [schools, teams, rankingRows, members, matches, topUsers] = await Promise.all([
+  const [schools, teams, rankingRows, members, matches, partnersAvailable, topUsers] = await Promise.all([
     prisma.school.findMany({
       where: { deletedAt: null },
       select: {
@@ -120,6 +121,7 @@ export async function getExploreData(
       },
       orderBy: { startAt: "asc" },
     }),
+    hasPublishedPartnerPage({ competitionId: competition.id }),
     prisma.userXPBalance.findMany({
       where: { user: { deletedAt: null } },
       orderBy: [{ xp: "desc" }, { createdAt: "asc" }],
@@ -227,6 +229,6 @@ export async function getExploreData(
     matches: exploreMatches,
     schoolTable,
     userLeaders,
-    partnersAvailable: false,
+    partnersAvailable,
   };
 }

@@ -1,4 +1,5 @@
 import type { LeagueCard } from "@/features/leagues/types/leagues";
+import type { PublishedSponsorDto } from "@/features/sponsors/lib/dto";
 
 export type RankingTab = "generale" | "scuole" | "leghe";
 
@@ -48,4 +49,5 @@ export type RankingData = {
   supportRanking: SchoolSupportRankingEntry[];
   supportNote: string;
   leagues: LeagueCard[];
+  schoolSponsors: PublishedSponsorDto[];
 };

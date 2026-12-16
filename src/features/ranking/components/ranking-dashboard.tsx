@@ -9,6 +9,8 @@ import { selection as hapticSelection } from "@/shared/lib/haptics";
 import skeletonStyles from "@/shared/components/skeleton/Skeleton.module.css";
 
 import type { RankingData, RankingTab } from "../types/ranking";
+import { SponsorStrip } from "@/features/sponsors";
+
 import { SchoolLeaderboard, SupportLeaderboard, UserLeaderboard } from "./leaderboard";
 import { LeagueCards } from "./league-cards";
 import styles from "../ranking.module.css";
@@ -88,6 +90,7 @@ export function RankingDashboard({
             ) : null}
             {activeTab === "scuole" ? (
               <>
+                <SponsorStrip sponsors={ranking.schoolSponsors} />
                 <SupportLeaderboard
                   entries={ranking.supportRanking}
                   note={ranking.supportNote}

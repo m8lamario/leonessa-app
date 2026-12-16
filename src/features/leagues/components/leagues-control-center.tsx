@@ -2,14 +2,22 @@
 
 import Link from "next/link";
 import type { Route } from "next";
-import { useMemo, useState } from "react";
-import { Handshake, Plus, RefreshCw, Save, Trophy } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { Handshake, Plus, RefreshCw, Save, Sparkles, Trophy } from "lucide-react";
 
 import type { AdminLeague, AdminLeagueDetail, AdminPartner } from "@/features/leagues/types/leagues";
+import { PresenceAdminTab } from "@/features/sponsors";
+import {
+  isAllowedLogoFormat,
+  isAllowedLogoMime,
+  logoConstraintError,
+  SPONSOR_LOGO_ACCEPT,
+} from "@/features/sponsors/lib/logo-config";
+import type { AdminCompetitionOption, AdminPlacement } from "@/features/sponsors/types/sponsors";
 import { PageContainer } from "@/shared/components";
 import styles from "@/features/economy/components/economy-control-center.module.css";
 
-type Tab = "leagues" | "partners";
+type Tab = "leagues" | "partners" | "presence";
 
 function toDatetimeLocal(iso: string) {
   const date = new Date(iso);
@@ -98,10 +106,21 @@ function formPayload(form: LeagueForm) {
 export function LeaguesControlCenter({
   initialPartners,
   initialLeagues,
+  initialPlacements = [],
+  competitions = [],
+  defaultCompetitionId = null,
+  canManagePresence = false,
+  uploadConfigured = false,
 }: {
   initialPartners: AdminPartner[];
   initialLeagues: AdminLeague[];
+  initialPlacements?: AdminPlacement[];
+  competitions?: AdminCompetitionOption[];
+  defaultCompetitionId?: string | null;
+  canManagePresence?: boolean;
+  uploadConfigured?: boolean;
 }) {
+  const logoInputRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<Tab>("leagues");
   const [partners, setPartners] = useState(initialPartners);
   const [leagues, setLeagues] = useState(initialLeagues);
@@ -141,11 +160,12 @@ export function LeaguesControlCenter({
         creatingPartner ? "/api/admin/partners" : `/api/admin/partners/${editingPartner.id}`,
         {
           method: creatingPartner ? "POST" : "PATCH",
+          credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             name: editingPartner.name,
             description: editingPartner.description,
-            logoUrl: editingPartner.logoUrl,
+            websiteUrl: editingPartner.websiteUrl || null,
             active: editingPartner.active ?? true,
           }),
         },
@@ -161,6 +181,94 @@ export function LeaguesControlCenter({
       setMessage({ type: "error", text: error instanceof Error ? error.message : "Errore" });
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function uploadPartnerLogo(partnerId: string, file: File) {
+    setBusy(true);
+    try {
+      const extension = file.name.includes(".") ? file.name.slice(file.name.lastIndexOf(".") + 1) : "";
+      if (!isAllowedLogoMime(file.type) && !isAllowedLogoFormat(extension)) {
+        throw new Error("Formato non ammesso. Usa png, jpg o webp.");
+      }
+      const constraint = logoConstraintError({
+        bytes: file.size,
+        format: file.type ? file.type.replace("image/", "") : extension,
+      });
+      if (constraint) throw new Error(constraint);
+
+      const signedRes = await fetch(`/api/admin/partners/${partnerId}/logo/sign`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const signedPayload = (await signedRes.json().catch(() => null)) as {
+        result?: {
+          uploadUrl: string;
+          apiKey: string;
+          timestamp: number;
+          signature: string;
+          publicId: string;
+          allowedFormats?: string;
+          maxFileSize?: number;
+          transformation?: string;
+        };
+        message?: string;
+      } | null;
+      if (!signedRes.ok || !signedPayload?.result) {
+        throw new Error(signedPayload?.message ?? "Firma di caricamento non disponibile.");
+      }
+      const sign = signedPayload.result;
+      const form = new FormData();
+      form.append("file", file);
+      form.append("api_key", sign.apiKey);
+      form.append("timestamp", String(sign.timestamp));
+      form.append("signature", sign.signature);
+      form.append("public_id", sign.publicId);
+      if (sign.allowedFormats) form.append("allowed_formats", sign.allowedFormats);
+      if (sign.maxFileSize) form.append("max_file_size", String(sign.maxFileSize));
+      if (sign.transformation) form.append("transformation", sign.transformation);
+      const cloud = await fetch(sign.uploadUrl, { method: "POST", body: form });
+      const uploaded = (await cloud.json().catch(() => null)) as {
+        public_id?: string;
+        version?: number;
+        signature?: string;
+        bytes?: number;
+        format?: string;
+        secure_url?: string;
+        width?: number;
+        height?: number;
+        error?: { message?: string };
+      } | null;
+      if (!cloud.ok || !uploaded?.public_id || !uploaded.signature || !uploaded.secure_url) {
+        throw new Error(uploaded?.error?.message ?? "Upload Cloudinary non riuscito.");
+      }
+      const saved = await fetch(`/api/admin/partners/${partnerId}/logo`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          publicId: uploaded.public_id,
+          version: uploaded.version,
+          signature: uploaded.signature,
+          bytes: uploaded.bytes ?? file.size,
+          format: uploaded.format ?? extension,
+          secureUrl: uploaded.secure_url,
+          width: uploaded.width,
+          height: uploaded.height,
+        }),
+      });
+      if (!saved.ok) {
+        throw new Error(((await saved.json()) as { message?: string }).message ?? "Salvataggio logo non riuscito.");
+      }
+      setMessage({ type: "success", text: "Logo aggiornato." });
+      await refresh();
+    } catch (error) {
+      setMessage({ type: "error", text: error instanceof Error ? error.message : "Errore" });
+    } finally {
+      setBusy(false);
+      if (logoInputRef.current) logoInputRef.current.value = "";
     }
   }
 
@@ -245,6 +353,15 @@ export function LeaguesControlCenter({
         >
           <Handshake size={16} /> Partner
         </button>
+        {canManagePresence ? (
+          <button
+            className={`${styles.tabBtn} ${tab === "presence" ? styles.activeTab : ""}`}
+            onClick={() => setTab("presence")}
+            type="button"
+          >
+            <Sparkles size={16} /> Presenza
+          </button>
+        ) : null}
       </div>
 
       {tab === "partners" ? (
@@ -255,7 +372,7 @@ export function LeaguesControlCenter({
               className={styles.btnPrimary}
               onClick={() => {
                 setCreatingPartner(true);
-                setEditingPartner({ name: "", description: "", logoUrl: "", active: true });
+                setEditingPartner({ name: "", description: "", websiteUrl: "", active: true });
               }}
               type="button"
             >
@@ -274,13 +391,52 @@ export function LeaguesControlCenter({
                 />
               </div>
               <div className={styles.formGroup}>
-                <label htmlFor="partner-logo">Logo URL</label>
+                <label htmlFor="partner-website">Sito (https)</label>
                 <input
                   className={styles.input}
-                  id="partner-logo"
-                  onChange={(event) => setEditingPartner({ ...editingPartner, logoUrl: event.target.value })}
-                  value={editingPartner.logoUrl ?? ""}
+                  id="partner-website"
+                  onChange={(event) =>
+                    setEditingPartner({ ...editingPartner, websiteUrl: event.target.value })
+                  }
+                  placeholder="https://esempio.it"
+                  value={editingPartner.websiteUrl ?? ""}
                 />
+              </div>
+              <div className={styles.formGroup} style={{ gridColumn: "1 / -1" }}>
+                <span>Logo</span>
+                {editingPartner.logoUrl ? (
+                  <p className={styles.sub}>Logo attuale caricato.</p>
+                ) : (
+                  <p className={styles.sub}>Nessun logo: in pubblicazione comparirà solo il nome.</p>
+                )}
+                {uploadConfigured && editingPartner.id ? (
+                  <>
+                    <input
+                      accept={SPONSOR_LOGO_ACCEPT}
+                      hidden
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        if (file) void uploadPartnerLogo(editingPartner.id as string, file);
+                      }}
+                      ref={logoInputRef}
+                      type="file"
+                    />
+                    <button
+                      className={styles.btnSecondary}
+                      disabled={busy}
+                      onClick={() => logoInputRef.current?.click()}
+                      type="button"
+                    >
+                      Carica logo
+                    </button>
+                  </>
+                ) : uploadConfigured ? (
+                  <p className={styles.sub}>Salva il partner, poi potrai caricare il logo.</p>
+                ) : (
+                  <p className={styles.sub}>
+                    Caricamento logo non configurato. Puoi pubblicare la presenza con il solo nome.
+                  </p>
+                )}
               </div>
               <div className={styles.formGroup} style={{ gridColumn: "1 / -1" }}>
                 <label htmlFor="partner-description">Descrizione</label>
@@ -354,6 +510,16 @@ export function LeaguesControlCenter({
             </table>
           </div>
         </section>
+      ) : tab === "presence" && canManagePresence ? (
+        <PresenceAdminTab
+          busy={busy}
+          competitions={competitions}
+          defaultCompetitionId={defaultCompetitionId}
+          initialPlacements={initialPlacements}
+          onBusy={setBusy}
+          onMessage={setMessage}
+          partners={partners}
+        />
       ) : (
         <section className={styles.section}>
           <div className={styles.sectionHeader}>

@@ -49,6 +49,8 @@ export type AdminPartner = {
   slug: string;
   description: string | null;
   logoUrl: string | null;
+  logoPublicId: string | null;
+  websiteUrl: string | null;
   active: boolean;
   createdAt: string;
 };
@@ -89,6 +91,7 @@ export type CreatePartnerInput = {
   name: string;
   description?: string | null;
   logoUrl?: string | null;
+  websiteUrl?: string | null;
   active?: boolean;
 };
 

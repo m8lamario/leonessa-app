@@ -6,6 +6,9 @@ import { useEffect, useState } from "react";
 import { captureFanEvent } from "@/lib/analytics";
 import { EmptyState, ErrorState, PageContainer } from "@/shared/components";
 import { ShareCardButton } from "@/features/share/components";
+import { SponsorCredit } from "@/features/sponsors";
+import { shouldShowSponsorCredit } from "@/features/sponsors/lib/credit-visibility";
+import type { PublishedSponsorDto } from "@/features/sponsors/lib/dto";
 
 import { formatVoteCountdown } from "../lib/week-copy";
 import type { GoalClipFanView } from "../server/goal-clip-service";
@@ -19,10 +22,12 @@ export function WeekPage({
   initial,
   goals,
   userId,
+  sponsors = [],
 }: {
   initial: WeeklyFanPageView;
   goals: GoalClipFanView | null;
   userId: string;
+  sponsors?: PublishedSponsorDto[];
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -32,6 +37,7 @@ export function WeekPage({
   const canVote = initial.status === "OPEN" && !initial.votedPlayerId && initial.emailVerified;
   const winner = initial.candidates.find((candidate) => candidate.playerId === initial.winnerPlayerId) ?? null;
   const podium = initial.candidates.filter((candidate) => candidate.playerId !== initial.winnerPlayerId).slice(0, 2);
+  const showCredit = shouldShowSponsorCredit(initial.status, { hasWinner: Boolean(winner) });
 
   useEffect(() => {
     const first = window.setTimeout(() => setNow(Date.now()), 0);
@@ -104,10 +110,13 @@ export function WeekPage({
       </div>
 
       {initial.status === "AWAITING_ADMIN" ? (
-        <EmptyState
-          message="Le partite ci sono, ma i candidati arriveranno dall'admin."
-          title="In attesa dell'admin"
-        />
+        <>
+          <EmptyState
+            message="Le partite ci sono, ma i candidati arriveranno dall'admin."
+            title="In attesa dell'admin"
+          />
+          {showCredit ? <SponsorCredit sponsors={sponsors} /> : null}
+        </>
       ) : null}
       {initial.status === "EMPTY" || initial.status === "MISSING" ? (
         <EmptyState
@@ -124,6 +133,7 @@ export function WeekPage({
       {initial.status === "CLOSED" && winner ? (
         <>
           <WinnerSticker candidate={winner} />
+          <SponsorCredit sponsors={sponsors} />
           <PodiumRow candidates={podium} />
           <WeekPitch candidates={initial.candidates} winnerPlayerId={initial.winnerPlayerId} />
           <ShareCardButton
@@ -135,6 +145,7 @@ export function WeekPage({
         </>
       ) : initial.candidates.length > 0 ? (
         <>
+          {showCredit ? <SponsorCredit sponsors={sponsors} /> : null}
           <div className={styles.grid}>
             {initial.candidates.map((candidate) => (
               <CandidateCard

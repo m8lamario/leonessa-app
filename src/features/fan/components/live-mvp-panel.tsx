@@ -6,6 +6,9 @@ import type { CSSProperties } from "react";
 
 import { captureFanEvent } from "@/lib/analytics";
 import { ShareCardButton } from "@/features/share/components";
+import { SponsorCredit } from "@/features/sponsors";
+import { shouldShowSponsorCredit } from "@/features/sponsors/lib/credit-visibility";
+import type { PublishedSponsorDto } from "@/features/sponsors/lib/dto";
 import { MVP_WINDOW_MS } from "../lib/mvp";
 import { schoolTint } from "../lib/school-color";
 import type { LiveMvpView } from "../server/live-fan-service";
@@ -32,11 +35,13 @@ export function LiveMvpPanel({
   mvp,
   emailVerified,
   userId,
+  sponsors = [],
 }: {
   matchId: string;
   mvp: LiveMvpView;
   emailVerified: boolean;
   userId: string;
+  sponsors?: PublishedSponsorDto[];
 }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -45,6 +50,7 @@ export function LiveMvpPanel({
   const [now, setNow] = useState<number | null>(null);
   const revealed = Boolean(mvp.votedPlayerId) || mvp.status === "CLOSED";
   const winner = mvp.candidates.find((candidate) => candidate.playerId === mvp.winnerPlayerId) ?? null;
+  const showCredit = shouldShowSponsorCredit(mvp.status, { hasWinner: Boolean(winner) });
 
   useEffect(() => {
     if (mvp.status !== "OPEN") return;
@@ -62,6 +68,7 @@ export function LiveMvpPanel({
         <p className={styles.kicker}>MVP</p>
         <h2>In attesa dell&apos;admin</h2>
         <p className={styles.note}>I candidati automatici non bastano. Il sondaggio si apre quando l&apos;admin lo compila.</p>
+        {showCredit ? <SponsorCredit sponsors={sponsors} /> : null}
       </section>
     );
   }
@@ -132,7 +139,10 @@ export function LiveMvpPanel({
             {winner.schoolShortName}
             {winner.jerseyNumber != null ? ` · #${winner.jerseyNumber}` : ""}
           </small>
+          <SponsorCredit sponsors={sponsors} />
         </article>
+      ) : mvp.status === "OPEN" && showCredit ? (
+        <SponsorCredit sponsors={sponsors} />
       ) : null}
       <ul className={styles.mvpList}>
         {mvp.candidates.map((candidate) => (

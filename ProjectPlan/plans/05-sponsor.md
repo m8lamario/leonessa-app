@@ -1,5 +1,7 @@
 # Execution Plan 05 — Sponsor Workspace
 
+> **Perimetro Coppa (ADR-050 / issue #50), dicembre 2026.** Questo file resta lo scope storico del workspace SPONSOR. Per la Coppa Leonessa il prodotto è **presenza**, non un CRM: PR A in-app + admin (`SponsorPlacement`, solo ADMIN pubblica, solo nome con conferma); PR B card/OG; premi LP, misure e ruolo SPONSOR **non** sono in questo blocco (3b, solo se un partner nominato li chiede). Non usare i task sotto (ruolo SPONSOR, report, `Reward.partnerId`) come backlog di #50.
+
 ## Context
 
 `Partner`, SponsorLeague, membership, user ranking, and an ADMIN leagues/partner Control Center exist. The consumer Partner page is an empty placeholder. There is no SPONSOR role, partner-scoped user access, offer/content lifecycle, or sponsor reporting boundary.

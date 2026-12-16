@@ -10,6 +10,8 @@ import { LiveSupportBar } from "@/features/fan/components/live-support-bar";
 import type { LiveMvpView, LiveSupportView } from "@/features/fan/server/live-fan-service";
 import { MatchFollowButton } from "@/features/notifications";
 import { ShareCardButton } from "@/features/share/components";
+import { SponsorStrip } from "@/features/sponsors";
+import type { PublishedSponsorDto } from "@/features/sponsors/lib/dto";
 import { PageContainer } from "@/shared/components";
 import type { LiveMatchView } from "../server/live-service";
 import styles from "./live-match-page.module.css";
@@ -27,12 +29,16 @@ export function LiveMatchPage({
   mvp,
   emailVerified,
   userId,
+  liveSponsors = [],
+  mvpSponsors = [],
 }: {
   match: LiveMatchView;
   support: LiveSupportView | null;
   mvp: LiveMvpView;
   emailVerified: boolean;
   userId: string;
+  liveSponsors?: PublishedSponsorDto[];
+  mvpSponsors?: PublishedSponsorDto[];
 }) {
   const isLive = match.status === "LIVE";
   const mvpOpen = mvp.status === "OPEN";
@@ -64,6 +70,8 @@ export function LiveMatchPage({
           {statusLabel[match.status]}
         </span>
       </header>
+
+      <SponsorStrip sponsors={liveSponsors} />
 
       <MatchFollowButton
         matchId={match.id}
@@ -109,7 +117,13 @@ export function LiveMatchPage({
       </dl>
 
       {match.status === "FINISHED" ? (
-        <LiveMvpPanel emailVerified={emailVerified} matchId={match.id} mvp={mvp} userId={userId} />
+        <LiveMvpPanel
+          emailVerified={emailVerified}
+          matchId={match.id}
+          mvp={mvp}
+          sponsors={mvpSponsors}
+          userId={userId}
+        />
       ) : null}
 
       <section className={styles.events} aria-labelledby="events-title">

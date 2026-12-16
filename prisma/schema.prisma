@@ -77,6 +77,7 @@ model User {
   follows                UserFollow[]                @relation("UserFollows")
   followers              UserFollow[]                @relation("UserFollowedBy")
   createdSponsorLeagues  SponsorLeague[]             @relation("SponsorLeagueCreator")
+  createdSponsorPlacements SponsorPlacement[]        @relation("SponsorPlacementCreator")
   sponsorLeagueMembers   SponsorLeagueMember[]
   activeContextPreference ActiveContextPreference?
   userRolePermissionGrants UserRolePermission[]      @relation("UserRolePermissionAssigner")
@@ -515,6 +516,7 @@ model Competition {
   shifts            Shift[]
   teams             Team[]
   userRoles         UserRole[]
+  sponsorPlacements SponsorPlacement[]
 
   @@index([status, startDate])
   @@index([season])
@@ -1445,20 +1447,61 @@ model EconomyAdjustment {
 }
 
 model Partner {
-  id          String          @id @default(uuid())
-  name        String
-  slug        String          @unique
-  description String?
-  logoUrl     String?
-  active      Boolean         @default(true)
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
-  deletedAt   DateTime?
-  leagues     SponsorLeague[]
-  userRoles   UserRole[]
+  id           String             @id @default(uuid())
+  name         String
+  slug         String             @unique
+  description  String?
+  logoUrl      String?
+  logoPublicId String?
+  websiteUrl   String?
+  active       Boolean            @default(true)
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  deletedAt    DateTime?
+  leagues      SponsorLeague[]
+  placements   SponsorPlacement[]
+  userRoles    UserRole[]
 
   @@index([active, deletedAt])
   @@index([deletedAt])
+}
+
+model SponsorPlacement {
+  id            String                  @id @default(uuid())
+  partnerId     String
+  competitionId String?
+  surface       SponsorPlacementSurface
+  status        SponsorPlacementStatus  @default(DRAFT)
+  sortOrder     Int                     @default(0)
+  label         String                  @default("Offerto da")
+  startsAt      DateTime?
+  endsAt        DateTime?
+  publishedAt   DateTime?
+  createdById   String?
+  deletedAt     DateTime?
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
+  partner       Partner                 @relation(fields: [partnerId], references: [id], onDelete: Restrict)
+  competition   Competition?            @relation(fields: [competitionId], references: [id], onDelete: SetNull)
+  createdBy     User?                   @relation("SponsorPlacementCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([status, surface, startsAt])
+  @@index([partnerId])
+  @@index([competitionId])
+}
+
+enum SponsorPlacementSurface {
+  MATCH_LIVE
+  SCHOOL_RANKING
+  PARTNER_PAGE
+  MVP_AWARD
+  POTW_AWARD
+}
+
+enum SponsorPlacementStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
 }
 
 model SponsorLeague {

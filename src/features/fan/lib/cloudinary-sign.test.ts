@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  cloudinaryImageUploadUrl,
   cloudinaryPosterUrl,
   cloudinaryResponseSignature,
   goalClipFolder,
   publicIdInFolder,
+  publicIdInSponsorFolder,
   signCloudinaryParams,
+  sponsorLogoFolder,
   verifyCloudinaryResponseSignature,
 } from "./cloudinary-sign";
 
@@ -78,5 +81,13 @@ describe("Cloudinary SHA-1 signatures", () => {
     expect(cloudinaryPosterUrl("demo", "docs/walking_talking")).toBe(
       "https://res.cloudinary.com/demo/video/upload/so_0/docs/walking_talking.jpg",
     );
+  });
+
+  it("scopes sponsor logos to leonessa/sponsors/{partnerId}", () => {
+    expect(sponsorLogoFolder("p1")).toBe("leonessa/sponsors/p1");
+    expect(publicIdInSponsorFolder("p1", "leonessa/sponsors/p1/abc")).toBe(true);
+    expect(publicIdInSponsorFolder("p1", "leonessa/sponsors/p2/abc")).toBe(false);
+    expect(publicIdInSponsorFolder("p1", "leonessa/sponsors/p1/../other")).toBe(false);
+    expect(cloudinaryImageUploadUrl("demo")).toBe("https://api.cloudinary.com/v1_1/demo/image/upload");
   });
 });
