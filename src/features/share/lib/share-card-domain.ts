@@ -1,6 +1,15 @@
 export const SHARE_CARD_KINDS = ["match", "fanta", "level", "week-player", "team-week", "mvp"] as const;
 export type ShareCardKind = (typeof SHARE_CARD_KINDS)[number];
 
+export const SHARE_CARD_SPONSOR_KINDS = ["match", "mvp", "week-player"] as const;
+export type ShareCardSponsorKind = (typeof SHARE_CARD_SPONSOR_KINDS)[number];
+
+export type ShareCardSponsor = {
+  name: string;
+  logoUrl: string | null;
+  label: string;
+};
+
 export type MatchShareStatus = "SCHEDULED" | "LIVE" | "FINISHED" | "CANCELLED";
 
 export type MatchShareCardData = {
@@ -12,6 +21,7 @@ export type MatchShareCardData = {
   competition: string;
   status: MatchShareStatus;
   startAt: string;
+  sponsor?: ShareCardSponsor | null;
 };
 
 export type FantaShareCardSlot = {
@@ -41,6 +51,7 @@ export type WeekPlayerShareCardData = {
   jerseyNumber: number | null;
   schoolShortName: string;
   schoolPrimaryColor: string | null;
+  sponsor?: ShareCardSponsor | null;
 };
 
 export type TeamWeekShareSlot = {
@@ -65,6 +76,7 @@ export type MvpShareCardData = {
   jerseyNumber: number | null;
   schoolShortName: string;
   schoolPrimaryColor: string | null;
+  sponsor?: ShareCardSponsor | null;
 };
 
 export type ShareCardData =
@@ -75,7 +87,9 @@ export type ShareCardData =
   | TeamWeekShareCardData
   | MvpShareCardData;
 
-const PLAYER_NAME_KEYS = ["name", "surname", "firstName", "lastName", "playerName", "fullName"];
+const PLAYER_NAME_KEYS = ["name", "surname", "firstName", "lastName", "playerName", "fullName"] as const;
+const PLAYER_NAME_KEY_SET = new Set<string>(PLAYER_NAME_KEYS);
+const SPONSOR_OBJECT_KEY = "sponsor";
 
 const MATCH_SHARE_KICKOFF_FORMATTER = new Intl.DateTimeFormat("it-IT", {
   weekday: "short",
@@ -86,9 +100,36 @@ const MATCH_SHARE_KICKOFF_FORMATTER = new Intl.DateTimeFormat("it-IT", {
   timeZone: "Europe/Rome",
 });
 
+export function shareCardKindSupportsSponsor(kind: ShareCardKind): kind is ShareCardSponsorKind {
+  return (SHARE_CARD_SPONSOR_KINDS as readonly string[]).includes(kind);
+}
+
+export function isSponsoredShareCard(
+  data: ShareCardData,
+): data is MatchShareCardData | MvpShareCardData | WeekPlayerShareCardData {
+  return shareCardKindSupportsSponsor(data.kind);
+}
+
+/**
+ * Partner credit on share cards uses `sponsor.name`. That is not a player name:
+ * walk keys and skip the `sponsor` object so the partner label is not a false positive,
+ * while still rejecting player-name keys anywhere else.
+ */
 export function shareCardContainsPlayerNames(data: ShareCardData): boolean {
-  const serialized = JSON.stringify(data);
-  return PLAYER_NAME_KEYS.some((key) => new RegExp(`"${key}"\\s*:`, "i").test(serialized));
+  return objectHasPlayerNameKeys(data);
+}
+
+function objectHasPlayerNameKeys(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  if (Array.isArray(value)) {
+    return value.some((item) => objectHasPlayerNameKeys(item));
+  }
+  for (const [key, nested] of Object.entries(value)) {
+    if (key === SPONSOR_OBJECT_KEY) continue;
+    if (PLAYER_NAME_KEY_SET.has(key)) return true;
+    if (objectHasPlayerNameKeys(nested)) return true;
+  }
+  return false;
 }
 
 export function publicMatchContainsStudentPii(data: MatchShareCardData): boolean {

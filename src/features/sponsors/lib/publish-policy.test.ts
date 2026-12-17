@@ -8,8 +8,14 @@ import { CAPABILITY, INVENTORIED_ROUTE_CAPABILITIES } from "@/features/auth/lib/
 
 import { SPONSOR_ADMIN_AUDIT_ENTITY_TYPES, SPONSOR_ADMIN_AUDIT_RATE_LIMIT } from "./audit-rate";
 import { NAME_ONLY_PUBLISH_MESSAGE, requiresNameOnlyConfirmation } from "./placement-window";
+import { SPONSOR_PLACEMENT_SURFACES, SURFACE_LABELS } from "./surfaces";
 
 describe("sponsor presence publication policy", () => {
+  it("exposes SHARE_CARD to admin with the card label", () => {
+    expect(SPONSOR_PLACEMENT_SURFACES).toContain("SHARE_CARD");
+    expect(SURFACE_LABELS.SHARE_CARD).toBe("Card condivisibili");
+  });
+
   it("requires explicit name-only confirmation when the partner has no logo", () => {
     expect(requiresNameOnlyConfirmation(false, undefined)).toBe(true);
     expect(requiresNameOnlyConfirmation(false, false)).toBe(true);

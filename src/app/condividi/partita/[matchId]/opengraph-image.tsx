@@ -1,8 +1,12 @@
 import { MatchShareImage } from "@/features/share/server/share-card-image";
 import { createShareCardImageResponse, SHARE_CARD_SIZE } from "@/features/share/server/share-card-response";
-import { getPublicMatchShare } from "@/features/share/server/share-card-service";
+import {
+  getPublicMatchShare,
+  prepareShareCardSponsorLogo,
+} from "@/features/share/server/share-card-service";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 export const size = SHARE_CARD_SIZE;
 export const contentType = "image/png";
 
@@ -22,5 +26,12 @@ const FALLBACK_MATCH = {
 export default async function PublicMatchOpenGraphImage({ params }: ImageProps) {
   const { matchId } = await params;
   const match = await getPublicMatchShare(matchId);
-  return createShareCardImageResponse(<MatchShareImage data={match ?? FALLBACK_MATCH} />);
+  const data = match ?? FALLBACK_MATCH;
+  let prepared = data;
+  try {
+    prepared = await prepareShareCardSponsorLogo(data);
+  } catch {
+    prepared = data;
+  }
+  return createShareCardImageResponse(<MatchShareImage data={prepared} />);
 }

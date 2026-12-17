@@ -61,17 +61,20 @@ export function LiveMatchPage({
 
   return (
     <PageContainer className={styles.page}>
-      <header className={styles.header}>
-        <Link className={styles.back} href="/dashboard" transitionTypes={["nav-back"]}>
-          <ArrowLeft size={18} aria-hidden="true" /> Dashboard
-        </Link>
-        <span className={isLive ? styles.liveBadge : styles.statusBadge}>
-          {isLive && <Radio size={14} aria-hidden="true" />}
-          {statusLabel[match.status]}
-        </span>
-      </header>
-
-      <SponsorStrip sponsors={liveSponsors} />
+      <div className={styles.masthead}>
+        <header className={styles.header}>
+          <Link className={styles.back} href="/dashboard" transitionTypes={["nav-back"]}>
+            <ArrowLeft size={18} aria-hidden="true" /> Dashboard
+          </Link>
+          <span className={isLive ? styles.liveBadge : styles.statusBadge}>
+            {isLive && <Radio size={14} aria-hidden="true" />}
+            {statusLabel[match.status]}
+          </span>
+        </header>
+        {liveSponsors.length > 0 ? (
+          <SponsorStrip className={styles.liveStrip} sponsors={liveSponsors} />
+        ) : null}
+      </div>
 
       <MatchFollowButton
         matchId={match.id}

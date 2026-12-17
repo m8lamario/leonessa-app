@@ -44,6 +44,79 @@ describe("share cards privacy", () => {
     expect(JSON.stringify(data)).not.toMatch(/Mario|Rossi|surname|playerName/i);
   });
 
+  it("rejects player-name keys even when a sponsor credit is present", () => {
+    expect(
+      shareCardContainsPlayerNames({
+        kind: "match",
+        homeTeam: "Liceo A",
+        awayTeam: "Liceo B",
+        homeScore: 1,
+        awayScore: 0,
+        competition: "Leonessa Cup",
+        status: "FINISHED",
+        startAt: kickoff,
+        sponsor: { name: "Acme Sport", logoUrl: null, label: "Offerto da" },
+        playerName: "Mario Rossi",
+      } as MatchShareCardData),
+    ).toBe(true);
+    expect(
+      shareCardContainsPlayerNames({
+        kind: "mvp",
+        homeTeam: "Calini",
+        awayTeam: "Arnaldo",
+        initials: "DG",
+        jerseyNumber: 9,
+        schoolShortName: "ARN",
+        schoolPrimaryColor: "#f97316",
+        sponsor: { name: "Acme Sport", logoUrl: null, label: "Offerto da" },
+        firstName: "Diego",
+      } as never),
+    ).toBe(true);
+  });
+
+  it("accepts sponsor.name on match/mvp/week-player cards without treating it as a player name", () => {
+    expect(
+      shareCardContainsPlayerNames({
+        kind: "match",
+        homeTeam: "Liceo A",
+        awayTeam: "Liceo B",
+        homeScore: 1,
+        awayScore: 0,
+        competition: "Leonessa Cup",
+        status: "FINISHED",
+        startAt: kickoff,
+        sponsor: { name: "Acme Sport", logoUrl: null, label: "Offerto da" },
+      }),
+    ).toBe(false);
+    expect(
+      shareCardContainsPlayerNames({
+        kind: "week-player",
+        weekLabel: "Settimana 2–8 febbraio",
+        initials: "MB",
+        jerseyNumber: 10,
+        schoolShortName: "CAL",
+        schoolPrimaryColor: "#305cff",
+        sponsor: {
+          name: "Partner Nome",
+          logoUrl: "https://res.cloudinary.com/leonessa/image/upload/logo.png",
+          label: "Offerto da",
+        },
+      }),
+    ).toBe(false);
+    expect(
+      shareCardContainsPlayerNames({
+        kind: "mvp",
+        homeTeam: "Calini",
+        awayTeam: "Arnaldo",
+        initials: "DG",
+        jerseyNumber: 9,
+        schoolShortName: "ARN",
+        schoolPrimaryColor: "#f97316",
+        sponsor: { name: "Acme Sport", logoUrl: null, label: "Offerto da" },
+      }),
+    ).toBe(false);
+  });
+
   it("week and mvp public cards never include name or photo fields", () => {
     expect(
       shareCardContainsPlayerNames({

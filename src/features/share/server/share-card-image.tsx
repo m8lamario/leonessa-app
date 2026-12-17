@@ -13,9 +13,11 @@ import {
   type MatchShareCardData,
   type MvpShareCardData,
   type ShareCardData,
+  type ShareCardSponsor,
   type TeamWeekShareCardData,
   type WeekPlayerShareCardData,
 } from "../lib/share-card-domain";
+import { shareCardSponsorLogoSrc } from "../lib/share-card-logo";
 
 function leonessaLogoSrc() {
   try {
@@ -48,6 +50,80 @@ const frame = {
   fontFamily: "geist",
 };
 
+function SponsorFooter({ sponsor }: { sponsor: ShareCardSponsor }) {
+  const label = sponsor.label.trim() || "Offerto da";
+  const logoSrc = shareCardSponsorLogoSrc(sponsor.logoUrl);
+  return (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "flex-end",
+        flexShrink: 0,
+        gap: 16,
+        width: "100%",
+        height: 72,
+        padding: "0 56px",
+        borderTop: "1px solid rgba(155, 176, 255, 0.28)",
+        background: "rgba(244, 247, 255, 0.06)",
+      }}
+    >
+      <p
+        style={{
+          margin: 0,
+          fontSize: 22,
+          color: "#c5d2ff",
+          letterSpacing: 1,
+        }}
+      >
+        {logoSrc ? label : `${label} ${sponsor.name}`}
+      </p>
+      {logoSrc ? (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            width: 160,
+            height: 48,
+            padding: "6px 12px",
+            borderRadius: 999,
+            background: "#ffffff",
+          }}
+        >
+          {/* ImageResponse/satori: next/image is not available here. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            alt=""
+            height={36}
+            src={logoSrc}
+            style={{ objectFit: "contain" }}
+            width={136}
+          />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function withSponsorFooter(inner: ReactNode, sponsor: ShareCardSponsor | null | undefined) {
+  if (!sponsor) return inner;
+  return (
+    <div
+      style={{
+        width: "100%",
+        height: "100%",
+        display: "flex",
+        flexDirection: "column",
+        background: "linear-gradient(145deg, #131e52 0%, #071034 72%)",
+      }}
+    >
+      <div style={{ display: "flex", flex: 1, minHeight: 0, width: "100%" }}>{inner}</div>
+      <SponsorFooter sponsor={sponsor} />
+    </div>
+  );
+}
+
 const kicker = {
   fontSize: 28,
   letterSpacing: 4,
@@ -58,8 +134,9 @@ const kicker = {
 
 export function MatchShareImage({ data }: { data: MatchShareCardData }) {
   const showScore = matchShareShowsScore(data.status);
-  return (
-    <div style={frame}>
+  const sponsor = data.sponsor ?? null;
+  return withSponsorFooter(
+    <div style={{ ...frame, padding: sponsor ? "40px 56px 28px" : "64px" }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <p style={kicker}>{data.competition}</p>
         <p style={{ ...kicker, letterSpacing: 2, color: "#c5d2ff" }}>{matchShareStatusLabel(data.status)}</p>
@@ -78,7 +155,8 @@ export function MatchShareImage({ data }: { data: MatchShareCardData }) {
       <p style={{ fontSize: 28, margin: 0, color: "#c5d2ff" }}>
         {data.status === "SCHEDULED" ? formatMatchShareKickoff(data.startAt) : "Leonessa Cup"}
       </p>
-    </div>
+    </div>,
+    sponsor,
   );
 }
 
@@ -147,11 +225,13 @@ function FigurinaSticker({
   jerseyNumber,
   schoolShortName,
   schoolPrimaryColor,
+  compact,
 }: {
   initials: string;
   jerseyNumber: number | null;
   schoolShortName: string;
   schoolPrimaryColor: string | null;
+  compact?: boolean;
 }) {
   const tint = schoolPrimaryColor && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(schoolPrimaryColor)
     ? schoolPrimaryColor
@@ -162,9 +242,9 @@ function FigurinaSticker({
         display: "flex",
         flexDirection: "column",
         justifyContent: "space-between",
-        width: 420,
-        height: 500,
-        padding: 28,
+        width: compact ? 360 : 420,
+        height: compact ? 420 : 500,
+        padding: compact ? 22 : 28,
         border: "16px solid #f4f7ff",
         borderRadius: 28,
         background: `linear-gradient(155deg, ${tint} 0%, #071034 78%)`,
@@ -195,8 +275,26 @@ function FigurinaSticker({
           </svg>
         </div>
       </div>
-      <p style={{ margin: 0, fontSize: 168, fontWeight: 800, letterSpacing: 6, lineHeight: 0.85 }}>{initials}</p>
-      <p style={{ margin: 0, fontSize: 64, fontWeight: 800, letterSpacing: 2, opacity: 0.85 }}>
+      <p
+        style={{
+          margin: 0,
+          fontSize: compact ? 132 : 168,
+          fontWeight: 800,
+          letterSpacing: 6,
+          lineHeight: 0.85,
+        }}
+      >
+        {initials}
+      </p>
+      <p
+        style={{
+          margin: 0,
+          fontSize: compact ? 52 : 64,
+          fontWeight: 800,
+          letterSpacing: 2,
+          opacity: 0.85,
+        }}
+      >
         {jerseyNumber != null ? `#${jerseyNumber}` : "LC"}
       </p>
     </div>
@@ -207,12 +305,14 @@ function ShareHero({
   title,
   subtitle,
   sticker,
+  sponsor,
 }: {
   title: string;
   subtitle: string;
   sticker: ReactNode;
+  sponsor?: ShareCardSponsor | null;
 }) {
-  return (
+  const inner = (
     <div
       style={{
         width: "100%",
@@ -220,7 +320,7 @@ function ShareHero({
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
-        padding: "48px 56px",
+        padding: sponsor ? "28px 48px 16px" : "48px 56px",
         background: "linear-gradient(145deg, #131e52 0%, #071034 72%)",
         color: "#f4f7ff",
         fontFamily: "sans-serif",
@@ -234,13 +334,17 @@ function ShareHero({
       </div>
     </div>
   );
+  return withSponsorFooter(inner, sponsor);
 }
 
 export function WeekPlayerShareImage({ data }: { data: WeekPlayerShareCardData }) {
+  const sponsor = data.sponsor ?? null;
   return (
     <ShareHero
+      sponsor={sponsor}
       sticker={
         <FigurinaSticker
+          compact={Boolean(sponsor)}
           initials={data.initials}
           jerseyNumber={data.jerseyNumber}
           schoolPrimaryColor={data.schoolPrimaryColor}
@@ -318,10 +422,13 @@ export function TeamWeekShareImage({ data }: { data: TeamWeekShareCardData }) {
 }
 
 export function MvpShareImage({ data }: { data: MvpShareCardData }) {
+  const sponsor = data.sponsor ?? null;
   return (
     <ShareHero
+      sponsor={sponsor}
       sticker={
         <FigurinaSticker
+          compact={Boolean(sponsor)}
           initials={data.initials}
           jerseyNumber={data.jerseyNumber}
           schoolPrimaryColor={data.schoolPrimaryColor}

@@ -1,12 +1,18 @@
 import "server-only";
 
+import { env } from "@/env";
 import { getLevelForXP } from "@/features/rewards/levels";
 import { getActiveLevelThresholds } from "@/features/rewards/server/economy-levels";
 import { formatUserName } from "@/features/profile/lib/identity";
+import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { AppError } from "@/utils/errors";
 
 import { formatRomeWeekRange } from "@/features/fan/lib/week-copy";
+import {
+  listPublishedSponsors,
+  resolveLeonessaCupCompetitionId,
+} from "@/features/sponsors/server";
 
 import type {
   FantaShareCardData,
@@ -15,10 +21,47 @@ import type {
   MvpShareCardData,
   ShareCardData,
   ShareCardKind,
+  ShareCardSponsor,
   TeamWeekShareCardData,
   WeekPlayerShareCardData,
 } from "../lib/share-card-domain";
-import { SHARE_CARD_KINDS } from "../lib/share-card-domain";
+import { SHARE_CARD_KINDS, isSponsoredShareCard } from "../lib/share-card-domain";
+import { fetchShareCardSponsorLogoDataUrl } from "../lib/share-card-logo";
+import { attachShareCardSponsor, publishedToShareCardSponsor } from "../lib/share-card-sponsor";
+
+export async function resolveShareCardSponsor(): Promise<ShareCardSponsor | null> {
+  try {
+    const competitionId = await resolveLeonessaCupCompetitionId();
+    const sponsors = await listPublishedSponsors(
+      "SHARE_CARD",
+      competitionId ? { competitionId } : undefined,
+    );
+    return publishedToShareCardSponsor(sponsors);
+  } catch (error) {
+    logger.warn({ err: error }, "share card sponsor lookup failed");
+    return null;
+  }
+}
+
+async function withShareCardSponsor<T extends ShareCardData>(data: T): Promise<T> {
+  if (!isSponsoredShareCard(data)) return data;
+  const sponsor = await resolveShareCardSponsor();
+  return attachShareCardSponsor(data, sponsor) as T;
+}
+
+export async function prepareShareCardSponsorLogo<T extends ShareCardData>(data: T): Promise<T> {
+  try {
+    if (!isSponsoredShareCard(data) || !data.sponsor) return data;
+    const logoUrl = await fetchShareCardSponsorLogoDataUrl(data.sponsor.logoUrl, {
+      cloudName: env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME,
+    });
+    return attachShareCardSponsor(data, { ...data.sponsor, logoUrl }) as T;
+  } catch (error) {
+    logger.warn({ err: error }, "share card sponsor logo fetch failed");
+    if (!isSponsoredShareCard(data) || !data.sponsor) return data;
+    return attachShareCardSponsor(data, { ...data.sponsor, logoUrl: null }) as T;
+  }
+}
 
 const ROLE_LABELS: Record<string, string> = {
   PORTIERE: "Portiere",
@@ -52,7 +95,7 @@ export async function getMatchShareCard(matchId: string): Promise<MatchShareCard
   if (!match) {
     throw new AppError("NOT_FOUND", "Partita non trovata.", 404);
   }
-  return {
+  return withShareCardSponsor({
     kind: "match",
     homeTeam: match.homeTeam.name,
     awayTeam: match.awayTeam.name,
@@ -61,7 +104,8 @@ export async function getMatchShareCard(matchId: string): Promise<MatchShareCard
     competition: match.competition.name,
     status: match.status,
     startAt: match.startAt.toISOString(),
-  };
+    sponsor: null,
+  });
 }
 
 export async function getFantaShareCard(userId: string, teamId: string): Promise<FantaShareCardData> {
@@ -158,14 +202,15 @@ export async function getWeekPlayerShareCard(weekKey: string): Promise<WeekPlaye
   if (!winner) {
     throw new AppError("NOT_FOUND", "Giocatore della settimana non disponibile.", 404);
   }
-  return {
+  return withShareCardSponsor({
     kind: "week-player",
     weekLabel: formatRomeWeekRange(week.weekKey),
     initials: winner.initials,
     jerseyNumber: winner.jerseyNumber,
     schoolShortName: winner.schoolShortName,
     schoolPrimaryColor: winner.schoolPrimaryColor,
-  };
+    sponsor: null,
+  });
 }
 
 export async function getTeamWeekShareCard(weekKey: string): Promise<TeamWeekShareCardData> {
@@ -231,7 +276,7 @@ export async function getMvpShareCard(matchId: string): Promise<MvpShareCardData
   if (!winner) {
     throw new AppError("NOT_FOUND", "MVP non disponibile.", 404);
   }
-  return {
+  return withShareCardSponsor({
     kind: "mvp",
     homeTeam: poll.match.homeTeam.name,
     awayTeam: poll.match.awayTeam.name,
@@ -239,7 +284,8 @@ export async function getMvpShareCard(matchId: string): Promise<MvpShareCardData
     jerseyNumber: winner.jerseyNumber,
     schoolShortName: winner.schoolShortName,
     schoolPrimaryColor: winner.schoolPrimaryColor,
-  };
+    sponsor: null,
+  });
 }
 
 export async function getShareCardData(input: {
