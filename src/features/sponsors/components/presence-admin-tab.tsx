@@ -6,8 +6,14 @@ import { useMemo, useState } from "react";
 import type { AdminPartner } from "@/features/leagues/types/leagues";
 import styles from "@/features/economy/components/economy-control-center.module.css";
 
-import { DEFAULT_PLACEMENT_LABEL, PLACEMENT_STATUS_LABELS, SURFACE_LABELS } from "../lib/surfaces";
+import {
+  DEFAULT_PLACEMENT_LABEL,
+  PLACEMENT_STATUS_LABELS,
+  SPONSOR_PLACEMENT_SURFACES,
+  SURFACE_LABELS,
+} from "../lib/surfaces";
 import type { AdminCompetitionOption, AdminPlacement } from "../types/sponsors";
+import presenceStyles from "./presence-admin-tab.module.css";
 import { SponsorStrip } from "./sponsor-strip";
 
 type PlacementForm = {
@@ -163,13 +169,13 @@ export function PresenceAdminTab({
         ]
       : [];
 
-  const grouped = SPONSOR_SURFACE_ORDER.map((surface) => ({
+  const grouped = SPONSOR_PLACEMENT_SURFACES.map((surface) => ({
     surface,
     items: placements.filter((item) => item.surface === surface),
   }));
 
   return (
-    <section className={styles.section}>
+    <section className={`${styles.section} ${presenceStyles.section}`}>
       <div className={styles.sectionHeader}>
         <div>
           <h2>Presenza</h2>
@@ -221,7 +227,7 @@ export function PresenceAdminTab({
               }
               value={form.surface}
             >
-              {SPONSOR_SURFACE_ORDER.map((surface) => (
+              {SPONSOR_PLACEMENT_SURFACES.map((surface) => (
                 <option key={surface} value={surface}>
                   {SURFACE_LABELS[surface]}
                 </option>
@@ -310,120 +316,105 @@ export function PresenceAdminTab({
         </div>
       ) : null}
       {grouped.map((group) => (
-        <div key={group.surface} style={{ marginBottom: 20 }}>
+        <div className={presenceStyles.group} key={group.surface}>
           <h3>{SURFACE_LABELS[group.surface]}</h3>
           {group.items.length === 0 ? (
             <p className={styles.sub}>Nessuna presenza su questa superficie.</p>
           ) : (
-            <div className={styles.tableWrap}>
-              <table className={styles.table}>
-                <thead>
-                  <tr>
-                    <th>Partner</th>
-                    <th>Stato</th>
-                    <th>Periodo</th>
-                    <th>Ordine</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {group.items.map((placement) => (
-                    <tr key={placement.id}>
-                      <td>
-                        {placement.partnerName}
-                        <br />
-                        <span className={styles.sub}>{placement.label}</span>
-                      </td>
-                      <td>
-                        <span
-                          className={
-                            placement.status === "PUBLISHED"
-                              ? styles.statusActive
-                              : styles.statusInactive
-                          }
-                        >
-                          {PLACEMENT_STATUS_LABELS[placement.status]}
-                        </span>
-                      </td>
-                      <td>
-                        {placement.startsAt || placement.endsAt
-                          ? `${placement.startsAt ? new Date(placement.startsAt).toLocaleString("it-IT") : "aperto"} → ${placement.endsAt ? new Date(placement.endsAt).toLocaleString("it-IT") : "aperto"}`
-                          : "Sempre"}
-                      </td>
-                      <td>{placement.sortOrder}</td>
-                      <td>
-                        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                          <button
-                            className={`${styles.btnSecondary} ${styles.actionBtn}`}
-                            onClick={() => {
-                              setCreating(false);
-                              setEditingId(placement.id);
-                              setForm({
-                                partnerId: placement.partnerId,
-                                competitionId:
-                                  placement.competitionId ?? defaultCompetitionId ?? "",
-                                surface: placement.surface,
-                                sortOrder: placement.sortOrder,
-                                label: placement.label,
-                                startsAt: toDatetimeLocal(placement.startsAt),
-                                endsAt: toDatetimeLocal(placement.endsAt),
-                              });
-                            }}
-                            type="button"
-                          >
-                            Modifica
-                          </button>
-                          {placement.status !== "PUBLISHED" ? (
-                            <button
-                              className={`${styles.btnSecondary} ${styles.actionBtn}`}
-                              disabled={busy}
-                              onClick={() => void publish(placement)}
-                              type="button"
-                            >
-                              Pubblica
-                            </button>
-                          ) : (
-                            <button
-                              className={`${styles.btnSecondary} ${styles.actionBtn}`}
-                              disabled={busy}
-                              onClick={() =>
-                                void act(`/api/admin/sponsor-placements/${placement.id}/draft`)
-                              }
-                              type="button"
-                            >
-                              Torna in bozza
-                            </button>
-                          )}
-                          {placement.status !== "ARCHIVED" ? (
-                            <button
-                              className={`${styles.btnSecondary} ${styles.actionBtn}`}
-                              disabled={busy}
-                              onClick={() =>
-                                void act(`/api/admin/sponsor-placements/${placement.id}/archive`)
-                              }
-                              type="button"
-                            >
-                              Archivia
-                            </button>
-                          ) : null}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ul className={presenceStyles.list}>
+              <li className={presenceStyles.headerRow} aria-hidden="true">
+                <span>Partner</span>
+                <span>Stato</span>
+                <span>Periodo</span>
+                <span>Ordine</span>
+                <span>Azioni</span>
+              </li>
+              {group.items.map((placement) => (
+                <li className={presenceStyles.row} key={placement.id}>
+                  <div className={presenceStyles.partner}>
+                    <div className={presenceStyles.partnerName}>{placement.partnerName}</div>
+                    <span className={styles.sub}>{placement.label}</span>
+                  </div>
+                  <div className={presenceStyles.meta}>
+                    <span
+                      className={
+                        placement.status === "PUBLISHED"
+                          ? styles.statusActive
+                          : styles.statusInactive
+                      }
+                    >
+                      {PLACEMENT_STATUS_LABELS[placement.status]}
+                    </span>
+                    <span className={presenceStyles.period}>
+                      {placement.startsAt || placement.endsAt
+                        ? `${placement.startsAt ? new Date(placement.startsAt).toLocaleString("it-IT") : "aperto"} → ${placement.endsAt ? new Date(placement.endsAt).toLocaleString("it-IT") : "aperto"}`
+                        : "Sempre"}
+                    </span>
+                    <span className={presenceStyles.order}>
+                      <span className={presenceStyles.orderLabel}>Ordine </span>
+                      {placement.sortOrder}
+                    </span>
+                  </div>
+                  <div className={presenceStyles.actions}>
+                    <button
+                      className={`${styles.btnSecondary} ${presenceStyles.actionBtn}`}
+                      onClick={() => {
+                        setCreating(false);
+                        setEditingId(placement.id);
+                        setForm({
+                          partnerId: placement.partnerId,
+                          competitionId: placement.competitionId ?? defaultCompetitionId ?? "",
+                          surface: placement.surface,
+                          sortOrder: placement.sortOrder,
+                          label: placement.label,
+                          startsAt: toDatetimeLocal(placement.startsAt),
+                          endsAt: toDatetimeLocal(placement.endsAt),
+                        });
+                      }}
+                      type="button"
+                    >
+                      Modifica
+                    </button>
+                    {placement.status !== "PUBLISHED" ? (
+                      <button
+                        className={`${styles.btnSecondary} ${presenceStyles.actionBtn}`}
+                        disabled={busy}
+                        onClick={() => void publish(placement)}
+                        type="button"
+                      >
+                        Pubblica
+                      </button>
+                    ) : (
+                      <button
+                        className={`${styles.btnSecondary} ${presenceStyles.actionBtn}`}
+                        disabled={busy}
+                        onClick={() =>
+                          void act(`/api/admin/sponsor-placements/${placement.id}/draft`)
+                        }
+                        type="button"
+                      >
+                        Torna in bozza
+                      </button>
+                    )}
+                    {placement.status !== "ARCHIVED" ? (
+                      <button
+                        className={`${styles.btnSecondary} ${presenceStyles.actionBtn}`}
+                        disabled={busy}
+                        onClick={() =>
+                          void act(`/api/admin/sponsor-placements/${placement.id}/archive`)
+                        }
+                        type="button"
+                      >
+                        Archivia
+                      </button>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       ))}
     </section>
   );
 }
-
-const SPONSOR_SURFACE_ORDER: AdminPlacement["surface"][] = [
-  "MATCH_LIVE",
-  "SCHOOL_RANKING",
-  "PARTNER_PAGE",
-  "MVP_AWARD",
-  "POTW_AWARD",
-];

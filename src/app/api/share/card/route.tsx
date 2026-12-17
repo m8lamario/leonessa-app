@@ -3,7 +3,11 @@ import { NextResponse } from "next/server";
 import { requireUser } from "@/features/auth/server/guards";
 import { ShareCardImage } from "@/features/share/server/share-card-image";
 import { createShareCardImageResponse } from "@/features/share/server/share-card-response";
-import { getShareCardData, parseShareCardKind } from "@/features/share/server/share-card-service";
+import {
+  getShareCardData,
+  parseShareCardKind,
+  prepareShareCardSponsorLogo,
+} from "@/features/share/server/share-card-service";
 import type { ShareCardData } from "@/features/share/lib/share-card-domain";
 import { AppError } from "@/utils/errors";
 
@@ -25,7 +29,14 @@ export async function GET(request: Request) {
     throw error;
   }
 
-  return createShareCardImageResponse(<ShareCardImage data={data} />, {
+  let prepared = data;
+  try {
+    prepared = await prepareShareCardSponsorLogo(data);
+  } catch {
+    prepared = data;
+  }
+
+  return createShareCardImageResponse(<ShareCardImage data={prepared} />, {
     "Cache-Control": "private, no-store",
   });
 }

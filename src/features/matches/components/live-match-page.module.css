@@ -1,7 +1,18 @@
 .page {
   display: grid;
+  align-content: start;
   gap: var(--page-section-gap);
   padding-bottom: 28px;
+}
+
+.masthead {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.liveStrip {
+  margin-block-end: 0;
 }
 
 .header {

@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useState } from "react";
 
 import type { PublishedSponsorDto } from "../lib/dto";
+import { shouldShowPartnerLogoImage } from "../lib/logo-display";
 import styles from "./sponsor-strip.module.css";
 
 export function SponsorLogo({
@@ -14,15 +15,22 @@ export function SponsorLogo({
   className?: string;
 }) {
   const [failed, setFailed] = useState(false);
-  if (!sponsor.logoUrl || failed) {
-    return <span className={styles.name}>{sponsor.partnerName}</span>;
+  const [loaded, setLoaded] = useState(false);
+
+  if (!shouldShowPartnerLogoImage(sponsor.logoUrl, failed)) {
+    return null;
   }
+
   return (
-    <span className={`${styles.pill} ${className ?? ""}`}>
+    <span
+      aria-hidden="true"
+      className={[loaded ? styles.pill : styles.logoPending, className].filter(Boolean).join(" ")}
+    >
       <Image
-        alt={sponsor.partnerName}
+        alt=""
         height={24}
         onError={() => setFailed(true)}
+        onLoad={() => setLoaded(true)}
         src={sponsor.logoUrl}
         unoptimized
         width={64}

@@ -1496,6 +1496,7 @@ enum SponsorPlacementSurface {
   PARTNER_PAGE
   MVP_AWARD
   POTW_AWARD
+  SHARE_CARD
 }
 
 enum SponsorPlacementStatus {

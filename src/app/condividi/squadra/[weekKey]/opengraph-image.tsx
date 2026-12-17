@@ -3,6 +3,7 @@ import { createShareCardImageResponse, SHARE_CARD_SIZE } from "@/features/share/
 import { getPublicTeamWeekShare } from "@/features/share/server/share-card-service";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 export const size = SHARE_CARD_SIZE;
 export const contentType = "image/png";
 

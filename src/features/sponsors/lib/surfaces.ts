@@ -6,6 +6,7 @@ export const SPONSOR_PLACEMENT_SURFACES = [
   "PARTNER_PAGE",
   "MVP_AWARD",
   "POTW_AWARD",
+  "SHARE_CARD",
 ] as const satisfies readonly [SponsorPlacementSurface, ...SponsorPlacementSurface[]];
 
 export const SURFACE_LABELS: Record<SponsorPlacementSurface, string> = {
@@ -14,6 +15,7 @@ export const SURFACE_LABELS: Record<SponsorPlacementSurface, string> = {
   PARTNER_PAGE: "Pagina partner",
   MVP_AWARD: "MVP partita",
   POTW_AWARD: "Giocatore della settimana",
+  SHARE_CARD: "Card condivisibili",
 };
 
 export const PLACEMENT_STATUS_LABELS = {

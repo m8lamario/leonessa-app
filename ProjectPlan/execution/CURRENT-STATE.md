@@ -1,6 +1,6 @@
 # Current State
 
-Last verified: 2026-12-15 (#50 PR A presenza sponsor; #46 PR B console staff; #46 PR A ruoli; #43 PR2 gol della settimana; #37 follow-up instrumentation/build; PR 2 gioco fan; PR 1 fondamenta fan; Fase 1 chiusura #23/#24/#25; Plan 01 still IN PROGRESS)  
+Last verified: 2026-12-17 (#50 PR B card/OG sponsor; #50 PR A presenza sponsor; #46 PR B console staff; #46 PR A ruoli; #43 PR2 gol della settimana; #37 follow-up instrumentation/build; PR 2 gioco fan; PR 1 fondamenta fan; Fase 1 chiusura #23/#24/#25; Plan 01 still IN PROGRESS)  
 Allowed statuses: `COMPLETE`, `IN PROGRESS`, `BLOCKED`, `NOT STARTED`  
 Policy: code existence is insufficient for COMPLETE; global Definition of Done and the owning execution plan must pass.
 
@@ -34,7 +34,7 @@ Policy: code existence is insufficient for COMPLETE; global Definition of Done a
 | Representatives | IN PROGRESS | `/representative` rosa (placeholder, link = TeamApplication PENDING, `leftAt`); niente review | comunicazioni, candidature UI, withdraw |
 | Staff | IN PROGRESS | Console `/staff` tabellino ufficiale (`managedBy`, version, finestra 5 min). Shift/CheckIn schema only | turni, check-in, bundle manager, reward turno |
 | Staff Manager | NOT STARTED | no capability model | capability bundle on STAFF |
-| Sponsors/Partners | IN PROGRESS | Partner + SponsorLeague; presenza Coppa PR A (`SponsorPlacement`, tab Presenza, striscia live/scuole, `/altro/partner`, credito MVP/POTW autenticato). Pubblicazione solo ADMIN (ADR-050). | PR B card/OG; SPONSOR role/workspace; premi `Reward.partnerId` e misure impression/click (Blocco 3b) |
+| Sponsors/Partners | IN PROGRESS | Partner + SponsorLeague; presenza Coppa PR A (`SponsorPlacement`, tab Presenza, striscia live/scuole, `/altro/partner`, credito MVP/POTW autenticato). PR B: footer SHARE_CARD su PNG `/api/share/card` e OG `/condividi` (match/MVP/week-player; fallback solo-nome). Pubblicazione solo ADMIN (ADR-050). | SPONSOR role/workspace; premi `Reward.partnerId` e misure impression/click (Blocco 3b) |
 | Competitions | IN PROGRESS | Distinct edition slugs, no alias/merge (ADR-044). Edizione di aprile = `leonessa-cup` per seed, rose e ruoli (Mario 12/12/2026); `leonessa-cup-2026` resta | Archive UI (#32); Control Center lifecycle |
 | Matches/events | IN PROGRESS | ESL sync con guardia `managedBy=STAFF` (updateMany condizionale); console staff, `Match.version`, eventi void/source, punteggio derivato, finestra di grazia 5 min; `Match.finishedAt` dal fischio staff o dal tick ESL | approved-result revision/replay across ranking, predictions, Fanta and Economy (ADR-033) |
 | School ranking | IN PROGRESS | idempotent finished-match processing | hardcoded rule governance/correction/reconciliation |

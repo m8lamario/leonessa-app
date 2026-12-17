@@ -54,7 +54,7 @@ Change policy: an agent may not silently contradict an ACCEPTED decision. It mus
 | ADR-047 | ACCEPTED | Gol della settimana #43 PR2: upload Cloudinary firmato dal browser, type=upload (URL pubbliche di natura). Niente OG/share. `GoalClipRound` indipendente da `FanWeek.status`. |
 | ADR-048 | ACCEPTED | #46 PR A: school-rep richiede la verifica (niente `team.application.review`); organizer ha `role.assignment.scoped` (STAFF/SCHOOL_REP del proprio torneo); STAFF ha tabellino ufficiale; PLAYER solo da verifica. ORGANIZER senza `partner.manage` né `communication.global.publish` (risorse globali). ADR-038 resta. |
 | ADR-049 | ACCEPTED | #46 PR B: console staff (`Match.managedBy`, `Match.version`, eventi void/source, finestra di grazia 5 min, riapertura FINISHED→LIVE). Punteggio derivato dagli eventi non annullati. Sync ESL non sovrascrive STAFF (updateMany condizionale). Kickoff push senza LIVE automatico per STAFF. |
-| ADR-050 | ACCEPTED | #50 PR A: presenza sponsor in-app. `SponsorPlacement` (no matchId, no SHARE_CARD). Solo ADMIN pubblica (`partner.manage`). Pubblicazione col solo nome ammessa con conferma esplicita. Niente dati giocatori nel DTO. Card/OG in PR B. Premi LP, misure impression/click e ruolo SPONSOR restano Blocco 3b. |
+| ADR-050 | ACCEPTED | #50: presenza sponsor in-app (PR A) e footer SHARE_CARD su card/OG match+MVP+week-player (PR B). Solo ADMIN pubblica (`partner.manage`). Niente dati giocatori nel DTO. Premi LP, misure impression/click e ruolo SPONSOR restano Blocco 3b. |
 
 ## Provisional decisions requiring validation during execution
 
@@ -206,3 +206,5 @@ Consequences: `/admin/leghe` tab Presenza; striscia su live e classifica scuole;
 Migration/rollback: Additive `20261215190000_sponsor_placement`. Nessun backfill, nessun drop. Rollback: ignorare le nuove colonne/tabelle; non droppare in produzione senza decisione.
 Supersedes: none (chiude il gate di *publication* per la presenza Coppa come solo ADMIN; analytics e ruoli restano 3b)
 Evidence: issue #50, `src/features/sponsors/**`, `prisma/migrations/20261215190000_sponsor_placement`
+
+2026-12-17 (PR B): `SHARE_CARD` additivo (`ALTER TYPE`, `20261217180000_sponsor_share_card`). Footer logo su PNG autenticato e OG `/condividi/partita|mvp|settimana`; `/condividi/squadra` senza sponsor. Fetch logo allowlistato con timeout e fallback solo-nome; query sponsor in errore ⇒ card senza footer. Privacy ADR-046 invariata (iniziali/scuola/maglia; `shareCardContainsPlayerNames` ignora `sponsor.name`). Niente push, niente impression.

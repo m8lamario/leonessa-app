@@ -48,9 +48,12 @@ const ready = isAllowedIsolationDatabaseUrl(process.env.DATABASE_URL);
 const prisma = new PrismaClient();
 const suffix = randomUUID().slice(0, 8);
 
-const { createPlacementDraft, publishPlacement, updatePlacementDraft } =
+const { createPlacementDraft, publishPlacement, updatePlacementDraft, archivePlacement } =
   await import("./admin-placement-service");
 const { listPublishedSponsors } = await import("./public-sponsors");
+const { dtoContainsPersonalKeys } = await import("../lib/dto");
+const { attachShareCardSponsor } = await import("@/features/share/lib/share-card-sponsor");
+const { resolveShareCardSponsor } = await import("@/features/share/server/share-card-service");
 
 describe.skipIf(!ready)("sponsor presence (postgres)", () => {
   const ids: {
@@ -448,5 +451,144 @@ describe.skipIf(!ready)("sponsor presence (postgres)", () => {
     });
     expect(labelOnly.label).toBe("Con il supporto di");
     expect(labelOnly.status).toBe("PUBLISHED");
+  });
+
+  it("exposes SHARE_CARD on share cards only when the placement is published and active", async () => {
+    await ensurePermissionCatalogReady();
+    const now = new Date();
+    const admin =
+      ids.adminId ??
+      (
+        await prisma.user.create({
+          data: {
+            email: `sponsor-admin-card-${suffix}@example.com`,
+            name: "Admin",
+            surname: "Card",
+            roles: { create: { role: "ADMIN", isPrimary: true } },
+          },
+        })
+      ).id;
+    ids.adminId = admin;
+
+    const partner = await prisma.partner.create({
+      data: {
+        name: `Card partner ${suffix}`,
+        slug: `sponsor-card-${suffix}`,
+        active: true,
+      },
+    });
+    ids.extraPartnerIds.push(partner.id);
+
+    const draft = await createPlacementDraft({
+      actorId: admin,
+      now,
+      draft: {
+        partnerId: partner.id,
+        competitionId: null,
+        surface: "SHARE_CARD",
+        label: "Offerto da",
+      },
+    });
+    ids.placementIds.push(draft.id);
+
+    expect(await listPublishedSponsors("SHARE_CARD", { now })).toEqual([]);
+    expect(await resolveShareCardSponsor()).toBeNull();
+
+    const published = await publishPlacement({
+      actorId: admin,
+      id: draft.id,
+      now,
+      confirmNameOnly: true,
+    });
+    expect(published.status).toBe("PUBLISHED");
+
+    const visible = await listPublishedSponsors("SHARE_CARD", { now });
+    expect(visible).toHaveLength(1);
+    expect(visible[0]?.partnerName).toBe(partner.name);
+    expect(dtoContainsPersonalKeys(visible[0] ?? {})).toBe(false);
+    expect(Object.keys(visible[0] ?? {})).not.toEqual(
+      expect.arrayContaining(["email", "userId", "firstName", "lastName", "surname"]),
+    );
+
+    const sponsor = await resolveShareCardSponsor();
+    expect(sponsor).toEqual({
+      name: partner.name,
+      logoUrl: null,
+      label: "Offerto da",
+    });
+    expect(dtoContainsPersonalKeys(sponsor ?? {})).toBe(false);
+    const card = attachShareCardSponsor(
+      {
+        kind: "match",
+        homeTeam: "Liceo A",
+        awayTeam: "Liceo B",
+        homeScore: 1,
+        awayScore: 0,
+        competition: "Leonessa Cup",
+        status: "FINISHED",
+        startAt: now.toISOString(),
+      },
+      sponsor,
+    );
+    expect(card.kind === "match" && card.sponsor?.name).toBe(partner.name);
+    expect(JSON.stringify(card)).not.toMatch(/email|userId|firstName|lastName|surname/);
+
+    await archivePlacement({ actorId: admin, id: draft.id, now });
+    expect(await listPublishedSponsors("SHARE_CARD", { now })).toEqual([]);
+    expect(await resolveShareCardSponsor()).toBeNull();
+
+    const expired = await createPlacementDraft({
+      actorId: admin,
+      now,
+      draft: {
+        partnerId: partner.id,
+        competitionId: null,
+        surface: "SHARE_CARD",
+        sortOrder: 1,
+        startsAt: "2020-01-01T00:00:00.000Z",
+        endsAt: "2020-01-31T00:00:00.000Z",
+      },
+    });
+    ids.placementIds.push(expired.id);
+    await publishPlacement({
+      actorId: admin,
+      id: expired.id,
+      now,
+      confirmNameOnly: true,
+    });
+    expect(await listPublishedSponsors("SHARE_CARD", { now })).toEqual([]);
+    expect(await resolveShareCardSponsor()).toBeNull();
+
+    const inactivePartner = await prisma.partner.create({
+      data: {
+        name: `Card inactive ${suffix}`,
+        slug: `sponsor-card-off-${suffix}`,
+        active: true,
+      },
+    });
+    ids.extraPartnerIds.push(inactivePartner.id);
+    const inactivePlacement = await createPlacementDraft({
+      actorId: admin,
+      now,
+      draft: {
+        partnerId: inactivePartner.id,
+        competitionId: null,
+        surface: "SHARE_CARD",
+        sortOrder: 2,
+      },
+    });
+    ids.placementIds.push(inactivePlacement.id);
+    await publishPlacement({
+      actorId: admin,
+      id: inactivePlacement.id,
+      now,
+      confirmNameOnly: true,
+    });
+    await prisma.partner.update({
+      where: { id: inactivePartner.id },
+      data: { active: false },
+    });
+    expect(await listPublishedSponsors("SHARE_CARD", { now })).toEqual([]);
+    expect(await resolveShareCardSponsor()).toBeNull();
   });
 });

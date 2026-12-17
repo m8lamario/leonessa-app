@@ -50,6 +50,16 @@
   object-fit: contain;
 }
 
+/* Keep a broken image out of layout until onLoad; onError unmounts it. */
+.logoPending {
+  display: block;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .name {
   min-width: 0;
   overflow: hidden;
