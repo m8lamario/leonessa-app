@@ -14,13 +14,19 @@ export function officialMatchEventsWhere(
   if (match?.managedBy === "STAFF") {
     return { voidedAt: null, source: { not: "ESL" satisfies MatchEventSource } };
   }
+  if (match?.managedBy === "LCS") {
+    return { voidedAt: null, source: "LCS" satisfies MatchEventSource };
+  }
   if (match?.managedBy === "ESL") {
     return { voidedAt: null };
   }
   return {
     voidedAt: null,
     NOT: {
-      AND: [{ source: "ESL" }, { match: { managedBy: "STAFF" } }],
+      OR: [
+        { AND: [{ source: "ESL" }, { match: { managedBy: "STAFF" } }] },
+        { AND: [{ source: { not: "LCS" } }, { match: { managedBy: "LCS" } }] },
+      ],
     },
   };
 }

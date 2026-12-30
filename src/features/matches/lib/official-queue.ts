@@ -3,6 +3,7 @@ export const OFFICIAL_QUEUE_PREFIX = "leonessa-official:";
 export type QueuedOfficialMutation = {
   clientMutationId: string;
   kind: string;
+  /** Must be `OfficialMatchSnapshot.version` (LCS → `lcsVersion`) to avoid duplicate live commands. */
   expectedVersion: number;
   teamSide?: "HOME" | "AWAY";
   playerId?: string | null;

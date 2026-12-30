@@ -1,6 +1,7 @@
 import "server-only";
 
 import { previousRomeWeekKey, romeWeekKey } from "@/features/challenges/lib/rome-day";
+import { LCS_IDENTITY_SELECT, type LcsIdentitySource } from "@/features/lcs/lib/identity";
 import { teamMemberDisplayName } from "@/features/team/lib/display-name";
 import { prisma } from "@/lib/prisma";
 
@@ -11,6 +12,8 @@ const playerNameSelect = {
   firstName: true,
   lastName: true,
   user: { select: { name: true, surname: true } },
+  team: { select: { school: { select: { name: true, shortName: true } } } },
+  ...LCS_IDENTITY_SELECT,
 } as const;
 
 export type WeeklyCandidateView = {
@@ -68,16 +71,18 @@ type CandidateRow = {
     firstName: string | null;
     lastName: string | null;
     user: { name: string | null; surname: string | null } | null;
-  };
+    team: { school: { name: string | null; shortName: string | null } };
+  } & LcsIdentitySource;
 };
 
 function displayNameOf(candidate: CandidateRow): string {
-  return teamMemberDisplayName({
-    jerseyNumber: candidate.player.jerseyNumber ?? candidate.jerseyNumber,
-    firstName: candidate.player.firstName,
-    lastName: candidate.player.lastName,
-    user: candidate.player.user,
-  });
+  return teamMemberDisplayName(
+    {
+      ...candidate.player,
+      jerseyNumber: candidate.player.jerseyNumber ?? candidate.jerseyNumber,
+    },
+    "vote",
+  );
 }
 
 function toCandidateViews(

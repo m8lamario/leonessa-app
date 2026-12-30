@@ -23,9 +23,12 @@ export type OfficialRosterPlayer = {
 
 export type OfficialMatchSnapshot = {
   id: string;
+  /** STAFF: `Match.version`. LCS: `Match.lcsVersion` (expectedVersion dei comandi live). */
   version: number;
   status: string;
   managedBy: string;
+  /** Server-only flags snapshot: LCS + staff live + live commands. Mai letto da env nel client. */
+  lcsLiveControlsEnabled: boolean;
   homeScore: number;
   awayScore: number;
   homeTeam: { id: string; name: string };

@@ -51,6 +51,7 @@ export type WeekPlayerShareCardData = {
   jerseyNumber: number | null;
   schoolShortName: string;
   schoolPrimaryColor: string | null;
+  displayLabel?: string | null;
   sponsor?: ShareCardSponsor | null;
 };
 
@@ -60,6 +61,7 @@ export type TeamWeekShareSlot = {
   schoolShortName: string;
   schoolPrimaryColor: string | null;
   role: string;
+  displayLabel?: string | null;
 };
 
 export type TeamWeekShareCardData = {
@@ -76,6 +78,7 @@ export type MvpShareCardData = {
   jerseyNumber: number | null;
   schoolShortName: string;
   schoolPrimaryColor: string | null;
+  displayLabel?: string | null;
   sponsor?: ShareCardSponsor | null;
 };
 
@@ -88,6 +91,7 @@ export type ShareCardData =
   | MvpShareCardData;
 
 const PLAYER_NAME_KEYS = ["name", "surname", "firstName", "lastName", "playerName", "fullName"] as const;
+const FLAG_ON_PLAYER_NAME_KEYS = [...PLAYER_NAME_KEYS, "displayLabel"] as const;
 const PLAYER_NAME_KEY_SET = new Set<string>(PLAYER_NAME_KEYS);
 const SPONSOR_OBJECT_KEY = "sponsor";
 
@@ -116,18 +120,56 @@ export function isSponsoredShareCard(
  * while still rejecting player-name keys anywhere else.
  */
 export function shareCardContainsPlayerNames(data: ShareCardData): boolean {
-  return objectHasPlayerNameKeys(data);
+  const rosterFlagOn = process.env.LCS_ROSTER_S2S_ENABLED === "true";
+  return objectHasPlayerNameKeys(data, rosterFlagOn);
 }
 
-function objectHasPlayerNameKeys(value: unknown): boolean {
+/** Testo pubblico: nome risolto LCS se presente, altrimenti iniziali. */
+export function shareCardPublicHeadline(card: {
+  displayLabel?: string | null;
+  initials: string;
+}): string {
+  return card.displayLabel?.trim() || card.initials;
+}
+
+export function shareCardPublicRosterLabel(player: {
+  displayLabel?: string | null;
+  initials: string;
+  jerseyNumber?: number | null;
+}): string {
+  const resolved = player.displayLabel?.trim();
+  if (resolved) return resolved;
+  if (player.jerseyNumber != null) return `${player.initials} #${player.jerseyNumber}`;
+  return player.initials;
+}
+
+export function teamWeekShareResolvedNames(players: TeamWeekShareSlot[]): string[] {
+  return players
+    .map((player) => player.displayLabel?.trim() || "")
+    .filter((label) => label.length > 0);
+}
+
+export function shareCardShowsResolvedPlayerName(data: ShareCardData): boolean {
+  if (data.kind === "week-player" || data.kind === "mvp") {
+    return Boolean(data.displayLabel?.trim());
+  }
+  if (data.kind === "team-week") {
+    return data.players.some((player) => Boolean(player.displayLabel?.trim()));
+  }
+  return false;
+}
+
+function objectHasPlayerNameKeys(value: unknown, includeDisplayLabel = false): boolean {
   if (!value || typeof value !== "object") return false;
   if (Array.isArray(value)) {
-    return value.some((item) => objectHasPlayerNameKeys(item));
+    return value.some((item) => objectHasPlayerNameKeys(item, includeDisplayLabel));
   }
+  const keys = includeDisplayLabel ? FLAG_ON_PLAYER_NAME_KEYS : PLAYER_NAME_KEYS;
+  const keySet = includeDisplayLabel ? new Set<string>(keys) : PLAYER_NAME_KEY_SET;
   for (const [key, nested] of Object.entries(value)) {
     if (key === SPONSOR_OBJECT_KEY) continue;
-    if (PLAYER_NAME_KEY_SET.has(key)) return true;
-    if (objectHasPlayerNameKeys(nested)) return true;
+    if (keySet.has(key) && (key !== "displayLabel" || Boolean(nested))) return true;
+    if (objectHasPlayerNameKeys(nested, includeDisplayLabel)) return true;
   }
   return false;
 }

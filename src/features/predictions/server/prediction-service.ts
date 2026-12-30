@@ -424,6 +424,7 @@ export async function settleDuePredictions() {
       OR: [
         { status: "CANCELLED" },
         { managedBy: "ESL" },
+        { managedBy: "LCS" },
         { managedBy: "STAFF", finishedAt: { lte: staffGraceCutoff() } },
       ],
     },

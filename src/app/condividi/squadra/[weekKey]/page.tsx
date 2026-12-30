@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 
+import { shareCardPublicRosterLabel } from "@/features/share/lib/share-card-domain";
 import { getPublicTeamWeekShare } from "@/features/share/server/share-card-service";
 
 import styles from "../../partita/[matchId]/public-match.module.css";
@@ -13,7 +14,12 @@ type PageProps = { params: Promise<{ weekKey: string }> };
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { weekKey } = await params;
   const card = await getPublicTeamWeekShare(decodeURIComponent(weekKey));
-  return { title: card ? `Squadra della settimana · ${card.weekLabel}` : "Squadra della settimana" };
+  return {
+    title: card ? `Squadra della settimana · ${card.weekLabel}` : "Squadra della settimana",
+    description: card
+      ? card.players.map((player) => shareCardPublicRosterLabel(player)).join(" · ")
+      : "Leonessa Cup",
+  };
 }
 
 export default async function PublicTeamWeekSharePage({ params }: PageProps) {
@@ -35,9 +41,7 @@ export default async function PublicTeamWeekSharePage({ params }: PageProps) {
       </div>
       <h1>{card.weekLabel}</h1>
       <p className={styles.note}>
-        {card.players
-          .map((player) => `${player.initials}${player.jerseyNumber != null ? ` #${player.jerseyNumber}` : ""}`)
-          .join(" · ")}
+        {card.players.map((player) => shareCardPublicRosterLabel(player)).join(" · ")}
       </p>
       <a className={styles.cta} href="/login">
         Scarica l&apos;app / Vota anche tu

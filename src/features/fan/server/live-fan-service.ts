@@ -1,5 +1,6 @@
 import "server-only";
 
+import { LCS_IDENTITY_SELECT } from "@/features/lcs/lib/identity";
 import { teamMemberDisplayName } from "@/features/team/lib/display-name";
 import { prisma } from "@/lib/prisma";
 
@@ -115,7 +116,11 @@ export async function getLiveMvpView(matchId: string, userId: string): Promise<L
           player: {
             select: {
               jerseyNumber: true,
+              firstName: true,
+              lastName: true,
               user: { select: { name: true, surname: true } },
+              team: { select: { school: { select: { shortName: true, name: true } } } },
+              ...LCS_IDENTITY_SELECT,
             },
           },
         },
@@ -152,9 +157,9 @@ export async function getLiveMvpView(matchId: string, userId: string): Promise<L
         playerId: candidate.playerId,
         initials: candidate.initials,
         displayName: teamMemberDisplayName({
+          ...candidate.player,
           jerseyNumber: candidate.player.jerseyNumber ?? candidate.jerseyNumber,
-          user: candidate.player.user,
-        }),
+        }, "vote"),
         jerseyNumber: candidate.jerseyNumber,
         schoolShortName: candidate.schoolShortName,
         schoolPrimaryColor: candidate.schoolPrimaryColor,

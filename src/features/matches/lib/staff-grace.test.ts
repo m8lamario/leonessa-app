@@ -38,11 +38,12 @@ describe("staff grace window", () => {
     expect(reopenSecondsLeft(match, new Date(now.getTime() + STAFF_GRACE_MS))).toBe(0);
   });
 
-  it("builds a prisma filter that keeps ESL and settled STAFF", () => {
+  it("builds a prisma filter that keeps ESL, LCS and settled STAFF", () => {
     const where = staffSettledMatchWhere(now);
     expect(where).toEqual({
       OR: [
         { managedBy: "ESL" },
+        { managedBy: "LCS" },
         { AND: [{ managedBy: "STAFF" }, { finishedAt: { lte: new Date(now.getTime() - STAFF_GRACE_MS) } }] },
       ],
     });

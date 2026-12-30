@@ -2,6 +2,7 @@ import "server-only";
 
 import { matchEventLabel } from "@/features/matches/lib/event-labels";
 import { officialMatchEventsWhere } from "@/features/matches/lib/official-events";
+import { LCS_IDENTITY_SELECT } from "@/features/lcs/lib/identity";
 import { teamMemberDisplayName } from "@/features/team/lib/display-name";
 import { prisma } from "@/lib/prisma";
 import { AppError } from "@/utils/errors";
@@ -55,6 +56,8 @@ export async function getLiveMatchView(matchId: string, userId?: string): Promis
               firstName: true,
               lastName: true,
               user: { select: { name: true, surname: true } },
+              team: { select: { school: { select: { shortName: true, name: true } } } },
+              ...LCS_IDENTITY_SELECT,
             },
           },
         },

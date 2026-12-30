@@ -4,7 +4,7 @@ import { slugForLeonessaCupEdition } from "@/features/cup/lib/competition-identi
 import { officialMatchEventsWhere } from "@/features/matches/lib/official-events";
 import { staffSettledMatchWhere } from "@/features/matches/lib/staff-grace";
 import { MARKET } from "@/features/fanta/constants/fanta";
-import { getMatchdayRound } from "@/features/fanta/lib/scoring-engine";
+import { resolveFantasyRoundForMatch } from "@/features/lcs/server/matchday-resolve";
 import { prisma } from "@/lib/prisma";
 
 import {
@@ -153,11 +153,11 @@ export async function dispatchMarketReminders(now = new Date()) {
       competition: { slug: LEONESSA_CUP_SLUG, deletedAt: null },
     },
     orderBy: { startAt: "asc" },
-    select: { id: true, startAt: true },
+    select: { id: true, startAt: true, externalMatchdayId: true },
   });
   if (!nextMatch) return { processed: 0 };
 
-  const round = getMatchdayRound(nextMatch.startAt);
+  const round = await resolveFantasyRoundForMatch(nextMatch);
   const dayStart = new Date(
     Date.UTC(
       nextMatch.startAt.getUTCFullYear(),

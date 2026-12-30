@@ -2,6 +2,7 @@ import "server-only";
 
 import type { TeamApplicationKind, TeamApplicationStatus, TeamMemberRole } from "@prisma/client";
 
+import type { LcsIdentitySource } from "@/features/lcs/lib/identity";
 import { teamMemberDisplayName } from "@/features/team/lib/display-name";
 import { prisma } from "@/lib/prisma";
 
@@ -50,12 +51,13 @@ function mapMember(
     lastName?: string | null;
     jerseyNumber?: number | null;
     user: { name: string | null; surname: string | null; image: string | null } | null;
-  },
+  } & LcsIdentitySource,
   role: string,
+  school: { name: string | null; shortName: string | null },
 ): TeamMember {
   return {
     id: member.id,
-    name: teamMemberDisplayName(member),
+    name: teamMemberDisplayName({ ...member, team: { school } }),
     image: member.user?.image ?? null,
     role,
   };
@@ -257,10 +259,10 @@ export async function getTeamPageData(
     community: {
       players: memberships
         .filter((member) => member.role === "PLAYER")
-        .map((member) => mapMember(member, "Giocatore")),
+        .map((member) => mapMember(member, "Giocatore", team.school)),
       staff: memberships
         .filter((member) => teamStaffRoles.includes(member.role))
-        .map((member) => mapMember(member, getStaffRole(member.role))),
+        .map((member) => mapMember(member, getStaffRole(member.role), team.school)),
       supportersCount,
     },
     topSupporters: topSupporters.map<TeamSupporter>((supporter) => ({

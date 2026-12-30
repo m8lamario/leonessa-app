@@ -2,6 +2,16 @@ import "server-only";
 
 import { Prisma, type MatchEventType, type MatchSide, type PrismaClient } from "@prisma/client";
 
+import {
+  isLcsLiveCommandsEnabled,
+  isLcsStaffLiveS2SEnabled,
+} from "@/features/lcs/lib/flags";
+import { LCS_IDENTITY_SELECT } from "@/features/lcs/lib/identity";
+import {
+  applyLcsOfficialMutation,
+  isLcsManagedMatch,
+  overlayStaffRoster,
+} from "@/features/lcs/server/live-bridge";
 import { coveringAssignmentAllowsScopedWrite } from "@/features/auth/lib/scoped-write";
 import {
   assertAuditRateLimit,
@@ -78,6 +88,8 @@ const matchSelect = {
   finishedAt: true,
   rankingProcessed: true,
   rankingHeldAt: true,
+  externalMatchId: true,
+  lcsVersion: true,
   homeTeam: { select: { id: true, name: true } },
   awayTeam: { select: { id: true, name: true } },
 } satisfies Prisma.MatchSelect;
@@ -91,6 +103,7 @@ const memberNameSelect = {
   lastName: true,
   teamId: true,
   user: { select: { name: true, surname: true } },
+  ...LCS_IDENTITY_SELECT,
 } as const;
 
 function permissionForKind(kind: OfficialMutationKind) {
@@ -128,12 +141,16 @@ async function loadSnapshot(
   now = new Date(),
   options?: { pendingStartAt?: Date },
 ): Promise<OfficialMatchSnapshot> {
+  const matchHead = await client.match.findFirst({
+    where: { id: matchId, deletedAt: null },
+    select: { managedBy: true },
+  });
   const match = await client.match.findFirst({
     where: { id: matchId, deletedAt: null },
     select: {
       ...matchSelect,
       events: {
-        where: officialMatchEventsWhere(),
+        where: officialMatchEventsWhere(matchHead),
         select: {
           id: true,
           type: true,
@@ -184,9 +201,11 @@ async function loadSnapshot(
     : 0;
   return {
     id: match.id,
-    version: match.version,
+    version: match.managedBy === "LCS" ? match.lcsVersion : match.version,
     status: match.status,
     managedBy: match.managedBy,
+    lcsLiveControlsEnabled:
+      match.managedBy === "LCS" && isLcsStaffLiveS2SEnabled() && isLcsLiveCommandsEnabled(),
     homeScore: match.homeScore,
     awayScore: match.awayScore,
     homeTeam: match.homeTeam,
@@ -209,17 +228,19 @@ async function loadSnapshot(
         voidedAt: event.voidedAt,
         playerId: event.playerId,
         parentEventId: event.parentEventId,
-        playerName: event.player ? teamMemberDisplayName(event.player) : null,
+        playerName: event.player
+          ? teamMemberDisplayName(event.player, match.managedBy === "LCS" ? "staff_live" : "authenticated")
+          : null,
       })),
     ),
     homeRoster: homeRoster.map((row) => ({
       id: row.id,
-      name: teamMemberDisplayName(row),
+      name: teamMemberDisplayName(row, match.managedBy === "LCS" ? "staff_live" : "authenticated"),
       jerseyNumber: row.jerseyNumber,
     })),
     awayRoster: awayRoster.map((row) => ({
       id: row.id,
-      name: teamMemberDisplayName(row),
+      name: teamMemberDisplayName(row, match.managedBy === "LCS" ? "staff_live" : "authenticated"),
       jerseyNumber: row.jerseyNumber,
     })),
   };
@@ -232,13 +253,17 @@ export async function getOfficialMatchSnapshot(
 ) {
   const match = await prisma.match.findFirst({
     where: { id: matchId, deletedAt: null },
-    select: { id: true, competitionId: true },
+    select: { id: true, competitionId: true, externalMatchId: true, managedBy: true },
   });
   if (!match) {
     throw new AppError("NOT_FOUND", "Partita non trovata.", 404);
   }
   assertMatchWrite(principal, "match.official.update", match.competitionId);
-  return loadSnapshot(prisma, matchId, now);
+  const snapshot = await loadSnapshot(prisma, matchId, now);
+  if (match.externalMatchId && isLcsManagedMatch(match)) {
+    return overlayStaffRoster(snapshot, match.externalMatchId, principal.userId);
+  }
+  return snapshot;
 }
 
 async function alertAdminsOfRevision(
@@ -375,12 +400,40 @@ export async function applyOfficialMutation(input: OfficialMutationInput): Promi
 
   const existingMatch = await prisma.match.findFirst({
     where: { id: input.matchId, deletedAt: null },
-    select: { id: true, competitionId: true },
+    select: { id: true, competitionId: true, externalMatchId: true, managedBy: true },
   });
   if (!existingMatch) {
     throw new AppError("NOT_FOUND", "Partita non trovata.", 404);
   }
   assertMatchWrite(input.principal, permissionForKind(input.kind), existingMatch.competitionId);
+
+  if (isLcsManagedMatch(existingMatch)) {
+    if (!existingMatch.externalMatchId) {
+      throw new AppError("SERVICE_UNAVAILABLE", "Partita LCS senza identificativo esterno.", 503);
+    }
+    const forwarded = await applyLcsOfficialMutation({
+      matchId: input.matchId,
+      externalMatchId: existingMatch.externalMatchId,
+      clientMutationId: input.clientMutationId,
+      expectedVersion: input.expectedVersion,
+      kind: input.kind,
+      teamSide: input.teamSide,
+      playerId: input.playerId,
+      assistPlayerId: input.assistPlayerId,
+      minute: input.minute,
+      eventId: input.eventId,
+      leonessaStaffId: input.principal.userId,
+    });
+    const snapshot = await overlayStaffRoster(
+      await loadSnapshot(prisma, input.matchId, now),
+      existingMatch.externalMatchId,
+      input.principal.userId,
+    );
+    if (forwarded.reload) {
+      throw new OfficialVersionConflictError(forwarded.reloadMessage ?? "Ricarica lo stato.", snapshot);
+    }
+    return snapshot;
+  }
 
   let lastError: unknown;
   for (let attempt = 0; attempt < 2; attempt += 1) {

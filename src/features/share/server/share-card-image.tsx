@@ -8,6 +8,7 @@ import {
   formatMatchShareKickoff,
   matchShareShowsScore,
   matchShareStatusLabel,
+  teamWeekShareResolvedNames,
   type FantaShareCardData,
   type LevelShareCardData,
   type MatchShareCardData,
@@ -226,12 +227,14 @@ function FigurinaSticker({
   schoolShortName,
   schoolPrimaryColor,
   compact,
+  displayLabel,
 }: {
   initials: string;
   jerseyNumber: number | null;
   schoolShortName: string;
   schoolPrimaryColor: string | null;
   compact?: boolean;
+  displayLabel?: string | null;
 }) {
   const tint = schoolPrimaryColor && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(schoolPrimaryColor)
     ? schoolPrimaryColor
@@ -278,13 +281,13 @@ function FigurinaSticker({
       <p
         style={{
           margin: 0,
-          fontSize: compact ? 132 : 168,
+          fontSize: displayLabel ? (compact ? 48 : 56) : compact ? 132 : 168,
           fontWeight: 800,
-          letterSpacing: 6,
+          letterSpacing: displayLabel ? 1 : 6,
           lineHeight: 0.85,
         }}
       >
-        {initials}
+        {displayLabel || initials}
       </p>
       <p
         style={{
@@ -345,6 +348,7 @@ export function WeekPlayerShareImage({ data }: { data: WeekPlayerShareCardData }
       sticker={
         <FigurinaSticker
           compact={Boolean(sponsor)}
+          displayLabel={data.displayLabel}
           initials={data.initials}
           jerseyNumber={data.jerseyNumber}
           schoolPrimaryColor={data.schoolPrimaryColor}
@@ -360,6 +364,7 @@ export function WeekPlayerShareImage({ data }: { data: WeekPlayerShareCardData }
 export function TeamWeekShareImage({ data }: { data: TeamWeekShareCardData }) {
   const players = data.players.slice(0, 5);
   const spots = pitchPositions(players.map((player) => player.role));
+  const resolvedNames = teamWeekShareResolvedNames(players);
   return (
     <div
       style={{
@@ -415,6 +420,15 @@ export function TeamWeekShareImage({ data }: { data: TeamWeekShareCardData }) {
       <div style={{ display: "flex", flexDirection: "column", gap: 18, width: 580, paddingLeft: 24 }}>
         <p style={DISPLAY}>Squadra della settimana</p>
         <p style={{ margin: 0, fontSize: 28, color: "#9bb0ff" }}>{data.weekLabel}</p>
+        {resolvedNames.length > 0 ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {resolvedNames.map((name) => (
+              <p key={name} style={{ margin: 0, fontSize: 22, color: "#f4f7ff", fontWeight: 600 }}>
+                {name}
+              </p>
+            ))}
+          </div>
+        ) : null}
         <BrandMark />
       </div>
     </div>
@@ -429,6 +443,7 @@ export function MvpShareImage({ data }: { data: MvpShareCardData }) {
       sticker={
         <FigurinaSticker
           compact={Boolean(sponsor)}
+          displayLabel={data.displayLabel}
           initials={data.initials}
           jerseyNumber={data.jerseyNumber}
           schoolPrimaryColor={data.schoolPrimaryColor}

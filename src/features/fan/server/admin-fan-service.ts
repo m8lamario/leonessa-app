@@ -3,6 +3,7 @@ import "server-only";
 import { writeAuditLog } from "@/features/auth/server/audit-service";
 import { previousRomeWeekKey, romeWeekBounds, romeWeekKey } from "@/features/challenges/lib/rome-day";
 import { slugForLeonessaCupEdition } from "@/features/cup/lib/competition-identifiers";
+import { LCS_IDENTITY_SELECT } from "@/features/lcs/lib/identity";
 import { teamMemberDisplayName, teamMemberInitials } from "@/features/team/lib/display-name";
 import { prisma } from "@/lib/prisma";
 import { AppError } from "@/utils/errors";
@@ -111,16 +112,17 @@ export async function searchFanPlayers(input: {
           id: true,
           name: true,
           schoolId: true,
-          school: { select: { shortName: true } },
+          school: { select: { shortName: true, name: true } },
         },
       },
+      ...LCS_IDENTITY_SELECT,
     },
     orderBy: [{ team: { name: "asc" } }, { jerseyNumber: "asc" }],
     take: Math.min(input.limit ?? 20, 20),
   });
   return rows.map((row) => ({
     id: row.id,
-    name: teamMemberDisplayName(row),
+    name: teamMemberDisplayName(row, "vote"),
     initials: teamMemberInitials(row),
     jerseyNumber: row.jerseyNumber,
     teamName: row.team.name,
@@ -153,7 +155,11 @@ export async function getAdminFanOverview(now = new Date()): Promise<{
           player: {
             select: {
               jerseyNumber: true,
+              firstName: true,
+              lastName: true,
               user: { select: { name: true, surname: true } },
+              team: { select: { school: { select: { shortName: true, name: true } } } },
+              ...LCS_IDENTITY_SELECT,
             },
           },
         },
@@ -172,10 +178,13 @@ export async function getAdminFanOverview(now = new Date()): Promise<{
     locked: week._count.votes > 0,
     candidates: week.candidates.map((candidate) => ({
       playerId: candidate.playerId,
-      name: teamMemberDisplayName({
-        jerseyNumber: candidate.player.jerseyNumber ?? candidate.jerseyNumber,
-        user: candidate.player.user,
-      }),
+      name: teamMemberDisplayName(
+        {
+          ...candidate.player,
+          jerseyNumber: candidate.player.jerseyNumber ?? candidate.jerseyNumber,
+        },
+        "vote",
+      ),
       initials: candidate.initials,
       jerseyNumber: candidate.jerseyNumber,
       teamName: candidate.teamName,
@@ -222,7 +231,11 @@ export async function getAdminFanOverview(now = new Date()): Promise<{
               player: {
                 select: {
                   jerseyNumber: true,
+                  firstName: true,
+                  lastName: true,
                   user: { select: { name: true, surname: true } },
+                  team: { select: { school: { select: { shortName: true, name: true } } } },
+                  ...LCS_IDENTITY_SELECT,
                 },
               },
             },
@@ -245,10 +258,13 @@ export async function getAdminFanOverview(now = new Date()): Promise<{
       locked: (match.mvpPoll?._count.votes ?? 0) > 0,
       candidates: (match.mvpPoll?.candidates ?? []).map((candidate) => ({
         playerId: candidate.playerId,
-        name: teamMemberDisplayName({
-          jerseyNumber: candidate.player.jerseyNumber ?? candidate.jerseyNumber,
-          user: candidate.player.user,
-        }),
+        name: teamMemberDisplayName(
+          {
+            ...candidate.player,
+            jerseyNumber: candidate.player.jerseyNumber ?? candidate.jerseyNumber,
+          },
+          "vote",
+        ),
         initials: candidate.initials,
         jerseyNumber: candidate.jerseyNumber,
         teamName: candidate.teamName,

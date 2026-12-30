@@ -9,6 +9,8 @@ import { prisma } from "@/lib/prisma";
 import { AppError } from "@/utils/errors";
 
 import { formatRomeWeekRange } from "@/features/fan/lib/week-copy";
+import { isLcsRosterS2SEnabled } from "@/features/lcs/lib/flags";
+import { LCS_IDENTITY_SELECT, resolvePlayerIdentity } from "@/features/lcs/lib/identity";
 import {
   listPublishedSponsors,
   resolveLeonessaCupCompetitionId,
@@ -47,6 +49,24 @@ async function withShareCardSponsor<T extends ShareCardData>(data: T): Promise<T
   if (!isSponsoredShareCard(data)) return data;
   const sponsor = await resolveShareCardSponsor();
   return attachShareCardSponsor(data, sponsor) as T;
+}
+
+async function resolvedShareLabel(playerId: string | null | undefined): Promise<string | null> {
+  if (!playerId || !isLcsRosterS2SEnabled()) return null;
+  const member = await prisma.teamMember.findUnique({
+    where: { id: playerId },
+    select: {
+      jerseyNumber: true,
+      firstName: true,
+      lastName: true,
+      user: { select: { name: true, surname: true } },
+      team: { select: { school: { select: { shortName: true, name: true } } } },
+      ...LCS_IDENTITY_SELECT,
+    },
+  });
+  if (!member?.externalPlayerId) return null;
+  const identity = resolvePlayerIdentity(member, "public_card");
+  return identity.showsResolvedName ? identity.label : null;
 }
 
 export async function prepareShareCardSponsorLogo<T extends ShareCardData>(data: T): Promise<T> {
@@ -202,6 +222,7 @@ export async function getWeekPlayerShareCard(weekKey: string): Promise<WeekPlaye
   if (!winner) {
     throw new AppError("NOT_FOUND", "Giocatore della settimana non disponibile.", 404);
   }
+  const displayLabel = await resolvedShareLabel(week.winnerPlayerId);
   return withShareCardSponsor({
     kind: "week-player",
     weekLabel: formatRomeWeekRange(week.weekKey),
@@ -209,6 +230,7 @@ export async function getWeekPlayerShareCard(weekKey: string): Promise<WeekPlaye
     jerseyNumber: winner.jerseyNumber,
     schoolShortName: winner.schoolShortName,
     schoolPrimaryColor: winner.schoolPrimaryColor,
+    displayLabel,
     sponsor: null,
   });
 }
@@ -220,6 +242,7 @@ export async function getTeamWeekShareCard(weekKey: string): Promise<TeamWeekSha
       weekKey: true,
       candidates: {
         select: {
+          playerId: true,
           initials: true,
           jerseyNumber: true,
           schoolShortName: true,
@@ -234,16 +257,21 @@ export async function getTeamWeekShareCard(weekKey: string): Promise<TeamWeekSha
   if (!week || week.candidates.length === 0) {
     throw new AppError("NOT_FOUND", "Squadra della settimana non disponibile.", 404);
   }
-  return {
-    kind: "team-week",
-    weekLabel: formatRomeWeekRange(week.weekKey),
-    players: week.candidates.map((candidate) => ({
+  const players = [];
+  for (const candidate of week.candidates) {
+    players.push({
       initials: candidate.initials,
       jerseyNumber: candidate.jerseyNumber,
       schoolShortName: candidate.schoolShortName,
       schoolPrimaryColor: candidate.schoolPrimaryColor,
       role: candidate.fantasyRole,
-    })),
+      displayLabel: await resolvedShareLabel(candidate.playerId),
+    });
+  }
+  return {
+    kind: "team-week",
+    weekLabel: formatRomeWeekRange(week.weekKey),
+    players,
   };
 }
 
@@ -276,6 +304,7 @@ export async function getMvpShareCard(matchId: string): Promise<MvpShareCardData
   if (!winner) {
     throw new AppError("NOT_FOUND", "MVP non disponibile.", 404);
   }
+  const displayLabel = await resolvedShareLabel(poll.winnerPlayerId);
   return withShareCardSponsor({
     kind: "mvp",
     homeTeam: poll.match.homeTeam.name,
@@ -284,6 +313,7 @@ export async function getMvpShareCard(matchId: string): Promise<MvpShareCardData
     jerseyNumber: winner.jerseyNumber,
     schoolShortName: winner.schoolShortName,
     schoolPrimaryColor: winner.schoolPrimaryColor,
+    displayLabel,
     sponsor: null,
   });
 }

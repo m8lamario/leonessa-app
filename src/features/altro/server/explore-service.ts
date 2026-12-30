@@ -2,6 +2,7 @@ import "server-only";
 
 import { LEONESSA_CUP_SLUG } from "@/features/cup/server";
 import { hasPublishedPartnerPage } from "@/features/sponsors/server";
+import { LCS_IDENTITY_SELECT } from "@/features/lcs/lib/identity";
 import { teamMemberDisplayName } from "@/features/team/lib/display-name";
 import { prisma } from "@/lib/prisma";
 
@@ -100,8 +101,9 @@ export async function getExploreData(
         firstName: true,
         lastName: true,
         teamId: true,
-        team: { select: { name: true, school: { select: { shortName: true } } } },
+        team: { select: { name: true, school: { select: { shortName: true, name: true } } } },
         user: { select: { name: true, surname: true } },
+        ...LCS_IDENTITY_SELECT,
       },
       orderBy: [{ team: { name: "asc" } }, { jerseyNumber: "asc" }, { user: { surname: "asc" } }],
     }),

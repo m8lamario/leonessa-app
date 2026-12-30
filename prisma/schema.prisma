@@ -191,9 +191,11 @@ model FantasyMatchday {
   completedAt         DateTime?
   valueUpdatedAt      DateTime?
   createdAt           DateTime                    @default(now())
+  externalMatchdayId  String?                     @unique
   scores              FantasyScore[]
   transfers           FantasyTeamTransfer[]
   lineupConfirmations FantasyLineupConfirmation[]
+  lcsMatchday         ExternalMatchday?           @relation(fields: [externalMatchdayId], references: [id], onDelete: SetNull)
 }
 
 model FantasyTeamTransfer {
@@ -517,6 +519,11 @@ model Competition {
   teams             Team[]
   userRoles         UserRole[]
   sponsorPlacements SponsorPlacement[]
+  externalCompetitionId String?         @unique
+  externalEditionId     String?
+  externalSource        String?
+  externalMatchdays     ExternalMatchday[]
+  lcsSyncCursor         LcsSyncCursor?
 
   @@index([status, startDate])
   @@index([season])
@@ -533,6 +540,7 @@ model Team {
   updatedAt     DateTime          @updatedAt
   deletedAt     DateTime?
   eslId         String?           @unique
+  externalTeamId String?          @unique
   awayMatches   Match[]           @relation("AwayTeam")
   homeMatches   Match[]           @relation("HomeTeam")
   competition   Competition       @relation(fields: [competitionId], references: [id])
@@ -554,6 +562,19 @@ model TeamMember {
   firstName         String?
   lastName          String?
   eslId             String?                     @unique
+  externalPlayerId  String?                     @unique
+  lcsPosition       String?
+  lcsDisplayLabel   String?
+  lcsFullName       String?
+  lcsInitials       String?
+  profileAllowed    Boolean                     @default(false)
+  statsAllowed      Boolean                     @default(false)
+  photoAllowed      Boolean                     @default(false)
+  fullSurnameAllowed Boolean                    @default(false)
+  lcsVisibilityVersion Int?
+  lcsVisibilityConfirmedAt DateTime?
+  erasedAt          DateTime?
+  fantasyRoleOverride Boolean                   @default(false)
   role              TeamMemberRole              @default(PLAYER)
   fantasyRole       String                      @default("CENTROCAMPISTA")
   fantasyValue      Int                         @default(25)
@@ -584,6 +605,7 @@ model TeamMember {
   @@unique([teamId, jerseyNumber])
   @@index([userId])
   @@index([teamId, leftAt])
+  @@index([erasedAt])
 }
 
 model TeamApplication {
@@ -621,6 +643,11 @@ model Match {
   updatedAt              DateTime               @updatedAt
   deletedAt              DateTime?
   eslId                  String?                @unique
+  externalMatchId        String?                @unique
+  externalMatchdayId     String?
+  lcsVersion             Int                    @default(0)
+  homePenaltyScore       Int?
+  awayPenaltyScore       Int?
   rankingProcessed       Boolean                @default(false)
   /// Written once by the fan-tick when status is FINISHED and finishedAt is still null. Granularity is the tick (~2 min), not the ESL sync.
   finishedAt             DateTime?
@@ -631,6 +658,7 @@ model Match {
   awayTeam               Team                   @relation("AwayTeam", fields: [awayTeamId], references: [id])
   competition            Competition            @relation(fields: [competitionId], references: [id])
   homeTeam               Team                   @relation("HomeTeam", fields: [homeTeamId], references: [id])
+  lcsMatchday            ExternalMatchday?      @relation("MatchLcsMatchday", fields: [externalMatchdayId], references: [externalMatchdayId], onDelete: SetNull)
   events                 MatchEvent[]
   officialMutations      OfficialMatchMutation[]
   fantasyProcessedMatch  FantasyProcessedMatch?
@@ -648,12 +676,14 @@ model Match {
   @@index([status, startAt])
   @@index([status, finishedAt])
   @@index([deletedAt])
+  @@index([externalMatchdayId])
 }
 
 model MatchEvent {
   id              String           @id @default(uuid())
   matchId         String
   eslId           String?          @unique
+  externalEventId String?          @unique
   type            MatchEventType
   minute          Int
   playerId        String?
@@ -695,6 +725,59 @@ model OfficialMatchMutation {
   @@unique([matchId, clientMutationId])
   @@index([matchId])
   @@index([actorId])
+}
+
+model ExternalMatchday {
+  id                 String           @id @default(uuid())
+  competitionId      String
+  externalMatchdayId String           @unique
+  phaseId            String?
+  phaseKind          String?
+  number             Int
+  label              String?
+  status             String
+  accessPolicy       String?
+  startsAt           DateTime?
+  endsAt             DateTime?
+  sourceVersion      Int              @default(0)
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  competition        Competition      @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  matches            Match[]          @relation("MatchLcsMatchday")
+  fantasyMatchday    FantasyMatchday?
+
+  @@index([competitionId, number])
+  @@index([status, startsAt])
+}
+
+model LcsWebhookEvent {
+  eventId       String   @id
+  source        String
+  kind          String
+  aggregateId   String?
+  sourceVersion Int?
+  processedAt   DateTime @default(now())
+
+  @@index([kind, processedAt])
+}
+
+model LcsReplayNonce {
+  nonce     String   @id
+  purpose   String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
+model LcsSyncCursor {
+  id              String      @id @default(uuid())
+  competitionId   String      @unique
+  lastMatchdaysAt DateTime?
+  lastMatchesAt   DateTime?
+  lastRosterAt    DateTime?
+  updatedAt       DateTime    @updatedAt
+  competition     Competition @relation(fields: [competitionId], references: [id], onDelete: Cascade)
 }
 
 model FanWeek {
@@ -1629,11 +1712,13 @@ enum MatchStatus {
 enum MatchManagedBy {
   ESL
   STAFF
+  LCS
 }
 
 enum MatchEventSource {
   ESL
   STAFF
+  LCS
 }
 
 enum MatchSide {

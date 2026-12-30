@@ -28,6 +28,7 @@ export function staffSettledMatchWhere(now = new Date()): Prisma.MatchWhereInput
   return {
     OR: [
       { managedBy: "ESL" },
+      { managedBy: "LCS" },
       { AND: [{ managedBy: "STAFF" }, { finishedAt: { lte: cutoff } }] },
     ],
   };
