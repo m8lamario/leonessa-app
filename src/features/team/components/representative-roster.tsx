@@ -28,11 +28,13 @@ export function RepresentativeRoster({
   schoolName,
   members,
   pending,
+  rosterLocked = false,
 }: {
   teamName: string;
   schoolName: string;
   members: Member[];
   pending: Pending[];
+  rosterLocked?: boolean;
 }) {
   const router = useRouter();
   const [firstName, setFirstName] = useState("");
@@ -65,7 +67,14 @@ export function RepresentativeRoster({
       <PageHeader title={teamName} description={`Rosa ${schoolName} · Leonessa Cup`} />
       {error ? <p className={styles.banner}>{error}</p> : null}
       {ok ? <p className={styles.ok}>{ok}</p> : null}
+      {rosterLocked ? (
+        <p className={styles.banner}>
+          Rosa ufficiale gestita su Piattaforma LCS / LegaCalcioStudenti. Puoi collegare gli
+          account, ma non aggiungere o rimuovere giocatori.
+        </p>
+      ) : null}
 
+      {rosterLocked ? null : (
       <section className={styles.section}>
         <h2>Aggiungi giocatore senza account</h2>
         <form
@@ -114,6 +123,7 @@ export function RepresentativeRoster({
           </Button>
         </form>
       </section>
+      )}
 
       <section className={styles.section}>
         <h2>Rosa</h2>
@@ -170,6 +180,7 @@ export function RepresentativeRoster({
                     </Button>
                   </div>
                 ) : null}
+                {rosterLocked ? null : (
                 <Button
                   disabled={pendingId === `rm-${member.id}`}
                   onClick={() => {
@@ -183,6 +194,7 @@ export function RepresentativeRoster({
                 >
                   Rimuovi
                 </Button>
+                )}
               </li>
             ))}
           </ul>

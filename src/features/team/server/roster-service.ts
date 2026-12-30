@@ -14,6 +14,8 @@ import {
 } from "@/features/auth/server/audit-service";
 import type { AuthorizationPrincipal } from "@/features/auth/server/principal-service";
 import { LEONESSA_CUP_CANONICAL_SLUG } from "@/features/cup/lib/competition-identifiers";
+import { isLcsRosterS2SEnabled } from "@/features/lcs/lib/flags";
+import { LCS_IDENTITY_SELECT } from "@/features/lcs/lib/identity";
 import { teamMemberDisplayName } from "@/features/team/lib/display-name";
 import { maskEmail } from "@/features/team/lib/mask-email";
 import { prisma } from "@/lib/prisma";
@@ -74,6 +76,7 @@ export async function resolveRepresentativeTeam(principal: AuthorizationPrincipa
       name: true,
       schoolId: true,
       competitionId: true,
+      externalTeamId: true,
       school: { select: { name: true, shortName: true } },
     },
   });
@@ -82,6 +85,13 @@ export async function resolveRepresentativeTeam(principal: AuthorizationPrincipa
   }
   return { competition, team };
 }
+
+export function isRepresentativeRosterLocked(team: { externalTeamId?: string | null }) {
+  return isLcsRosterS2SEnabled() && Boolean(team.externalTeamId);
+}
+
+const ROSTER_LOCKED_MESSAGE =
+  "Rosa ufficiale gestita su Piattaforma LCS / LegaCalcioStudenti. Aggiunta e rimozione non sono disponibili.";
 
 export async function getRepresentativeRoster(principal: AuthorizationPrincipal, client: Db = prisma) {
   const { competition, team } = await resolveRepresentativeTeam(principal, client);
@@ -96,6 +106,8 @@ export async function getRepresentativeRoster(principal: AuthorizationPrincipal,
         userId: true,
         isVerifiedPlayer: true,
         user: { select: { name: true, surname: true, email: true } },
+        team: { select: { school: { select: { shortName: true, name: true } } } },
+        ...LCS_IDENTITY_SELECT,
       },
       orderBy: [{ jerseyNumber: "asc" }, { lastName: "asc" }],
     }),
@@ -128,6 +140,7 @@ export async function getRepresentativeRoster(principal: AuthorizationPrincipal,
       name: teamMemberDisplayName({ user: row.user }),
       submittedAt: row.submittedAt.toISOString(),
     })),
+    rosterLocked: isRepresentativeRosterLocked(team),
   };
 }
 
@@ -147,6 +160,9 @@ export async function addPlaceholderPlayer(
     jerseyNumber: input.jerseyNumber ?? null,
   });
   const { team } = await resolveRepresentativeTeam(input.principal, client);
+  if (isRepresentativeRosterLocked(team)) {
+    throw new AppError("FORBIDDEN", ROSTER_LOCKED_MESSAGE, 403);
+  }
   return client.$transaction(async (tx) => {
     await assertAuditRateLimit(tx, {
       actorId: input.principal.userId,
@@ -297,6 +313,9 @@ export async function removeRosterMember(
   client: Db = prisma,
 ) {
   const { team } = await resolveRepresentativeTeam(input.principal, client);
+  if (isRepresentativeRosterLocked(team)) {
+    throw new AppError("FORBIDDEN", ROSTER_LOCKED_MESSAGE, 403);
+  }
   return client.$transaction(async (tx) => {
     await assertAuditRateLimit(tx, {
       actorId: input.principal.userId,

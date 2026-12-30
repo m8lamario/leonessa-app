@@ -14,11 +14,21 @@ describe("officialMatchEventsWhere", () => {
     expect(officialMatchEventsWhere({ managedBy: "ESL" })).toEqual({ voidedAt: null });
   });
 
-  it("when the match is unknown, excludes ESL events of STAFF matches", () => {
+  it("keeps only LCS events on an LCS match", () => {
+    expect(officialMatchEventsWhere({ managedBy: "LCS" })).toEqual({
+      voidedAt: null,
+      source: "LCS",
+    });
+  });
+
+  it("when the match is unknown, excludes ESL events of STAFF matches and non-LCS events of LCS matches", () => {
     expect(officialMatchEventsWhere()).toEqual({
       voidedAt: null,
       NOT: {
-        AND: [{ source: "ESL" }, { match: { managedBy: "STAFF" } }],
+        OR: [
+          { AND: [{ source: "ESL" }, { match: { managedBy: "STAFF" } }] },
+          { AND: [{ source: { not: "LCS" } }, { match: { managedBy: "LCS" } }] },
+        ],
       },
     });
   });

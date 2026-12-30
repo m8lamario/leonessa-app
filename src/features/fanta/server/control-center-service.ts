@@ -1,5 +1,7 @@
 import "server-only";
 
+import { LCS_FANTASY_ROUND_BASE, LCS_FANTASY_ROUND_RESERVED_END } from "@/features/lcs/lib/event-mapping";
+import { LCS_IDENTITY_SELECT } from "@/features/lcs/lib/identity";
 import { teamMemberDisplayName } from "@/features/team/lib/display-name";
 import { prisma } from "@/lib/prisma";
 import { isSandboxMode } from "@/lib/sandbox";
@@ -19,9 +21,21 @@ import { SCORING_RULES, getPlayerMatchBreakdown, type ScorableMatch } from "../l
 function sandboxMatchdayWhere() {
   const sandboxUser = sandboxUserEmailWhere();
   return {
-    OR: [
-      { scores: { some: { fantasyTeam: { user: sandboxUser } } } },
-      { lineupConfirmations: { some: { fantasyTeam: { user: sandboxUser } } } },
+    AND: [
+      {
+        NOT: {
+          AND: [
+            { round: { gte: LCS_FANTASY_ROUND_BASE } },
+            { round: { lt: LCS_FANTASY_ROUND_RESERVED_END } },
+          ],
+        },
+      },
+      {
+        OR: [
+          { scores: { some: { fantasyTeam: { user: sandboxUser } } } },
+          { lineupConfirmations: { some: { fantasyTeam: { user: sandboxUser } } } },
+        ],
+      },
     ],
   };
 }
@@ -104,7 +118,14 @@ export async function getSandboxMatches() {
           name: true,
           members: {
             where: { role: "PLAYER", leftAt: null },
-            select: { id: true, user: { select: { name: true, surname: true } } },
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              jerseyNumber: true,
+              user: { select: { name: true, surname: true } },
+              ...LCS_IDENTITY_SELECT,
+            },
           },
         },
       },
@@ -113,12 +134,23 @@ export async function getSandboxMatches() {
           name: true,
           members: {
             where: { role: "PLAYER", leftAt: null },
-            select: { id: true, user: { select: { name: true, surname: true } } },
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              jerseyNumber: true,
+              user: { select: { name: true, surname: true } },
+              ...LCS_IDENTITY_SELECT,
+            },
           },
         },
       },
       events: {
-        include: { player: { include: { user: { select: { name: true, surname: true } } } } },
+        include: {
+          player: {
+            include: { user: { select: { name: true, surname: true } } },
+          },
+        },
       },
     },
   });
@@ -144,7 +176,11 @@ async function getSandboxMatch(matchId: string) {
       homeTeam: { select: { name: true } },
       awayTeam: { select: { name: true } },
       events: {
-        include: { player: { include: { user: { select: { name: true, surname: true } } } } },
+        include: {
+          player: {
+            include: { user: { select: { name: true, surname: true } } },
+          },
+        },
       },
     },
   });
@@ -235,6 +271,7 @@ export async function getScoringInspector(matchId: string) {
     where: { teamId: { in: [match.homeTeamId, match.awayTeamId] }, role: "PLAYER", leftAt: null },
     include: {
       user: { select: { name: true, surname: true } },
+      team: { select: { school: { select: { name: true, shortName: true } } } },
       fantasyStat: true,
       fantasySelections: {
         select: {
@@ -252,8 +289,18 @@ export async function getScoringInspector(matchId: string) {
     orderBy: [{ fantasyTeamId: "asc" }, { sequence: "asc" }],
     include: {
       fantasyTeam: { select: { id: true, name: true } },
-      playerOut: { include: { user: { select: { name: true, surname: true } } } },
-      playerIn: { include: { user: { select: { name: true, surname: true } } } },
+      playerOut: {
+        include: {
+          user: { select: { name: true, surname: true } },
+          team: { select: { school: { select: { name: true, shortName: true } } } },
+        },
+      },
+      playerIn: {
+        include: {
+          user: { select: { name: true, surname: true } },
+          team: { select: { school: { select: { name: true, shortName: true } } } },
+        },
+      },
     },
   });
   const scorable: ScorableMatch = {
@@ -372,8 +419,18 @@ export async function getTeamInspector(teamId: string) {
               awayTeam: { select: { name: true } },
             },
           },
-          playerOut: { include: { user: { select: { name: true, surname: true } } } },
-          playerIn: { include: { user: { select: { name: true, surname: true } } } },
+          playerOut: {
+            include: {
+              user: { select: { name: true, surname: true } },
+              team: { select: { school: { select: { name: true, shortName: true } } } },
+            },
+          },
+          playerIn: {
+            include: {
+              user: { select: { name: true, surname: true } },
+              team: { select: { school: { select: { name: true, shortName: true } } } },
+            },
+          },
         },
       },
       scores: { orderBy: { createdAt: "desc" }, take: 20 },

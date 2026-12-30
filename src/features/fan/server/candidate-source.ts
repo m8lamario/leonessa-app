@@ -4,6 +4,7 @@ import { slugForLeonessaCupEdition } from "@/features/cup/lib/competition-identi
 import { getEventPointsForType } from "@/features/fanta/lib/scoring-engine";
 import { officialMatchEventsWhere } from "@/features/matches/lib/official-events";
 import { staffGraceCutoff, staffSettledMatchWhere } from "@/features/matches/lib/staff-grace";
+import { LCS_IDENTITY_SELECT } from "@/features/lcs/lib/identity";
 import { teamMemberInitials } from "@/features/team/lib/display-name";
 import { prisma } from "@/lib/prisma";
 
@@ -48,7 +49,8 @@ const memberSelect = {
   firstName: true,
   lastName: true,
   user: { select: { name: true, surname: true } },
-  team: { select: { name: true, school: { select: { shortName: true, primaryColor: true } } } },
+  team: { select: { name: true, school: { select: { shortName: true, name: true, primaryColor: true } } } },
+  ...LCS_IDENTITY_SELECT,
 } as const;
 
 type MemberRow = {
@@ -58,7 +60,16 @@ type MemberRow = {
   firstName: string | null;
   lastName: string | null;
   user: { name: string | null; surname: string | null } | null;
-  team: { name: string; school: { shortName: string; primaryColor: string | null } };
+  team: { name: string; school: { shortName: string; name?: string | null; primaryColor: string | null } };
+  externalPlayerId?: string | null;
+  profileAllowed?: boolean | null;
+  statsAllowed?: boolean | null;
+  photoAllowed?: boolean | null;
+  lcsDisplayLabel?: string | null;
+  lcsFullName?: string | null;
+  lcsInitials?: string | null;
+  lcsVisibilityConfirmedAt?: Date | null;
+  erasedAt?: Date | null;
 };
 
 const EMPTY_STATS: Pick<WeekPlayerStats, "goals" | "assists" | "yellowCards" | "redCards" | "eventPoints"> = {

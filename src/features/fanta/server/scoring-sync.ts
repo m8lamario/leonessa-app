@@ -2,6 +2,10 @@ import "server-only";
 
 import { Prisma } from "@prisma/client";
 
+import { slugForLeonessaCupEdition } from "@/features/cup/lib/competition-identifiers";
+import { resolveEslCutover } from "@/features/lcs/server/esl-cutover";
+import { ensureFantasyMatchdayForMatch } from "@/features/lcs/server/matchday-resolve";
+import { syncRuntimeCupFromLcs } from "@/features/lcs/server/sync-service";
 import { syncLeonessaCupRespectingStaffGrace } from "@/features/matches/server/ranking-after-grace";
 import { officialMatchEventsWhere } from "@/features/matches/lib/official-events";
 import { staffSettledMatchWhere } from "@/features/matches/lib/staff-grace";
@@ -37,20 +41,12 @@ export async function processMatch(
   options?: ProcessMatchOptions,
 ) {
   const claim = await transaction.fantasyProcessedMatch.create({ data: { matchId: match.id } });
-  const round = getMatchdayRound(match.startAt);
   const sandboxDataset = options?.dataset === "sandbox";
   let matchdayId: string;
   if (sandboxDataset) {
-    matchdayId = await attachSandboxMatchday(transaction, round);
+    matchdayId = await attachSandboxMatchday(transaction, getMatchdayRound(match.startAt));
   } else {
-    const matchday = await transaction.fantasyMatchday.upsert({
-      where: { round },
-      create: { round, startedAt: match.startAt, completedAt: match.startAt },
-      update: {
-        startedAt: { set: match.startAt },
-        completedAt: { set: match.startAt },
-      },
-    });
+    const matchday = await ensureFantasyMatchdayForMatch(transaction, match);
     matchdayId = matchday.id;
   }
   const teamIds = [match.homeTeamId, match.awayTeamId];
@@ -204,10 +200,18 @@ export type FantasyScoringSyncResult = {
 
 export async function syncFantasyScoring(): Promise<FantasyScoringSyncResult> {
   const startedAt = Date.now();
-  const cupSync = await syncLeonessaCupRespectingStaffGrace();
+  const cutover = await resolveEslCutover();
+  const cupSync =
+    cutover === "lcs"
+      ? await syncRuntimeCupFromLcs()
+      : cutover === "skip-lcs-present"
+        ? { competitionId: "", matchesRetrieved: 0, matchesUpdated: 0 }
+        : await syncLeonessaCupRespectingStaffGrace();
   const matches = await prisma.match.findMany({
     where: {
-      competitionId: cupSync.competitionId || undefined,
+      ...(cupSync.competitionId
+        ? { competitionId: cupSync.competitionId }
+        : { competition: { slug: slugForLeonessaCupEdition("runtime"), deletedAt: null } }),
       status: "FINISHED",
       deletedAt: null,
       fantasyProcessedMatch: null,

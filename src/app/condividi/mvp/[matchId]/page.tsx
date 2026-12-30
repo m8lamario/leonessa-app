@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 
+import { shareCardPublicHeadline } from "@/features/share/lib/share-card-domain";
 import { getPublicMvpShare } from "@/features/share/server/share-card-service";
 
 import styles from "../../partita/[matchId]/public-match.module.css";
@@ -13,7 +14,7 @@ type PageProps = { params: Promise<{ matchId: string }> };
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { matchId } = await params;
   const card = await getPublicMvpShare(matchId);
-  return { title: card ? `MVP ${card.initials}` : "MVP della partita" };
+  return { title: card ? `MVP ${shareCardPublicHeadline(card)}` : "MVP della partita" };
 }
 
 export default async function PublicMvpSharePage({ params }: PageProps) {
@@ -33,7 +34,13 @@ export default async function PublicMvpSharePage({ params }: PageProps) {
         />
       </div>
       <h1>
-        {card.initials} {card.jerseyNumber != null ? <span>#{card.jerseyNumber}</span> : null}
+        {card.displayLabel?.trim() ? (
+          shareCardPublicHeadline(card)
+        ) : (
+          <>
+            {card.initials} {card.jerseyNumber != null ? <span>#{card.jerseyNumber}</span> : null}
+          </>
+        )}
       </h1>
       <p className={styles.note}>
         {card.schoolShortName} · {card.homeTeam} – {card.awayTeam}

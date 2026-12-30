@@ -1,6 +1,8 @@
 import "server-only";
 
 import { slugForLeonessaCupEdition } from "@/features/cup/lib/competition-identifiers";
+import { resolveEslCutover } from "@/features/lcs/server/esl-cutover";
+import { syncRuntimeCupFromLcs } from "@/features/lcs/server/sync-service";
 import {
   processRuntimeCupRankingAfterStaffGrace,
   syncLeonessaCupRespectingStaffGrace,
@@ -191,13 +193,22 @@ export async function runFanTick(now = new Date()) {
 
     if (liveWindow && !fantaSync.ran) {
       try {
-        sync = await withTimeout(
-          remainingEslBudgetMs(),
-          syncLeonessaCupRespectingStaffGrace(),
-          "ESL tick budget exhausted before live cup sync",
-        );
+        const cutover = await resolveEslCutover();
+        if (cutover === "lcs") {
+          sync = await withTimeout(
+            remainingEslBudgetMs(),
+            syncRuntimeCupFromLcs(),
+            "LCS tick budget exhausted before live cup sync",
+          );
+        } else if (cutover === "esl") {
+          sync = await withTimeout(
+            remainingEslBudgetMs(),
+            syncLeonessaCupRespectingStaffGrace(),
+            "ESL tick budget exhausted before live cup sync",
+          );
+        }
       } catch (error) {
-        logger.error({ err: error, elapsedMs: Date.now() - eslStartedAt }, "Live ESL cup sync failed");
+        logger.error({ err: error, elapsedMs: Date.now() - eslStartedAt }, "Live cup sync failed");
       }
     }
 

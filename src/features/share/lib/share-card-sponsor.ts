@@ -3,6 +3,7 @@ import type { PublishedSponsorDto } from "@/features/sponsors/lib/dto";
 import {
   isSponsoredShareCard,
   shareCardKindSupportsSponsor,
+  shareCardShowsResolvedPlayerName,
   type ShareCardData,
   type ShareCardKind,
   type ShareCardSponsor,
@@ -33,5 +34,8 @@ export function attachShareCardSponsor(
   sponsor: ShareCardSponsor | null,
 ): ShareCardData {
   if (!isSponsoredShareCard(data)) return data;
+  if (shareCardShowsResolvedPlayerName(data)) {
+    return { ...data, sponsor: null };
+  }
   return { ...data, sponsor };
 }

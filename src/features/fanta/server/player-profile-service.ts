@@ -1,6 +1,8 @@
 import "server-only";
 
 import { officialMatchEventsWhere } from "@/features/matches/lib/official-events";
+import { LCS_IDENTITY_SELECT, playerPhotoUrlForSurface, resolvePlayerIdentity } from "@/features/lcs/lib/identity";
+import { isLcsRosterS2SEnabled } from "@/features/lcs/lib/flags";
 import { teamMemberDisplayName, teamMemberInitials } from "@/features/team/lib/display-name";
 import { prisma } from "@/lib/prisma";
 import { FORMATION_LIMITS } from "../constants/fanta";
@@ -93,6 +95,15 @@ type EntryRow = {
   lastName?: string | null;
   user: { name: string | null; surname: string | null } | null;
   team: { school: { name: string; shortName: string } };
+  externalPlayerId?: string | null;
+  profileAllowed?: boolean | null;
+  statsAllowed?: boolean | null;
+  photoAllowed?: boolean | null;
+  lcsDisplayLabel?: string | null;
+  lcsFullName?: string | null;
+  lcsInitials?: string | null;
+  lcsVisibilityConfirmedAt?: Date | null;
+  erasedAt?: Date | null;
 };
 
 function playerPointsForMatch(
@@ -222,6 +233,11 @@ async function buildProfile(
   ) as FantasyRole;
   const name = teamMemberDisplayName(entry);
   const avatarText = teamMemberInitials(entry);
+  const identity =
+    isLcsRosterS2SEnabled() && entry.externalPlayerId
+      ? resolvePlayerIdentity(entry, "authenticated")
+      : null;
+  const hideStats = Boolean(identity && !identity.statsAllowed);
 
   return {
     entryId: entry.id,
@@ -234,19 +250,29 @@ async function buildProfile(
     fantasyValue: entry.fantasyValue,
     jerseyNumber: entry.jerseyNumber,
     schoolYear: entry.schoolYear,
-    avatarUrl: entry.avatarUrl,
+    avatarUrl: playerPhotoUrlForSurface(entry),
     isVerifiedPlayer: entry.isVerifiedPlayer,
     isCurrentUser: options.viewerId != null && entry.userId === options.viewerId,
     avatarText,
-    stats: {
-      goals,
-      assists,
-      matches: matchesCount,
-      totalPoints: stat?.totalPoints ?? 0,
-      yellowCards: stat?.yellowCards ?? 0,
-      redCards: stat?.redCards ?? 0,
-      cleanSheets,
-    },
+    stats: hideStats
+      ? {
+          goals: 0,
+          assists: 0,
+          matches: 0,
+          totalPoints: stat?.totalPoints ?? 0,
+          yellowCards: 0,
+          redCards: 0,
+          cleanSheets: 0,
+        }
+      : {
+          goals,
+          assists,
+          matches: matchesCount,
+          totalPoints: stat?.totalPoints ?? 0,
+          yellowCards: stat?.yellowCards ?? 0,
+          redCards: stat?.redCards ?? 0,
+          cleanSheets,
+        },
     badges: buildBadges({
       isVerifiedPlayer: entry.isVerifiedPlayer,
       matches: matchesCount,
@@ -309,6 +335,7 @@ export async function getPlayerProfile(
       lastName: true,
       user: { select: { name: true, surname: true } },
       team: { select: { school: { select: { name: true, shortName: true } } } },
+      ...LCS_IDENTITY_SELECT,
     },
   });
   if (!entry) return null;
@@ -332,6 +359,7 @@ export async function getMyPlayerProfile(userId: string): Promise<PlayerProfileD
       lastName: true,
       user: { select: { name: true, surname: true } },
       team: { select: { school: { select: { name: true, shortName: true } } } },
+      ...LCS_IDENTITY_SELECT,
     },
   });
   if (!entry) return null;

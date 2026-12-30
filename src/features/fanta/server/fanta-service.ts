@@ -4,6 +4,8 @@ import { Prisma } from "@prisma/client";
 
 import { slugForLeonessaCupEdition } from "@/features/cup/lib/competition-identifiers";
 import { awardFromSourceInTransaction } from "@/features/rewards/server";
+import { LCS_IDENTITY_SELECT, playerPhotoUrlForSurface } from "@/features/lcs/lib/identity";
+import { activeFantasyPlayerWhere } from "@/features/lcs/lib/player-where";
 import { teamMemberDisplayName } from "@/features/team/lib/display-name";
 import { prisma } from "@/lib/prisma";
 import { AppError } from "@/utils/errors";
@@ -51,6 +53,7 @@ export async function getFantasyDashboardData(userId: string) {
               lastName: true,
               user: { select: { name: true, surname: true } },
               team: { select: { school: { select: { shortName: true, name: true } } } },
+              ...LCS_IDENTITY_SELECT,
             },
           },
         },
@@ -89,7 +92,7 @@ export async function getFantasyDashboardData(userId: string) {
       take: 3,
     }),
     prisma.teamMember.findMany({
-      where: { role: "PLAYER", leftAt: null, user: { deletedAt: null } },
+      where: activeFantasyPlayerWhere(),
       select: {
         id: true,
         fantasyValue: true,
@@ -98,7 +101,8 @@ export async function getFantasyDashboardData(userId: string) {
         firstName: true,
         lastName: true,
         user: { select: { name: true, surname: true } },
-        team: { select: { school: { select: { shortName: true } } } },
+        team: { select: { school: { select: { shortName: true, name: true } } } },
+        ...LCS_IDENTITY_SELECT,
       },
       orderBy: { fantasyValue: "desc" },
       take: 20,
@@ -224,7 +228,8 @@ export async function getAvailableFantasyPlayers() {
       firstName: true,
       lastName: true,
       user: { select: { name: true, surname: true } },
-      team: { select: { school: { select: { shortName: true } } } },
+      team: { select: { school: { select: { shortName: true, name: true } } } },
+      ...LCS_IDENTITY_SELECT,
       fantasyStat: {
         select: { totalPoints: true, matches: true, goals: true, assists: true },
       },
@@ -242,7 +247,7 @@ export async function getAvailableFantasyPlayers() {
     fantasyValue: player.fantasyValue,
     badges: [] as string[],
     jerseyNumber: player.jerseyNumber,
-    photoUrl: player.avatarUrl,
+    photoUrl: playerPhotoUrlForSurface(player),
     totalPoints: player.fantasyStat?.totalPoints,
     matches: player.fantasyStat?.matches,
     goals: player.fantasyStat?.goals,

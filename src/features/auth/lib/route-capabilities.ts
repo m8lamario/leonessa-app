@@ -22,6 +22,7 @@ export const CAPABILITY = {
   matchEventManage: "match.event.manage",
   teamRosterManage: "team.roster.manage",
   playerSelfRead: "player.self.read",
+  systemSettings: "system.settings.manage",
 } as const satisfies Record<string, PermissionKey>;
 
 export const INVENTORIED_ROUTE_CAPABILITIES = {
@@ -38,6 +39,7 @@ export const INVENTORIED_ROUTE_CAPABILITIES = {
   "api.admin.partners": CAPABILITY.partnerManage,
   "api.admin.partners.logo": CAPABILITY.partnerManage,
   "api.admin.sponsorPlacements": CAPABILITY.partnerManage,
+  "api.admin.lcsSync": CAPABILITY.systemSettings,
   "api.internal.fanta.scoring": CAPABILITY.fantaScoring,
   "api.internal.notifications.kickoff": CAPABILITY.communicationGlobal,
   "api.dev.sandbox": CAPABILITY.fantaSandbox,

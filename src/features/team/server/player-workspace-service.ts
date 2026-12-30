@@ -2,6 +2,7 @@ import "server-only";
 
 import type { AuthorizationPrincipal } from "@/features/auth/server/principal-service";
 import { officialMatchEventsWhere } from "@/features/matches/lib/official-events";
+import { LCS_IDENTITY_SELECT } from "@/features/lcs/lib/identity";
 import { teamMemberDisplayName } from "@/features/team/lib/display-name";
 import { prisma } from "@/lib/prisma";
 import { AppError } from "@/utils/errors";
@@ -20,6 +21,7 @@ export async function getPlayerWorkspace(principal: AuthorizationPrincipal) {
       lastName: true,
       isVerifiedPlayer: true,
       user: { select: { name: true, surname: true } },
+      ...LCS_IDENTITY_SELECT,
       team: {
         select: {
           id: true,

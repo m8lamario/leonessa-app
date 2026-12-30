@@ -5,6 +5,7 @@ import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { canTakeOverOfficialMatch, staffMatchSourceLabel } from "@/features/matches/lib/staff-console-mode";
 import { Button, EmptyState, PageContainer, PageHeader } from "@/shared/components";
 
 import styles from "./staff-console.module.css";
@@ -92,11 +93,11 @@ export function StaffMatchList({ matches }: { matches: StaffMatchListItem[] }) {
                 {match.homeTeam.name} {match.homeScore}–{match.awayScore} {match.awayTeam.name}
               </h2>
               <p className={styles.meta}>
-                {match.managedBy === "STAFF" ? "Gestita dallo staff" : "Gestita da ESL"}
+                {staffMatchSourceLabel(match.managedBy)}
                 {match.venue ? ` · ${match.venue}` : ""}
               </p>
               <div className={styles.actions}>
-                {match.canTakeOver ? (
+                {match.canTakeOver && canTakeOverOfficialMatch(match.managedBy) ? (
                   <Button
                     disabled={pendingId === match.id}
                     onClick={() => void takeOver(match)}

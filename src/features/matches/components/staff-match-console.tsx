@@ -18,6 +18,12 @@ import {
   type QueuedOfficialMutation,
 } from "@/features/matches/lib/official-queue";
 import { matchEventLabel } from "@/features/matches/lib/event-labels";
+import {
+  canControlOfficialMatch,
+  canTakeOverOfficialMatch,
+  isStaffManagedMatch,
+  staffMatchSourceBadge,
+} from "@/features/matches/lib/staff-console-mode";
 import { reopenSecondsLeft } from "@/features/matches/lib/staff-grace";
 
 import styles from "./staff-console.module.css";
@@ -128,9 +134,10 @@ export function StaffMatchConsole({ initial }: { initial: OfficialMatchSnapshot 
     }
   }
 
-  const staffOwned = match.managedBy === "STAFF";
+  const staffOwned = canControlOfficialMatch(match);
   const live = match.status === "LIVE";
   const scheduled = match.status === "SCHEDULED";
+  const showTakeover = canTakeOverOfficialMatch(match.managedBy);
 
   return (
     <PageContainer className={styles.console}>
@@ -156,11 +163,11 @@ export function StaffMatchConsole({ initial }: { initial: OfficialMatchSnapshot 
               : match.status === "SCHEDULED"
                 ? "In programma"
                 : match.status}
-          {staffOwned ? " · staff" : " · ESL"}
+          {staffMatchSourceBadge(match.managedBy)}
         </p>
       </div>
 
-      {!staffOwned ? (
+      {showTakeover ? (
         <div className={styles.section}>
           {match.takeoverRequiresAdmin ? (
             <p className={styles.warn}>
@@ -315,7 +322,7 @@ export function StaffMatchConsole({ initial }: { initial: OfficialMatchSnapshot 
         </>
       ) : null}
 
-      {staffOwned && reopenLeft > 0 ? (
+      {isStaffManagedMatch(match.managedBy) && reopenLeft > 0 ? (
         <div className={styles.section}>
           <Button disabled={busy} onClick={() => void run("REOPEN")} type="button" variant="secondary">
             Riapri ({reopenLeft}s)

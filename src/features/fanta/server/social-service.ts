@@ -1,6 +1,8 @@
 import "server-only";
 
 import { officialMatchEventsWhere } from "@/features/matches/lib/official-events";
+import { LCS_IDENTITY_SELECT } from "@/features/lcs/lib/identity";
+import { findLatestFantasyMatchday } from "@/features/lcs/server/matchday-resolve";
 import { teamMemberDisplayName } from "@/features/team/lib/display-name";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
@@ -103,7 +105,7 @@ export async function getSocialDashboard(userId: string): Promise<SocialDashboar
     },
   });
 
-  const latestMatchday = await prisma.fantasyMatchday.findFirst({ orderBy: { round: "desc" } });
+  const latestMatchday = await findLatestFantasyMatchday();
 
   const [activityRows, topScores, achievements] = await Promise.all([
     prisma.fantasyActivity.findMany({ orderBy: { createdAt: "desc" }, take: 20 }),
@@ -184,7 +186,8 @@ async function findMvp(matchday: { id: string }): Promise<MvpDto | null> {
       lastName: true,
       jerseyNumber: true,
       user: { select: { name: true, surname: true } },
-      team: { select: { school: { select: { shortName: true } } } },
+      team: { select: { school: { select: { shortName: true, name: true } } } },
+      ...LCS_IDENTITY_SELECT,
     },
   });
   if (!player) return null;
@@ -223,7 +226,7 @@ async function findRival(myTeamId: string, myUserId: string): Promise<RivalDto |
 }
 
 async function findWeeklyDuel(myTeamId: string, rivalUserId: string): Promise<WeeklyDuelDto> {
-  const matchday = await prisma.fantasyMatchday.findFirst({ orderBy: { round: "desc" } });
+  const matchday = await findLatestFantasyMatchday();
   if (!matchday) return null;
 
   const rivalTeam = await prisma.fantasyTeam.findUnique({ where: { userId: rivalUserId } });
@@ -298,7 +301,7 @@ async function evaluateOwnerAchievements(userId: string) {
 }
 
 async function recordMatchdayHighlights() {
-  const latestMatchday = await prisma.fantasyMatchday.findFirst({ orderBy: { round: "desc" } });
+  const latestMatchday = await findLatestFantasyMatchday();
   const mvp = latestMatchday ? await findMvp(latestMatchday) : null;
   if (mvp) await recordIfMissing("MATCHDAY_MVP", `MVP della giornata: ${mvp.name}`);
   const bestBuyers = await buildBestBuyers();
@@ -373,6 +376,7 @@ async function buildHallOfFame(): Promise<HallOfFameDto> {
           lastName: true,
           jerseyNumber: true,
           user: { select: { name: true, surname: true } },
+          ...LCS_IDENTITY_SELECT,
         },
       },
     },
@@ -387,6 +391,7 @@ async function buildHallOfFame(): Promise<HallOfFameDto> {
           lastName: true,
           jerseyNumber: true,
           user: { select: { name: true, surname: true } },
+          ...LCS_IDENTITY_SELECT,
         },
       },
     },
@@ -446,6 +451,7 @@ async function buildTopScorers() {
           lastName: true,
           jerseyNumber: true,
           user: { select: { name: true, surname: true } },
+          ...LCS_IDENTITY_SELECT,
         },
       },
     },

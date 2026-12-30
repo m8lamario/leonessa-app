@@ -9,6 +9,9 @@ import {
   matchShareStatusLabel,
   publicMatchContainsStudentPii,
   shareCardContainsPlayerNames,
+  shareCardPublicHeadline,
+  shareCardPublicRosterLabel,
+  teamWeekShareResolvedNames,
   type FantaShareCardData,
   type MatchShareCardData,
 } from "./share-card-domain";
@@ -166,6 +169,38 @@ describe("share cards privacy", () => {
         className: expect.anything(),
       }),
     );
+  });
+});
+
+describe("public share page player labels", () => {
+  it("prefers displayLabel and falls back to initials", () => {
+    expect(shareCardPublicHeadline({ initials: "AB", displayLabel: "Anna B." })).toBe("Anna B.");
+    expect(shareCardPublicHeadline({ initials: "AB" })).toBe("AB");
+    expect(shareCardPublicRosterLabel({ initials: "AB", jerseyNumber: 10 })).toBe("AB #10");
+    expect(
+      shareCardPublicRosterLabel({ initials: "AB", jerseyNumber: 10, displayLabel: "Anna B." }),
+    ).toBe("Anna B.");
+  });
+
+  it("lists team-week displayLabel names only when at least one is present", () => {
+    expect(
+      teamWeekShareResolvedNames([
+        { initials: "AB", jerseyNumber: 10, schoolShortName: "CAL", schoolPrimaryColor: null, role: "ATTACCANTE" },
+      ]),
+    ).toEqual([]);
+    expect(
+      teamWeekShareResolvedNames([
+        {
+          initials: "AB",
+          jerseyNumber: 10,
+          schoolShortName: "CAL",
+          schoolPrimaryColor: null,
+          role: "ATTACCANTE",
+          displayLabel: "Anna B.",
+        },
+        { initials: "LC", jerseyNumber: 7, schoolShortName: "ARN", schoolPrimaryColor: null, role: "DIFENSORE" },
+      ]),
+    ).toEqual(["Anna B."]);
   });
 });
 

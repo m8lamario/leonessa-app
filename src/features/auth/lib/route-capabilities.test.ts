@@ -46,6 +46,9 @@ describe("inventoried route capabilities", () => {
       CAPABILITY.partnerManage,
     );
     expect(INVENTORIED_ROUTE_CAPABILITIES["api.admin.partners.logo"]).toBe(CAPABILITY.partnerManage);
+    expect(INVENTORIED_ROUTE_CAPABILITIES["api.admin.lcsSync"]).toBe(CAPABILITY.systemSettings);
+    expect(organizer.has(CAPABILITY.systemSettings)).toBe(false);
+    expect(admin.has(CAPABILITY.systemSettings)).toBe(true);
     expect(organizer.has(CAPABILITY.partnerManage)).toBe(false);
     expect(new Set(ROLE_PERMISSION_GRANTS.STAFF).has(CAPABILITY.partnerManage)).toBe(false);
     expect(new Set(ROLE_PERMISSION_GRANTS.USER).has(CAPABILITY.partnerManage)).toBe(false);

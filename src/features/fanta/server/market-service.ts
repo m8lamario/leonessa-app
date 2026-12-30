@@ -6,7 +6,9 @@ import { teamMemberDisplayName } from "@/features/team/lib/display-name";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { AppError } from "@/utils/errors";
-import { getMatchdayRound } from "../lib/scoring-engine";
+import { resolveActiveFantasyRound, resolveFantasyRoundForMatch } from "@/features/lcs/server/matchday-resolve";
+import { LCS_IDENTITY_SELECT } from "@/features/lcs/lib/identity";
+import { activeFantasyPlayerWhere } from "@/features/lcs/lib/player-where";
 import { getLatestValueHistoryOldValues } from "./latest-value-history";
 import { evaluateOwnerAchievementsSafely, recordActivity } from "./social-service";
 import { MARKET, STARTER_LIMITS } from "../constants/fanta";
@@ -153,10 +155,12 @@ export async function ensureCurrentMatchday(
       startAt: { gte: now },
     },
     orderBy: { startAt: "asc" },
-    select: { startAt: true },
+    select: { startAt: true, externalMatchdayId: true },
   });
   const startAt = match?.startAt ?? now;
-  const round = getMatchdayRound(startAt);
+  const round = match
+    ? await resolveFantasyRoundForMatch(match, transaction)
+    : await resolveActiveFantasyRound(now, transaction);
   return transaction.fantasyMatchday.upsert({
     where: { round },
     create: { round, startedAt: startAt, completedAt: null },
@@ -244,7 +248,7 @@ export async function buyPlayer(userId: string, playerId: string, replacementPla
         }
 
         const player = await transaction.teamMember.findFirst({
-          where: { id: playerId, role: "PLAYER", leftAt: null, user: { deletedAt: null } },
+          where: { id: playerId, ...activeFantasyPlayerWhere() },
           select: { id: true, fantasyRole: true, fantasyValue: true },
         });
         if (!player) {
@@ -361,7 +365,7 @@ export async function sellPlayer(userId: string, playerId: string, replacementPl
       }
 
       const replacement = await transaction.teamMember.findFirst({
-        where: { id: replacementPlayerId, role: "PLAYER", leftAt: null, user: { deletedAt: null } },
+        where: { id: replacementPlayerId, ...activeFantasyPlayerWhere() },
         select: { id: true, fantasyRole: true, fantasyValue: true },
       });
       if (!replacement) {
@@ -461,9 +465,7 @@ export async function sellPlayerToVacancy(userId: string, playerId: string) {
       const transfersUsed = getTransfersUsed(transfers.freeTransfers, transfers.paidTransfers);
       const marketPlayers = await transaction.teamMember.findMany({
         where: {
-          role: "PLAYER",
-          leftAt: null,
-          user: { deletedAt: null },
+          ...activeFantasyPlayerWhere(),
           fantasyRole: selection.role,
         },
         select: { id: true, fantasyRole: true, fantasyValue: true },
@@ -535,7 +537,7 @@ export async function buyPlayerIntoVacancy(userId: string, playerId: string, vac
       }
 
       const player = await transaction.teamMember.findFirst({
-        where: { id: playerId, role: "PLAYER", leftAt: null, user: { deletedAt: null } },
+        where: { id: playerId, ...activeFantasyPlayerWhere() },
         select: { id: true, fantasyRole: true, fantasyValue: true },
       });
       if (!player) throw new AppError("NOT_FOUND", "Giocatore non disponibile.", 404);
@@ -637,7 +639,7 @@ export async function getMarketDashboard(userId: string): Promise<MarketDashboar
   const [status, openPool, history] = await Promise.all([
     getMarketStatus(),
     prisma.teamMember.findMany({
-      where: { role: "PLAYER", leftAt: null, user: { deletedAt: null } },
+      where: activeFantasyPlayerWhere(),
       select: {
         id: true,
         fantasyValue: true,
@@ -646,7 +648,8 @@ export async function getMarketDashboard(userId: string): Promise<MarketDashboar
         firstName: true,
         lastName: true,
         user: { select: { name: true, surname: true } },
-        team: { select: { school: { select: { shortName: true } } } },
+        team: { select: { school: { select: { shortName: true, name: true } } } },
+        ...LCS_IDENTITY_SELECT,
       },
     }),
     prisma.fantasyPlayerValueHistory.findMany({
@@ -658,17 +661,18 @@ export async function getMarketDashboard(userId: string): Promise<MarketDashboar
         newValue: true,
         createdAt: true,
         player: {
-          select: {
+            select: {
             firstName: true,
             lastName: true,
             user: { select: { name: true, surname: true } },
-            team: { select: { school: { select: { shortName: true } } } },
+            team: { select: { school: { select: { shortName: true, name: true } } } },
+            ...LCS_IDENTITY_SELECT,
           },
         },
       },
     }),
   ]);
-  const round = getMatchdayRound(status.nextKickoff ?? new Date());
+  const round = await resolveActiveFantasyRound(status.nextKickoff ?? new Date());
   const [team, latestOldValues] = await Promise.all([
     getFantasyTeamWithSquad(userId, round),
     getLatestValueHistoryOldValues(openPool.map((player) => player.id)),

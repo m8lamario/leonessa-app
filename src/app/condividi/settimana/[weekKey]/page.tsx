@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 
+import { shareCardPublicHeadline } from "@/features/share/lib/share-card-domain";
 import { getPublicWeekPlayerShare } from "@/features/share/server/share-card-service";
 
 import styles from "../../partita/[matchId]/public-match.module.css";
@@ -14,7 +15,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { weekKey } = await params;
   const card = await getPublicWeekPlayerShare(decodeURIComponent(weekKey));
   return {
-    title: card ? `${card.initials} · Giocatore della settimana` : "Giocatore della settimana",
+    title: card
+      ? `${shareCardPublicHeadline(card)} · Giocatore della settimana`
+      : "Giocatore della settimana",
     description: card ? `${card.schoolShortName} · ${card.weekLabel}` : "Leonessa Cup",
   };
 }
@@ -37,7 +40,13 @@ export default async function PublicWeekSharePage({ params }: PageProps) {
         />
       </div>
       <h1>
-        {card.initials} {card.jerseyNumber != null ? <span>#{card.jerseyNumber}</span> : null}
+        {card.displayLabel?.trim() ? (
+          shareCardPublicHeadline(card)
+        ) : (
+          <>
+            {card.initials} {card.jerseyNumber != null ? <span>#{card.jerseyNumber}</span> : null}
+          </>
+        )}
       </h1>
       <p className={styles.note}>
         {card.schoolShortName} · {card.weekLabel}
